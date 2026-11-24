@@ -18,10 +18,12 @@ const GENERIC = {
 let Q = [], BY = {};
 const lic = () => LICENSES.find(l => l.id === state.license);
 const pool = () => { const L = lic(); return L ? Q.filter(q => q.L.includes(L.bank)) : []; };
+// "הדלתא": שאלות שבמאגר הרישיון שלך אך לא במאגר B – מה שנהג רכב פרטי לא יודע
+const deltaPool = () => { const L = lic(); if (!L || L.bank === 'B' || L.bank === 'A3') return []; return pool().filter(q => !q.L.includes('B')); };
 const focusConcepts = () => { const g = lic()?.group; return CONCEPTS.filter(c => c.focus.includes(g) || (c.focus.includes('all') && !(g === 'ebike' && ['vehicle'].includes(c.topic)))); };
 
 // ------------------------------------------------------------------ router
-const routes = { home, practice, exam, learn, concept, lab, sims, sim, settings, onboarding };
+const routes = { home, practice, exam, learn, concept, lab, sims, sim, settings, onboarding, plan, numbers };
 function go(h) { location.hash = h; }
 function route() {
   if (!state.license && !location.hash.startsWith('#onboarding')) return go('#onboarding');
@@ -61,6 +63,7 @@ function home() {
       <div><p>מבחן: 30 שאלות · 40 דקות · עוברים ב-26.</p><p class="mute">ההערכה מחושבת בינומית מתוך ${P.length} שאלות המאגר שלך (שאלה שלא ראית = 55%). יעד: 28/30 בעקביות, לא 26.</p>
       <p>נראו: <b>${seen}</b>/${P.length} · לחזרה עכשיו: <b>${due}</b> · רצף: <b>${state.streak.n || 0}</b> ימים</p></div>
     </section>
+    ${planCard()}
     <div class="actions">
       <a class="btn big" href="#practice">🎯 תרגול חכם${due ? ` <span class="badge">${due}</span>` : ''}</a>
       <a class="btn big ghost" href="#exam">⏱️ מבחן מלא</a>
@@ -79,6 +82,18 @@ function buildSession(filter, n = 15) {
   if (filter?.startsWith('topic:')) P = P.filter(q => q.t === filter.slice(6));
   if (filter?.startsWith('concept:')) P = P.filter(q => q.k.includes(filter.slice(8)));
   if (filter === 'mistakes') P = P.filter(q => state.items[q.id]?.bad);
+  if (filter === 'delta') P = deltaPool();
+  if (filter?.startsWith('walk:')) { // מעבר שיטתי: כל שאלות הכלל, קודם מה שלא נראה
+    const cid = filter.slice(5);
+    const all = P.filter(q => cid === '_none' ? !q.k.length : q.k[0] === cid);
+    return [...shuffle(all.filter(q => !state.items[q.id]?.seen)), ...shuffle(all.filter(q => state.items[q.id]?.seen && state.items[q.id].box < 4))].slice(0, 25);
+  }
+  if (filter === 'diag') { // אבחון פתיחה: 2 שאלות מכל אחד מ-10 הכללים הגדולים במאגר
+    const cnt = {}; P.forEach(q => q.k[0] && (cnt[q.k[0]] = (cnt[q.k[0]] || 0) + 1));
+    const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 10).map(x => x[0]);
+    const D = deltaPool(); const dIds = new Set(D.map(q => q.id));
+    return shuffle(top.flatMap(k => shuffle(P.filter(q => q.k[0] === k)).slice(0, 2)).concat(shuffle(D).slice(0, 6))).filter((q, i, a) => a.findIndex(x => x.id === q.id) === i);
+  }
   if (filter?.startsWith('mis:')) { const cid = filter.slice(4); P = P.filter(q => q.k.includes(cid)); }
   const now = Date.now(), fc = new Set(focusConcepts().filter(c => !c.focus.includes('all')).map(c => c.id));
   const due = shuffle(P.filter(q => state.items[q.id]?.box > 0 && state.items[q.id].due <= now)).sort((a, b) => state.items[a.id].box - state.items[b.id].box);
@@ -103,6 +118,7 @@ function conceptWeakness() {
 function practice(filter) {
   const qs = buildSession(filter);
   if (!qs.length) { view(`<h1>אין שאלות</h1><p>אין שאלות שמתאימות לסינון הזה עדיין.</p><a class="btn" href="#practice">תרגול כללי</a>`); return; }
+  if (filter === 'diag') { state.plan = state.plan || {}; state.plan.diag = Date.now(); save(); }
   runSession(qs, { mode: 'practice', title: filterTitle(filter) });
 }
 function filterTitle(f) {
@@ -110,6 +126,9 @@ function filterTitle(f) {
   if (f.startsWith('topic:')) return TOPICS[f.slice(6)].title;
   if (f.startsWith('concept:') || f.startsWith('mis:')) return C[f.split(':')[1]]?.title || 'כלל';
   if (f === 'mistakes') return 'שאלות שטעיתי בהן';
+  if (f === 'delta') return 'מה שייחודי לרישיון שלך';
+  if (f === 'diag') return 'אבחון פתיחה';
+  if (f.startsWith('walk:')) return 'מעבר שיטתי: ' + (C[f.slice(5)]?.title || 'שאלות כלליות');
   return 'תרגול';
 }
 
@@ -293,6 +312,7 @@ function learn() {
   fc.forEach(c => (byTopic[c.topic] ||= []).push(c));
   const g = lic().group;
   view(`<h1>💡 הבנה – כללים והיגיון</h1><p class="mute">כל כלל: מה הוא אומר, למה הוא קיים, ואיך מזהים אותו בכל ניסוח. מסודר לפי המיקוד של ${GROUP_NAMES[g]}.</p>
+    <div class="row"><a class="btn sm" href="#plan">🗓️ מסלול למבחן</a><a class="btn sm ghost" href="#plan/walk">🗺️ מעבר שיטתי</a><a class="btn sm ghost" href="#numbers">🔢 מפת המספרים</a>${['truck', 'bus'].includes(g) ? '<a class="btn sm ghost" href="#sim/ladder">⚖️ סולם המשקלים</a>' : ''}</div>
     <section class="card"><h3>שישה עקרונות-על</h3><p class="mute">כמעט כל שאלה במבחן היא מקרה פרטי של אחד מהם. כשאתה מתלבט – שאל איזה עיקרון השאלה בודקת.</p>
       <div class="princ-grid">${Object.values(PRINCIPLES).map(p => `<div><span>${p.icon}</span><b>${p.title}</b><small>${p.text}</small></div>`).join('')}</div></section>
     ${Object.entries(byTopic).map(([t, cs]) => `<h2>${TOPICS[t].icon} ${TOPICS[t].title}</h2>${cs.sort((a, b) => (b.focus.includes(g) ? 1 : 0) - (a.focus.includes(g) ? 1 : 0)).map(c => {
@@ -355,6 +375,75 @@ function sim(id) {
   const m = view(`<a href="#sims" class="back">→ כל ההמחשות</a><h1>${s.icon} ${s.title}</h1><p class="lesson">${s.lesson}</p><section class="card simcard" id="host"></section>
     ${rel.length ? `<h2>כללים קשורים</h2><div class="chips">${rel.map(c => `<a class="chip" href="#concept/${c.id}">${esc(c.title)}</a>`).join('')}</div>` : ''}`);
   s.render(m.querySelector('#host'), lic().group);
+  if (id === 'ladder') { state.plan = state.plan || {}; state.plan.ladder = Date.now(); save(); m.insertAdjacentHTML('beforeend', '<div class="actions"><a class="btn big" href="#numbers">🔢 מפת המספרים</a><a class="btn big ghost" href="#practice/concept:heavy-ladder">🎯 תרגל שאלות משקל</a></div>'); }
+}
+
+
+// ------------------------------------------------------------------ plan (מסלול למבחן)
+function daysLeft() { const d = state.plan?.date; if (!d) return null; const t = new Date(d + 'T08:00:00'); return Math.max(0, Math.ceil((t - Date.now()) / 86400000)); }
+function planSteps() {
+  const P = pool(), D = deltaPool(), seenP = P.filter(q => state.items[q.id]?.seen).length;
+  const mast = qs => masteryOf(qs);
+  const ex = state.exams.slice(-3), now = Date.now();
+  const due = P.filter(q => state.items[q.id]?.box > 0 && state.items[q.id].due <= now).length;
+  const steps = [
+    { id: 'diag', icon: '🩺', t: 'אבחון פתיחה', d: '26 שאלות מכל הכללים המרכזיים – כדי לדעת מאיפה להתחיל.', p: state.plan?.diag ? 1 : 0, go: '#practice/diag' },
+  ];
+  if (D.length) steps.push({ id: 'delta', icon: '🚛', t: `הדלתא של ${lic().name} (${D.length} שאלות)`, d: 'השאלות שנהג רכב פרטי לא מכיר: משקלים, מידות, ציוד, שעות, בלמים. כאן רוב הנקודות שתלויות בך.', p: mast(D), go: '#practice/delta' });
+  if (['truck', 'bus'].includes(lic().group)) steps.push({ id: 'ladder', icon: '⚖️', t: 'סולם המשקלים + מפת המספרים', d: 'במקום לשנן 40 מספרים – לבנות סולם אחד עם היגיון לכל מדרגה.', p: state.plan?.ladder ? (state.plan?.numbers ? 1 : 0.5) : 0, go: '#sim/ladder' });
+  steps.push({ id: 'walk', icon: '🗺️', t: `מעבר שיטתי על כל המאגר (${seenP}/${P.length})`, d: 'לפי כללים, לא אקראי. כל כלל: קורא את ההסבר → עונה על כל השאלות שלו.', p: seenP / P.length, go: '#plan/walk' });
+  steps.push({ id: 'fix', icon: '🔬', t: 'סגירת טעויות', d: due ? `${due} שאלות ממתינות לחזרה.` : 'אין חזרות פתוחות כרגע.', p: due ? Math.max(0, 1 - due / 50) : (seenP ? 1 : 0), go: '#practice' });
+  const good = ex.filter(e => e.s >= 28).length;
+  steps.push({ id: 'exams', icon: '🏁', t: `3 מבחנים ברצף ב-28+ (${good}/3)`, d: 'רק כשזה קורה – אתה מוכן. 26 זה הגבול, לא היעד.', p: ex.length === 3 && good === 3 ? 1 : good / 3, go: '#exam' });
+  return steps;
+}
+function planCard() {
+  const dl = daysLeft(), st = planSteps(), next = st.find(x => x.p < 1);
+  return `<a class="card plan-card" href="#plan"><b>🗓️ מסלול למבחן${dl != null ? ` · עוד ${dl} ימים` : ''}</b>
+    <div class="steps-mini">${st.map(x => `<span class="${x.p >= 1 ? 'done' : x === next ? 'cur' : ''}" title="${esc(x.t)}">${x.icon}</span>`).join('')}</div>
+    ${next ? `<small>הצעד הבא: ${esc(next.t)}</small>` : '<small>✅ כל השלבים הושלמו</small>'}</a>`;
+}
+function plan(sub) {
+  state.plan = state.plan || {};
+  if (sub === 'walk') return planWalk();
+  const P = pool(), dl = daysLeft(), unseen = P.filter(q => !state.items[q.id]?.seen).length;
+  const perDay = dl ? Math.ceil(unseen / Math.max(1, dl)) : null;
+  const m = view(`<h1>🗓️ מסלול למבחן</h1>
+    <section class="card"><label>תאריך המבחן: <input type="date" id="dt" value="${state.plan.date || ''}"></label>
+      ${dl != null ? `<p>נותרו <b>${dl}</b> ימים · ${unseen} שאלות שלא ראית → כ-<b>${perDay}</b> ביום.</p>
+      <p class="mute">${perDay > 300 ? 'זה הרבה. סדר העדיפויות למטה בנוי כך שגם אם לא תספיק הכול – תכסה קודם את מה ששווה הכי הרבה נקודות.' : 'קצב סביר. היצמד לסדר.'}</p>` : '<p class="mute">קבע תאריך כדי לקבל קצב יומי.</p>'}
+    </section>
+    <ol class="steps">${planSteps().map(x => `<li class="${x.p >= 1 ? 'done' : ''}"><a href="${x.go}"><span class="si">${x.p >= 1 ? '✅' : x.icon}</span><div><b>${esc(x.t)}</b><small>${esc(x.d)}</small><span class="bar"><i style="width:${pct(x.p)}"></i></span></div></a></li>`).join('')}</ol>
+    <section class="card"><h3>שגרת יום לפני מבחן (מבוססת מחקר)</h3>
+      <ul class="tight"><li>בלוקים של 25 דק' עם הפסקה של 5 – הקשב יורד אחרי 20–30 דקות.</li>
+      <li>פותחים כל בלוק בחזרות (🎯 תרגול חכם) – שליפה של מה שלמדת אתמול חזקה פי כמה מקריאה חוזרת.</li>
+      <li>ערב לפני: מבחן מלא אחד + חזרה על "הטעויות שלי". לא ללמוד חומר חדש בלילה – לישון. השינה מקבעת את הזיכרון.</li>
+      <li>במבחן: קרא את השאלה עד הסוף, סמן לעצמך את הפועל (רשאי/חייב/אסור) ואת הנסיבות (משקל, סוג דרך) – ורק אז את התשובות.</li></ul></section>`);
+  m.querySelector('#dt').onchange = e => { state.plan.date = e.target.value; save(); plan(); };
+}
+function planWalk() {
+  const P = pool(), cnt = {};
+  P.forEach(q => { const k = q.k[0] || '_none'; (cnt[k] ||= []).push(q); });
+  const g = lic().group;
+  const rows = Object.entries(cnt).map(([k, qs]) => ({ k, qs, seen: qs.filter(q => state.items[q.id]?.seen).length, ms: masteryOf(qs), focus: C[k]?.focus.includes(g) }))
+    .sort((a, b) => ((b.focus ? 1 : 0) - (a.focus ? 1 : 0)) || ((a.k === '_none') - (b.k === '_none')) || (b.qs.length - a.qs.length));
+  view(`<a href="#plan" class="back">→ המסלול</a><h1>🗺️ מעבר שיטתי</h1><p class="mute">כל המאגר שלך מחולק לכללים. בכל כלל: קרא את ההסבר, הפעל את ההמחשה – ואז "עבור" על השאלות שלו. ⭐ = מיקוד לרישיון שלך.</p>
+    ${rows.map(r => `<div class="walk-row"><div><b>${r.focus ? '⭐ ' : ''}${esc(C[r.k]?.title || 'שאלות כלליות (הגדרות ומנהלה)')}</b><small class="mute">${r.seen}/${r.qs.length} נראו · שליטה ${pct(r.ms)}</small><span class="bar"><i style="width:${pct(r.seen / r.qs.length)}"></i></span></div>
+      <div class="row">${C[r.k] ? `<a class="btn sm ghost" href="#concept/${r.k}">💡</a>` : ''}<a class="btn sm" href="#practice/walk:${r.k}">${r.seen < r.qs.length ? 'עבור ▶' : 'חזק ↻'}</a></div></div>`).join('')}`);
+}
+
+// ------------------------------------------------------------------ numbers (מפת המספרים)
+function numbers() {
+  state.plan = state.plan || {}; state.plan.numbers = Date.now(); save();
+  const P = pool().filter(q => /\d/.test(q.a[q.c]) && !/^\d{3}$/.test(q.a[q.c].trim()) && !q.img);
+  const D = new Set(deltaPool().map(q => q.id));
+  const by = {}; P.forEach(q => (by[q.k[0] || '_none'] ||= []).push(q));
+  const m = view(`<h1>🔢 מפת המספרים</h1><p class="mute">כל תשובה במאגר שלך שהיא מספר – מקובצת לפי הכלל שמסביר אותה. לחץ על כרטיס כדי לחשוף. נסה קודם לשלוף, ושאל: <b>מה המספר הזה מגן עליו?</b></p>
+    ${['truck', 'bus'].includes(lic().group) ? '<a class="btn" href="#sim/ladder">⚖️ קודם: סולם המשקלים</a>' : ''}
+    ${Object.entries(by).sort((a, b) => b[1].length - a[1].length).map(([k, qs]) => `<h2>${esc(C[k]?.title || 'כללי')} <small class="mute">${qs.length}</small></h2>
+      ${C[k] ? `<p class="hint">💡 ${esc(C[k].why)}</p>` : ''}
+      ${qs.map(q => `<button class="flip ${D.has(q.id) ? 'delta' : ''}"><span>${esc(q.q)}</span><b>${esc(q.a[q.c])}</b></button>`).join('')}`).join('')}`);
+  m.querySelectorAll('.flip').forEach(b => b.onclick = () => b.classList.toggle('open'));
 }
 
 // ------------------------------------------------------------------ settings
