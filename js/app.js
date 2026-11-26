@@ -455,7 +455,7 @@ function settings() {
       <label class="tog"><input type="checkbox" id="cf" ${state.settings.confidence ? 'checked' : ''}> 💪 לשאול כמה אני בטוח (מזהה ניחושים וטעויות בביטחון)</label></section>
     <section class="card"><h3>נתונים</h3><button class="btn ghost" id="rs">איפוס התקדמות</button></section>
     <section class="card"><h3>מקורות ורישוי</h3><p>שאלות, תשובות ותמונות: <a href="https://data.gov.il/dataset/tqhe" target="_blank" rel="noopener">מאגר השאלות והתשובות הרשמי – משרד התחבורה והבטיחות בדרכים</a>, data.gov.il, ברישיון CC BY. הנוסח ומספרי השאלות לא שונו.</p>
-      <p>שאלון A3 (אופניים חשמליים): data.gov.il (רישיון other-open).</p><p>עקרונות-העל מבוססים על "חוברת חינוך תעבורתי" של משרד התחבורה והרלב"ד. ההסברים, האבחונים וההמחשות הם של האפליקציה בלבד, אינם רשמיים, ואינם תחליף ללוח התמרורים ולתקנות התעבורה.</p></section>`);
+      <p>שאלון A3 (אופניים חשמליים): data.gov.il (רישיון other-open).</p><p>עקרונות-העל מבוססים על "חוברת חינוך תעבורתי" של משרד התחבורה והרלב"ד. ההסברים, האבחונים וההמחשות הם של האפליקציה בלבד, אינם רשמיים, ואינם תחליף ללוח התמרורים ולתקנות התעבורה.</p><p class="mute">עובדות רגולטוריות (דרגות, מהירויות, שעות נהיגה, אלכוהול) נבדקו מול gov.il ותקנות התעבורה ב-26.11.2026. במקרה של סתירה – התשובה במאגר הרשמי קובעת.</p></section>`);
   m.querySelector('#tf').onchange = e => { state.settings.thinkFirst = e.target.checked; save(); };
   m.querySelector('#cf').onchange = e => { state.settings.confidence = e.target.checked; save(); };
   let armed = false;
