@@ -4,23 +4,78 @@ const DAY = 86400000;
 const BOX_DAYS = [0, 0.02, 1, 3, 7, 16, 35]; // מודל Leitner הישן – רק להמרת נתונים קיימים
 
 const blank = () => ({ license: null, items: {}, mis: {}, log: [], beh: [], exams: [], hz: [], pretrip: {}, journal: { lessons: [], prior: 0, hasB: false, skills: {}, next: null, reflect: '' }, settings: { thinkFirst: true, confidence: true }, streak: { day: null, n: 0 } });
+// השדות העליונים היחידים שהאפליקציה מכירה. כל מפתח אחר בגיבוי (כולל __proto__) לא מועתק
+const TOP = ['license', 'items', 'mis', 'log', 'beh', 'exams', 'hz', 'pretrip', 'journal', 'settings', 'streak', 'profile', 'plan'];
 // הגנה מפני נתונים חלקיים/ישנים/מיובאים: כל שדה במבנה הנכון
 function normalize(raw) {
-  const o = Object.assign(blank(), raw && typeof raw === 'object' ? raw : {});
+  const src = plainObj(raw) ? raw : {}, o = blank();
+  for (const k of TOP) if (Object.hasOwn(src, k)) o[k] = src[k];
   for (const [k, v] of Object.entries(blank())) {
     if (k === 'license') continue;
     if (o[k] === null || typeof o[k] !== typeof v || Array.isArray(o[k]) !== Array.isArray(v)) o[k] = v;
   }
-  o.settings = Object.assign(blank().settings, o.settings);
-  o.journal = Object.assign(blank().journal, o.journal);
-  if (!Array.isArray(o.journal.lessons)) o.journal.lessons = [];
-  if (!o.journal.skills || typeof o.journal.skills !== 'object' || Array.isArray(o.journal.skills)) o.journal.skills = {};
   if (o.license != null && typeof o.license !== 'string') o.license = null;
-  for (const [id, it] of Object.entries(o.items)) {
-    if (!it || typeof it !== 'object') { delete o.items[id]; continue; }
-    migrateItem(it);
-  }
+  sanitizeTyped(o);
   return o;
+}
+
+// ---------------------------------------------------------------- טיפוסים קשיחים
+// כל ערך שמוצג במסך חייב להיות מהסוג הצפוי. נתון מגיבוי מיובא או מ-localStorage שעבר שינוי
+// לא יכול להכניס מחרוזת (ולכן גם HTML) למקום שבו מצופה מספר. ערך לא תקין – נמחק או מוחלף בברירת מחדל.
+const fin = (v, d, lo = -Infinity, hi = Infinity) => Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d;
+const int = (v, d, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi ? v : d;
+const str = (v, max, re) => typeof v === 'string' && v.length <= max && (!re || re.test(v)) ? v : undefined;
+const bool = v => typeof v === 'boolean' ? v : undefined;
+function plainObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+const DATE = /^\d{4}-\d{2}-\d{2}$/, DTL = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, HM = /^\d{2}:\d{2}$/, ID = /^[\w-]{1,24}$/;
+const QID = /^e?\d{1,6}$/; // מזהה שאלה: מספר במאגר, או e+מספר בשאלון A3
+const SAFE = k => k !== '__proto__' && k !== 'constructor' && k !== 'prototype';
+const SCALES = ['1', '1.12', '1.25'], GOALS = [15, 30, 50, 80, 120];
+const ents = v => plainObj(v) ? Object.entries(v).filter(([k]) => SAFE(k)) : [];
+function pick(src, spec) { const out = {}; for (const [k, f] of Object.entries(spec)) { const v = f(plainObj(src) && Object.hasOwn(src, k) ? src[k] : undefined); if (v !== undefined) out[k] = v; } return out; }
+function sanitizeTyped(o) {
+  o.settings = pick(o.settings, { thinkFirst: bool, confidence: bool, autoRead: bool, sound: bool, vibrate: bool, focusTimer: bool, writeMode: bool,
+    // readDelay נשמר בהגדרות כבוליאני (מתג); מספר מגרסה ישנה נשאר מספר
+    readDelay: v => typeof v === 'boolean' ? v : fin(v, undefined, 0, 60),
+    focusMin: v => fin(v, undefined, 5, 120),
+    ttsRate: v => fin(v, undefined, 0.5, 2), volume: v => fin(v, undefined, 0, 1), remindAt: v => str(v, 5, HM) });
+  if (o.settings.thinkFirst === undefined) o.settings.thinkFirst = true;
+  if (o.settings.confidence === undefined) o.settings.confidence = true;
+  if (plainObj(o.profile)) {
+    o.profile = pick(o.profile, {
+      name: v => typeof v === 'string' ? v.trim().slice(0, 24) || undefined : undefined,
+      scale: v => SCALES.includes(String(v)) ? String(v) : undefined, // רק הגדלים שבתפריט
+      goal: v => GOALS.includes(+v) && (typeof v === 'number' || typeof v === 'string') ? +v : undefined });
+  } else delete o.profile;
+  if (plainObj(o.plan)) {
+    o.plan = pick(o.plan, { date: v => str(v, 10, DATE), diag: v => fin(v), ladder: v => fin(v), numbers: v => fin(v),
+      check: v => plainObj(v) ? Object.fromEntries(Object.entries(v).filter(([k, x]) => /^\d{1,2}$/.test(k) && typeof x === 'boolean')) : undefined,
+      eve: v => { const e = pick(v, { t: x => fin(x), s: x => int(x, undefined, 0, 30), wrong: x => int(x, undefined, 0, 30), fixed: x => int(x, undefined, 0, 30) }); return 't' in e && 's' in e ? { wrong: 0, fixed: 0, ...e } : undefined; } });
+  } else delete o.plan;
+  o.exams = o.exams.filter(plainObj).map(e => pick(e, { t: x => fin(x), s: x => int(x, undefined, 0, 30), audio: x => x === 1 ? 1 : undefined, lic: x => str(x, 24, ID) })).filter(e => 't' in e && 's' in e).slice(-500);
+  o.hz = o.hz.filter(plainObj).map(h => pick(h, { id: x => str(x, 24, ID), score: x => fin(x, undefined, 0, 5), t: x => fin(x) })).filter(h => h.id && 'score' in h).slice(-200);
+  o.log = o.log.filter(plainObj).map(e => pick(e, { id: x => typeof x === 'number' ? fin(x) : str(x, 12, QID), ok: x => x === 1 ? 1 : x === 0 ? 0 : undefined, c: x => fin(x, -1, -1, 2), t: x => fin(x) })).filter(e => e.id !== undefined && 't' in e && 'ok' in e).slice(-20000);
+  const num = x => fin(x), numOrNull = x => x === null ? null : fin(x);
+  o.beh = o.beh.filter(plainObj).map(e => pick(e, { id: x => typeof x === 'number' ? fin(x) : str(x, 12, QID), topic: x => str(x, 24, ID), mode: x => x === 'exam' || x === 'practice' ? x : undefined,
+    ok: bool, conf: x => fin(x, -1, -1, 2), pos: numOrNull, first: num, total: num, visits: num, changes: num, r2w: bool, w2r: bool, len: num, img: bool, t: num }))
+    .filter(e => e.id !== undefined && 't' in e).slice(-1500);
+  o.streak = { day: str(o.streak?.day, 40) ?? null, n: int(o.streak?.n, 0, 0, 100000) };
+  const J = o.journal;
+  o.journal = { prior: Math.round(fin(J.prior, 0, 0, 200)), hasB: J.hasB === true, next: str(J.next, 16, DTL) ?? null, reflect: str(J.reflect, 2000) ?? '',
+    skills: Object.fromEntries(ents(J.skills).filter(([k, v]) => k.length <= 120 && [0, 1, 2].includes(v))),
+    lessons: (Array.isArray(J.lessons) ? J.lessons : []).filter(plainObj).map(l => pick(l, { d: x => str(x, 10, DATE), min: x => fin(x, undefined, 20, 240), w: x => str(x, 120), n: x => str(x, 400) })).filter(l => l.d && l.min).slice(-400) };
+  o.mis = Object.fromEntries(ents(o.mis).filter(([k, v]) => k.length <= 60 && plainObj(v))
+    .map(([k, v]) => [k, { n: int(v.n, 0, 0, 1e9), fixed: int(v.fixed, 0, 0, 1e9), last: fin(v.last, 0), concept: str(v.concept, 60) ?? null }]));
+  o.pretrip = Object.fromEntries(ents(o.pretrip).filter(([k, v]) => ID.test(k) && plainObj(v))
+    .map(([k, v]) => [k, { ...(typeof v.air === 'boolean' ? { air: v.air } : {}), done: Object.fromEntries(ents(v.done).filter(([i, x]) => i.length <= 60 && x === 1)) }]));
+  const items = {};
+  for (const [k, it] of ents(o.items)) {
+    if (!QID.test(k) || !plainObj(it)) continue;
+    const x = pick(it, { box: num, due: num, seen: num, ok: num, bad: num, last: num, s: num, d: num, reps: num, lapses: num, conf: v => Array.isArray(v) ? v.filter(c => [-1, 0, 1, 2].includes(c)).slice(-6) : undefined });
+    items[k] = migrateItem(x);
+  }
+  o.items = items;
+  if (o.license != null && !ID.test(o.license)) o.license = null;
 }
 
 // ---------------------------------------------------------------- FSRS-5
@@ -116,8 +171,47 @@ export const isMastered = id => (S.items[id]?.box || 0) >= 4;
 let S;
 try { S = normalize(JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { S = blank(); }
 export const state = S;
-export function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
-export function reset() { S.items = {}; S.mis = {}; S.log = []; S.beh = []; S.exams = []; S.hz = []; S.plan = {}; save(); }
+// שמירה. אחסון מלא: מקצצים את היומנים הגדולים (התנהגות, היסטוריית תשובות) ומנסים שוב;
+// אם עדיין נכשל – מודיעים לאפליקציה (אירוע) כדי שתציג אזהרה קבועה ולא תאבד נתונים בשקט.
+let storageWarned = false;
+export function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch {}
+  for (const [beh, log] of [[500, 2000], [100, 500]]) {
+    if (S.beh.length > beh) S.beh.splice(0, S.beh.length - beh);
+    if (S.log.length > log) S.log.splice(0, S.log.length - log);
+    try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch {}
+  }
+  if (!storageWarned) { storageWarned = true; try { dispatchEvent(new CustomEvent('teoria:storage-full')); } catch {} }
+  return false;
+}
+// איפוס התקדמות: מוחק את הלמידה, הרצף והמבחנים; תאריך המבחן ורשימת ההכנה נשמרים (הם לא "התקדמות")
+export function reset() {
+  const keep = pick(S.plan, { date: v => str(v, 10, DATE), check: v => plainObj(v) ? v : undefined });
+  S.items = {}; S.mis = {}; S.log = []; S.beh = []; S.exams = []; S.hz = []; S.plan = keep; S.streak = { day: null, n: 0 };
+  clearExamDraft(); save();
+}
+const yesterday = (now = Date.now()) => { const d = new Date(now); d.setDate(d.getDate() - 1); return d.toDateString(); };
+// הרצף להצגה: רק אם היום האחרון שנלמד הוא היום או אתמול; אחרת הרצף כבר נשבר
+export function streakNow(now = Date.now()) {
+  const d = S.streak.day;
+  return d === new Date(now).toDateString() || d === yesterday(now) ? S.streak.n || 0 : 0;
+}
+
+// ---------------------------------------------------------------- מבחן בתהליך (מפתח נפרד): שורד רענון וסגירה
+const EXAM_KEY = 'teoria-understand.exam';
+export function saveExamDraft(d) { try { localStorage.setItem(EXAM_KEY, JSON.stringify(d)); } catch {} }
+export function clearExamDraft() { try { localStorage.removeItem(EXAM_KEY); } catch {} }
+// טיוטה תקינה בלבד, לרישיון הנוכחי ולפני תום הזמן; אחרת null (וטיוטה שפגה נמחקת)
+export function loadExamDraft(now = Date.now()) {
+  let d; try { d = JSON.parse(localStorage.getItem(EXAM_KEY) || 'null'); } catch { d = null; }
+  if (!plainObj(d)) return null;
+  const ids = Array.isArray(d.ids) && d.ids.length >= 1 && d.ids.length <= 30 && d.ids.every(x => typeof x === 'string' && QID.test(x)) ? d.ids : null;
+  if (!ids || d.lic !== S.license || !Number.isFinite(d.end)) { clearExamDraft(); return null; }
+  if (d.end <= now || d.end > now + 41 * 60000) { clearExamDraft(); return null; }
+  const n = ids.length, arr = (a, f) => Array.from({ length: n }, (_, k) => f(Array.isArray(a) ? a[k] : undefined));
+  return { lic: d.lic, ids, end: d.end, i: int(d.i, 0, 0, n - 1), audio: d.audio === true, kind: d.kind === 'eve' ? 'eve' : 'exam',
+    ans: arr(d.ans, v => int(v, null, 0, 3)), flags: arr(d.flags, v => v === true) };
+}
 // החלפת כל המצב (שחזור מגיבוי). היומן והפרופיל נשמרים מהגיבוי.
 export function replaceState(n) { const o = normalize(n); for (const k of Object.keys(S)) delete S[k]; Object.assign(S, o); save(); }
 
@@ -136,7 +230,7 @@ export function record(q, correct, conf, chosenText) {
   S.log.push({ id: q.id, ok: correct ? 1 : 0, c: conf ?? -1, t: now });
   if (S.log.length > 4000) S.log.splice(0, S.log.length - 4000);
   const d = new Date(now).toDateString();
-  if (S.streak.day !== d) { const y = new Date(now - DAY).toDateString(); S.streak.n = S.streak.day === y ? S.streak.n + 1 : 1; S.streak.day = d; }
+  if (S.streak.day !== d) { S.streak.n = S.streak.day === yesterday(now) ? S.streak.n + 1 : 1; S.streak.day = d; }
   save();
 }
 

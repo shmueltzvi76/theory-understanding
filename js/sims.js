@@ -57,7 +57,7 @@ export const SIMS = {
           ${[0, 25, 50, 75, 100, 150, 200, 250, 300].filter(x => x * sc < 385).map(x => `<text x="${10 + x * sc}" y="98" font-size="9" fill="var(--mute)" text-anchor="middle">${x}</text>`).join('')}
           <text x="200" y="116" font-size="9" fill="var(--mute)" text-anchor="middle">מטרים</text>`;
         el.querySelector('#out').innerHTML = `
-          <div class="kpis"><div><b style="color:var(--warn)">${f0(dr)} מ'</b><small>תגובה${V.lag ? ' + השהיית אוויר' : ''}</small></div>
+          <div class="kpis"><div><b style="color:var(--amber-ink)">${f0(dr)} מ'</b><small>תגובה${V.lag ? ' + השהיית אוויר' : ''}</small></div>
           <div><b style="color:var(--bad)">${f0(db)} מ'</b><small>בלימה</small></div><div><b>${f0(tot)} מ'</b><small>סה"כ</small></div></div>
           <p>אנרגיה קינטית: <b>${f1(ke)} MJ</b> – פי <b>${f1(ke / keCar)}</b> ממכונית ב-50 קמ"ש. זה מה שהבלמים צריכים להפוך לחום.</p>
           <p class="hint">נסה: הכפל את המהירות מ-40 ל-80 – הבלימה גדלה פי 4, לא פי 2.</p>`;
@@ -71,18 +71,20 @@ export const SIMS = {
     render(el) {
       el.innerHTML = `${slider('spd', 'מהירות', 20, 120, 5, 90, 'קמ"ש')}${slider('gap', 'רווח', 0.5, 5, 0.5, 2, 'שנ\'')}
         ${seg('veh', [['car', 'רכב פרטי'], ['truck', 'משאית']], 'car')}
-        <svg viewBox="0 0 400 80" class="viz" id="svg"></svg><div class="out" id="out"></div>`;
+        <svg viewBox="0 0 400 104" class="viz" id="svg"></svg><div class="out" id="out"></div>`;
       const draw = () => {
         const kmh = num(el, 'spd'), g = num(el, 'gap'), V = VEH[segVal(el, 'veh')], v = kmh / 3.6;
         const gapM = v * g, need = v * (1 + V.lag) + v * v / (2 * 0.7 * V.mu * 9.81) - v * v / (2 * 0.7 * 9.81); // אם הרכב שלפניך בולם במלוא הכוח
         const ok = gapM >= need;
         const sc = Math.min(4, 290 / Math.max(gapM + 10, 60));
         const k = segVal(el, 'veh'), Le = VLEN[k], rear = 362, front = rear - gapM * sc;
-        el.querySelector('#svg').innerHTML = `<rect x="0" y="18" width="400" height="40" fill="var(--asphalt)"/><line x1="0" y1="20" x2="400" y2="20" stroke="#F4F6F8" stroke-width="1.5"/><line x1="0" y1="56" x2="400" y2="56" stroke="#F4F6F8" stroke-width="1.5"/>
-          ${at(rear + 17, 38, 0, car({ len: 34, w: 14, color: '#5B6879', lights: { brake: true } }))}
-          ${at(front - Le / 2, 38, 0, drawV(k, Le))}
-          <line x1="${front}" y1="64" x2="${rear}" y2="64" stroke="${ok ? 'var(--ok)' : 'var(--bad)'}" stroke-width="4"/>
-          <text x="${(front + rear) / 2}" y="78" font-size="10" text-anchor="middle" fill="var(--mute)">${f0(gapM)} מ'</text><text x="4" y="12" font-size="9" fill="var(--mute)" text-anchor="end">כיוון נסיעה → (הרכבים לא בקנה מידה)</text>`;
+        // כותרות בגודל 15 ב-viewBox ברוחב 400 ≈ 12–13px בפועל במסך טלפון
+        el.querySelector('#svg').innerHTML = `<text x="6" y="17" font-size="15" font-weight="700" fill="var(--mute)" text-anchor="end">כיוון נסיעה → (הרכבים לא בקנה מידה)</text>
+          <rect x="0" y="26" width="400" height="40" fill="var(--asphalt)"/><line x1="0" y1="28" x2="400" y2="28" stroke="#F4F6F8" stroke-width="1.5"/><line x1="0" y1="64" x2="400" y2="64" stroke="#F4F6F8" stroke-width="1.5"/>
+          ${at(rear + 17, 46, 0, car({ len: 34, w: 14, color: '#5B6879', lights: { brake: true } }))}
+          ${at(front - Le / 2, 46, 0, drawV(k, Le))}
+          <line x1="${front}" y1="73" x2="${rear}" y2="73" stroke="${ok ? 'var(--ok)' : 'var(--bad)'}" stroke-width="4"/>
+          <text x="${(front + rear) / 2}" y="97" font-size="15" font-weight="700" text-anchor="middle" fill="var(--ink)">${f0(gapM)} מ'</text>`;
         el.querySelector('#out').innerHTML = `<p>${g} שניות ב-${kmh} קמ"ש = <b>${f0(gapM)} מטר</b>.</p>
           <p class="${ok ? 'good' : 'badt'}">${ok ? 'אם הרכב שלפניך בולם בחירום – יש לך מספיק זמן ומרחק.' : `אם הרכב שלפניך בולם בחירום – חסרים לך כ-${f0(need - gapM)} מ'. ${V.lag ? 'למשאית יש השהיית בלם אוויר ובלימה ארוכה יותר – לכן 3–4 שניות לפחות.' : 'הגדל רווח.'}`}</p>`;
       };
@@ -140,7 +142,7 @@ export const SIMS = {
           ${[100, 200].map(x => `<line x1="${x}" y1="0" x2="${x}" y2="300" stroke="#F4F6F8" stroke-width="2" stroke-dasharray="16 12"/>`).join('')}
           ${zs.map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#FF4D63" opacity=".38" rx="6" stroke="#FF4D63" stroke-width="1" stroke-opacity=".8"/>`).join('')}
           ${at(cx, cy, -90, drawV(k, z.l, { w: z.w }))}
-          <text x="${cx}" y="${cy - z.l / 2 - 8}" font-size="9" text-anchor="middle" fill="#E2E7EC">▲ כיוון נסיעה</text>
+          <text x="292" y="20" font-size="13" font-weight="700" text-anchor="start" fill="#E2E7EC">▲ כיוון נסיעה</text>
           ${px != null ? `<circle cx="${px}" cy="${py}" r="7" fill="var(--warn)" stroke="var(--fg)"/>` : ''}`;
         el.querySelector('#out').innerHTML = `<p>${z.note}</p>${hitTxt}`;
       };
@@ -163,7 +165,8 @@ export const SIMS = {
         el.querySelector('#svg').innerHTML = `<line x1="20" y1="150" x2="280" y2="150" stroke="var(--line)" stroke-width="3"/>
           <g transform="rotate(${roll ? 35 : ang * ratio * 0.6} ${150 + T * 30} 150)">
             ${at(150, 150, 0, truckRear({ W: T * 60, H: h * 45 + 8 }))}
-            <circle cx="150" cy="${150 - h * 45}" r="6" fill="var(--warn)" stroke="#15202C" stroke-width="1.5"/><text x="${150 + T * 30 + 6}" y="${154 - h * 45}" font-size="10" fill="var(--ink)">מרכז כובד</text>
+            <line x1="150" y1="${150 - h * 45}" x2="${150 + T * 30}" y2="${150 - h * 45}" stroke="#15202C" stroke-width="1.5"/><line x1="${150 + T * 30}" y1="${150 - h * 45}" x2="${150 + T * 30 + 12}" y2="${150 - h * 45}" stroke="var(--ink)" stroke-width="1.5"/>
+            <circle cx="150" cy="${150 - h * 45}" r="6" fill="var(--warn)" stroke="#15202C" stroke-width="1.5"/><text x="${150 + T * 30 + 15}" y="${154 - h * 45}" font-size="11" font-weight="700" fill="var(--ink)" text-anchor="end">מרכז כובד</text>
           </g>
           <text x="150" y="20" font-size="11" fill="var(--mute)" text-anchor="middle">כוח צידי ${f1(lat)}g →</text><text x="150" y="166" font-size="9" fill="var(--mute)" text-anchor="middle">מבט מאחור · העיקול שמאלה, המשאית נדחפת החוצה – ימינה</text>`;
         el.querySelector('#out').innerHTML = `<div class="kpis"><div><b>${f1(thr)}g</b><small>סף התהפכות</small></div><div><b class="${roll ? 'badt' : ''}">${f1(lat)}g</b><small>תאוצה צידית</small></div><div><b>${f0(vmax)}</b><small>קמ"ש מקס' בעיקול</small></div></div>
@@ -201,13 +204,13 @@ export const SIMS = {
     lesson: 'עד 12 שעות נהיגה ביממה; ½ שעה הפסקה אחרי 4 שעות רצופות. טעינה ופריקה נספרות כ"נהיגה".',
     render(el) {
       const plan = [['drive', 180], ['load', 60], ['break', 30], ['drive', 200]];
-      const L = { drive: ['נהיגה', 'var(--blue)'], load: ['טעינה / פריקה', '#B07D00'], break: ['הפסקה', 'var(--green)'] };
+      const L = { drive: ['נהיגה', 'var(--blue)'], load: ['טעינה / פריקה', 'var(--amber)'], break: ['הפסקה', 'var(--green)'] };
       el.innerHTML = `<div class="seg" id="add">${Object.entries(L).map(([k, v]) => `<button data-v="${k}">+ ${v[0]}</button>`).join('')}</div>
         ${slider('dur', 'משך הקטע הבא', 15, 300, 15, 60, 'דק\'')}
         <div id="tl" class="tl"></div><div class="row"><button class="btn sm ghost" id="undo">הסר אחרון</button><button class="btn sm ghost" id="clr">נקה</button></div><div class="out" id="out"></div>`;
       const draw = () => {
         const tot = plan.reduce((s, p) => s + p[1], 0) || 1;
-        el.querySelector('#tl').innerHTML = plan.map(([k, d]) => `<span style="flex:${d};background:${L[k][1]}" title="${L[k][0]} ${d}">${d >= 45 ? d : ''}</span>`).join('');
+        el.querySelector('#tl').innerHTML = plan.map(([k, d]) => `<span class="tl-${k}" style="flex:${d};background:${L[k][1]}" title="${L[k][0]} ${d}">${d >= 45 ? d : ''}</span>`).join('');
         let cont = 0, driveTot = 0; const errs = [];
         plan.forEach(([k, d], i) => {
           if (k === 'break') { if (d >= 30) cont = 0; else errs.push(`הפסקה ${i + 1} קצרה מ-30 דק' – לא מאפסת את רצף הנהיגה.`); return; }

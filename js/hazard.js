@@ -1,5 +1,5 @@
 // אימון תפיסת סיכונים: תרחישים מונפשים במבט-על. הלומד לוחץ ברגע שהוא מזהה סכנה מתפתחת.
-// ניקוד לפי מהירות הזיהוי בתוך "חלון הסכנה" (5 = מוקדם מאוד, 1 = ממש בסוף). לחיצות רבות לפני הרמז = ניחוש → 0.
+// ניקוד לפי מהירות הזיהוי בתוך "חלון הסכנה" (5 = מוקדם מאוד, 1 = ממש בסוף). כל לחיצה לפני הרמז מורידה נקודה; 3 ומעלה = ניחוש → 0.
 // מבנה המשוב לפי מודל המודעות למצב של Endsley: איתור הרמז ← הבנת משמעותו ← חיזוי ← פעולה.
 import { car, bus, truck, pedestrian, child, ball as ballV, at } from './vehicles.js';
 
@@ -26,9 +26,10 @@ export const SCENARIOS = [
     draw(t, v) {
       const o = [], off = v * t, ys = [-440, -370, -300, -230, -160, -96, 44, 104, 174, 244, 314];
       o.push(parkedRow(ys, off));
-      // הכדור יוצא מהרווח שבין שני רכבים חונים (y בעולם ≈ -26)
-      if (t > 3.2) o.push(at(lerp(ROAD.right - 6, ROAD.mid + 22, seg(t, 3.2, 4.8)), -26 + off, 0, ballV({ r: 5 })));
-      if (t > 4.6) o.push(at(lerp(ROAD.right + 14, ROAD.mid + 44, seg(t, 4.6, 6.4)), -34 + off, LEFT, child({ size: 1.5, step: t * 9 })));
+      // הכדור יוצא מהרווח שבין שני רכבים חונים (y בעולם ≈ -26) ומתגלגל עד הנתיב הנגדי
+      if (t > 3.2) o.push(at(lerp(ROAD.right - 6, ROAD.mid - 14, seg(t, 3.2, 5.4)), -26 + off, 0, ballV({ r: 5 })));
+      // הילד רץ אחרי הכדור ונעצר בקצה הרכבים החונים – צמוד לנתיב שלך, אבל מחוץ למסלול הרכב הכחול (אין חפיפה בשום שלב)
+      if (t > 4.6) { const mv = t < 5.8; o.push(at(lerp(ROAD.right + 14, ROAD.mid + 78, seg(t, 4.6, 5.8)), -34 + off, LEFT, child({ size: 1.5, step: mv ? t * 9 : 0 }))); }
       return o.join('');
     },
   },
@@ -44,7 +45,7 @@ export const SCENARIOS = [
       const x = moving ? lerp(ROAD.right - 13, ROAD.mid + 26, u) : ROAD.right - 13;
       const y = -140 + off - (moving ? 16 * (t - 4.4) : 0);
       const r = UP - (moving ? 24 * Math.sin(Math.PI * Math.min(1, u)) : 0);
-      o.push(veh(x, y, r, { color: '#C8203A', lights: { indL: t > 2.8 && blinkOn(t) } }));
+      o.push(veh(x, y, r, { color: '#C8203A', lights: { indL: t > 2.8 && t < 6.2 && blinkOn(t) } })); // האיתות נכבה כשהרכב סיים להשתלב
       return o.join('');
     },
   },
@@ -52,14 +53,17 @@ export const SCENARIOS = [
     id: 'bus', title: 'אוטובוס עומד בתחנה', D: 9, v: 40, win: [2.4, 5.2],
     cue: 'אוטובוס עומד בתחנה מימין, ומסתיר את המדרכה שלפניו.', meaning: 'נוסעים שירדו נוטים לחצות מלפני האוטובוס – במקום שאתה לא רואה.', predict: 'הולך רגל עלול להופיע מחזית האוטובוס ישר לנתיב שלך.', act: 'להאט ליד האוטובוס, להתרחק ממנו ככל שאפשר ולהיות מוכן לעצור.',
     env: 'urban', stop: -20,
+    // הרכב הכחול מדגים את התגובה הנכונה: מתרחק מהאוטובוס לפני שהוא עובר לידו (מרווח צידי ≈ 1 מ')
+    ego: t => lerp(0, -13, seg(t, 2.4, 3.8)),
     draw(t, v) {
       const o = [], off = v * t, by = 60 + off;
       // אבן שפה אדום-צהוב = תחנה (עצירה לתחבורה ציבורית בלבד) + סככה על המדרכה
       for (let k = 0; k < 9; k++) o.push(`<rect x="${ROAD.right}" y="${by - 72 + k * 16}" width="5" height="16" fill="${k % 2 ? '#F2B705' : '#D32F2F'}"/>`);
       o.push(`<rect x="${ROAD.right + 18}" y="${by - 30}" width="14" height="44" rx="2" fill="#5B6879"/><rect x="${ROAD.right + 20}" y="${by - 28}" width="10" height="40" fill="#B9D6F2" opacity=".6"/>`);
-      o.push(at(ROAD.right - 16, by, UP, bus({ len: 124, w: 27, color: '#0B7F55' })));
+      o.push(at(ROAD.right - 15, by, UP, bus({ len: 124, w: 27, color: '#0B7F55' })));
       // הולך רגל שירד מהאוטובוס חוצה מלפני החזית – מוסתר עד שהוא יוצא לנתיב
-      if (t > 4.4) o.push(at(lerp(ROAD.right - 26, ROAD.mid + 14, seg(t, 4.4, 6.4)), by - 76, LEFT, pedestrian({ size: 1.7, color: '#F2B705', step: t * 8 })));
+      // הוא ממשיך לחצות עד הנתיב הנגדי, כך שהרכב הכחול (שהתרחק מהאוטובוס) לא עובר צמוד אליו
+      if (t > 4.4) o.push(at(lerp(ROAD.right - 26, ROAD.mid - 34, seg(t, 4.4, 7.2)), by - 76, LEFT, pedestrian({ size: 1.7, color: '#F2B705', step: t < 7.2 ? t * 8 : 0 })));
       return o.join('');
     },
   },
@@ -92,14 +96,17 @@ export const SCENARIOS = [
     cue: 'רכב בנתיב הנגדי יוצא מאחורי משאית – מתחיל לעקוף לכיוונך.', meaning: 'הוא בנתיב שלך, ומהירות ההתקרבות היא סכום שתי המהירויות.', predict: 'אם הוא לא יספיק לחזור – התנגשות חזיתית.', act: 'להאט מיד ולהתקרב לשול הימני כדי לפנות לו מקום. לא "להילחם" על הנתיב.',
     env: 'rural',
     draw(t, v) {
-      // משאית נגדית איטית; רכב אדום מאחוריה מאותת שמאלה (3.0) ויוצא לעקוף – לתוך הנתיב שלך
-      const o = [], ty = 100 + 30 * (t - 3.4);
+      // משאית נגדית איטית; רכב אדום צמוד אחריה מאותת שמאלה (3.0) ויוצא לעקוף – לתוך הנתיב שלך, ישר מולך.
+      // הוא בקושי מספיק לעבור את המשאית, וחוזר לנתיב שלו (5.6–6.2) כ-1.5 מ' לפני החזית שלך, צמוד לחזית המשאית: חזיתית כמעט.
+      const o = [], ty = 90 + 26 * (t - 3.4), tau = Math.max(0, t - 3.4);
       o.push(at(ROAD.mid - 45, ty, DOWN, truck({ len: 96, w: 27, color: '#C8D1DB', cargoColor: '#8C6A45', cargo: 'flat' })));
-      const cy = ty - 100 + (t > 3.4 ? 70 * (t - 3.4) : 0);
-      const out = seg(t, 3.4, 5.0), back = seg(t, 6.3, 7.1);
-      const cx = t < 6.3 ? lerp(ROAD.mid - 45, ROAD.mid + 10, out) : lerp(ROAD.mid + 10, ROAD.mid - 45, back);
-      const r = DOWN - (t > 3.4 && t < 5 ? 22 * Math.sin(Math.PI * out) : 0) + (t > 6.3 && t < 7.1 ? 22 * Math.sin(Math.PI * back) : 0);
-      o.push(veh(cx, cy, r, { color: '#C8203A', lights: { indL: t > 3 && t < 5 && blinkOn(t), indR: t > 6 && t < 7.1 && blinkOn(t) } }));
+      // התקדמות יחסית למשאית: האצה (80 px/s²) עד 80 px/s. מיקום צידי בעקומה חלקה (smoothstep)
+      const d = tau < 1 ? 40 * tau * tau : 40 + 80 * (tau - 1), cy = ty - 84 + d;
+      const sm = u => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
+      const out = seg(t, 3.4, 4.2), back = seg(t, 5.6, 6.2);
+      const cx = t < 5.6 ? lerp(ROAD.mid - 45, ROAD.mid + 38, sm(out)) : lerp(ROAD.mid + 38, ROAD.mid - 45, sm(back));
+      const r = DOWN - (t > 3.4 && t < 4.2 ? 22 * Math.sin(Math.PI * out) : 0) + (t > 5.6 && t < 6.2 ? 30 * Math.sin(Math.PI * back) : 0);
+      o.push(veh(cx, cy, r, { color: '#C8203A', lights: { indL: t > 3 && t < 4.2 && blinkOn(t), indR: t > 5.3 && t < 6.2 && blinkOn(t) } }));
       return o.join('');
     },
   },
@@ -132,12 +139,12 @@ export function runScenario(el, sc, done) {
     <svg viewBox="0 0 ${W} ${H}" class="hz-svg" role="img" aria-label="${sc.title}">
       <rect width="${W}" height="${H}" fill="${sc.env === 'rural' ? '#6F8A5E' : '#A3ADB9'}"/><rect x="${ROAD.left}" width="${ROAD.right - ROAD.left}" height="${H}" fill="var(--asphalt)"/>
       <g class="hz-lane"></g><g class="hz-world"></g>
-      ${veh(ROAD.mid + 45, EGO_Y, UP, { color: YOU })}
+      <g class="hz-ego">${veh(ROAD.mid + 45, EGO_Y, UP, { color: YOU })}</g>
       <g class="hz-flash" opacity="0"><rect width="${W}" height="${H}" fill="#F2B705" opacity=".25"/></g>
     </svg>
     <button class="hz-tap" type="button">זיהיתי סכנה</button>
     <div class="hz-time"><i></i></div></div>`;
-  const world = el.querySelector('.hz-world'), lane = el.querySelector('.hz-lane'), bar = el.querySelector('.hz-time i');
+  const world = el.querySelector('.hz-world'), lane = el.querySelector('.hz-lane'), ego = el.querySelector('.hz-ego'), bar = el.querySelector('.hz-time i');
   const taps = []; let t0 = null, raf = 0, ended = false;
   const tap = () => {
     if (ended || t0 == null) return;
@@ -153,16 +160,23 @@ export function runScenario(el, sc, done) {
     if (t >= sc.D) return finish();
     lane.innerHTML = ground(sc, t);
     world.innerHTML = sc.draw(t, sc.v);
+    if (sc.ego) ego.setAttribute('transform', `translate(${sc.ego(t).toFixed(2)} 0)`);
     bar.style.width = (100 * t / sc.D) + '%';
     raf = requestAnimationFrame(frame);
   };
   const finish = () => {
     if (ended) return; ended = true; cancelAnimationFrame(raf);
     const [a, b] = sc.win, early = taps.filter(x => x < a).length, hit = taps.find(x => x >= a && x <= b);
+    // כל לחיצה לפני חלון הרמז = ניחוש: מורידה נקודה; 3 ומעלה = 0
     let score = 0, why;
-    if (early >= 4) why = 'הרבה לחיצות לפני שהופיע רמז – זה ניחוש, לא זיהוי.';
+    if (early >= 3) why = 'לחיצות לפני שהופיע רמז נחשבות ניחוש.';
     else if (hit == null) why = taps.some(x => x > b) ? 'זיהית מאוחר מדי – הסכנה כבר התממשה.' : 'לא זיהית את הסכנה.';
-    else { score = Math.max(1, 5 - Math.floor(4 * (hit - a) / (b - a))); why = score >= 4 ? 'זיהוי מוקדם – בדיוק כמו נהג מנוסה.' : score >= 2 ? 'זיהית, אבל אפשר מוקדם יותר: הרמז הופיע לפני הסכנה עצמה.' : 'זיהית ממש ברגע האחרון.'; }
+    else {
+      const base = Math.max(1, 5 - Math.floor(4 * (hit - a) / (b - a)));
+      score = Math.max(0, base - early);
+      why = early ? `זיהית את הרמז, אבל ${early === 1 ? 'ירדה נקודה על לחיצה' : 'ירדו 2 נקודות על לחיצות'} לפני שהופיע רמז – זה ניחוש, לא זיהוי.`
+        : base >= 4 ? 'זיהוי מוקדם – בדיוק כמו נהג מנוסה.' : base >= 2 ? 'זיהית, אבל אפשר מוקדם יותר: הרמז הופיע לפני הסכנה עצמה.' : 'זיהית ממש ברגע האחרון.';
+    }
     done({ score, why, taps, hit });
   };
   raf = requestAnimationFrame(frame);

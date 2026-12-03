@@ -39,16 +39,26 @@ const VIB = { ok: 15, guess: [10, 40, 10], bad: [40, 60, 40], warn: [120, 80, 12
 
 export function sfx(name) {
   if (S().sound !== false) { try { SOUNDS[name]?.(); } catch {} }
-  if (S().vibrate !== false && VIB[name] && navigator.vibrate) { try { navigator.vibrate(VIB[name]); } catch {} }
+  // רטט מותר רק אחרי נגיעה של המשתמש בדף (אחרת הדפדפן חוסם ומדווח שגיאה בקונסול, למשל בסשן שנפתח אחרי רענון)
+  const touched = navigator.userActivation ? navigator.userActivation.hasBeenActive : true;
+  if (touched && S().vibrate !== false && VIB[name] && navigator.vibrate) { try { navigator.vibrate(VIB[name]); } catch {} }
 }
 
 // ---------------------------------------------------------------- toast (הודעה בתוך האפליקציה)
+// ms = 0: הודעה קבועה – נשארת עד שהמשתמש סוגר אותה בלחיצה
 export function toast(text, kind = 'info', ms = 4200) {
   let host = document.getElementById('toasts');
   if (!host) { host = document.createElement('div'); host.id = 'toasts'; host.setAttribute('role', 'status'); host.setAttribute('aria-live', 'polite'); document.body.appendChild(host); }
   const t = document.createElement('div'); t.className = 'toast ' + kind; t.textContent = text;
+  const close = () => { t.classList.add('out'); setTimeout(() => t.remove(), 300); };
+  if (ms > 0) setTimeout(close, ms);
+  else {
+    t.classList.add('sticky');
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'tx'; x.setAttribute('aria-label', 'סגירת ההודעה'); x.textContent = '×';
+    x.onclick = close; t.appendChild(x);
+  }
   host.appendChild(t);
-  setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 300); }, ms);
+  return t;
 }
 
 // ---------------------------------------------------------------- התראות מערכת
@@ -86,7 +96,8 @@ export async function markStudied() {
 // ---------------------------------------------------------------- קובץ יומן (.ics) – תזכורת מדויקת שעובדת בכל טלפון
 const pad = n => String(n).padStart(2, '0');
 const icsDate = d => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
-export function downloadICS({ title, desc, start, minutes = 30, daily = false, alarmMin = 0 }) {
+export function downloadICS({ title, desc, start, minutes = 30, daily = false, alarmMin = 0, filename }) {
+  if (!(start instanceof Date) || isNaN(start)) return false;
   const end = new Date(start.getTime() + minutes * 60000);
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//teoria-understanding//HE', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
     `UID:${Date.now()}-${Math.random().toString(36).slice(2)}@teoria`, `DTSTAMP:${icsDate(new Date())}`,
@@ -96,8 +107,9 @@ export function downloadICS({ title, desc, start, minutes = 30, daily = false, a
     'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${title}`, `TRIGGER:-PT${alarmMin}M`, 'END:VALARM',
     'END:VEVENT', 'END:VCALENDAR'];
   const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (daily ? 'תזכורת-לימוד' : 'מבחן-תאוריה') + '.ics';
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = String(filename || (daily ? 'תזכורת-לימוד' : 'מבחן-תאוריה')).replace(/[\\/:*?"<>|]+/g, '-').replace(/\.ics$/i, '') + '.ics';
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  return true;
 }
 
 // ---------------------------------------------------------------- טיימר פוקוס (25 דק' לימוד → הפסקה)

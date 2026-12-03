@@ -1,16 +1,35 @@
 // Service worker
-// מעטפת: network-first (תמיד הגרסה העדכנית כשיש רשת, מהמטמון כשאין).
+// מעטפת: network-first עם timeout (העדכני כשיש רשת, מהמטמון כשאין או כשהרשת תקועה).
 // תמונות ופונטים: cache-first. תזכורת לימוד יומית: periodicsync. לחיצה על התראה: פותחת את האפליקציה.
-const V = 'teoria-v8';
+const V = 'teoria-v9';
 const KEEP = [V, V + '-img', 'teoria-meta'];
-const SHELL = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/knowledge.js', 'js/store.js', 'js/sims.js', 'js/fx.js', 'js/icons.js', 'js/deep.js', 'js/insight.js', 'js/freetext.js', 'js/lures.js', 'js/parking.js', 'js/hazard.js', 'js/tts.js', 'js/backup.js', 'js/logic.js', 'css/illus.css', 'js/pretrip.js', 'js/vehicles.js', 'data/logic/0.json', 'data/logic/1.json', 'data/logic/10.json', 'data/logic/11.json', 'data/logic/12.json', 'data/logic/13.json', 'data/logic/14.json', 'data/logic/15.json', 'data/logic/16.json', 'data/logic/17.json', 'data/logic/18.json', 'data/logic/2.json', 'data/logic/3.json', 'data/logic/4.json', 'data/logic/5.json', 'data/logic/6.json', 'data/logic/7.json', 'data/logic/8.json', 'data/logic/9.json', 'data/logic/e.json',
+// מעטפת קריטית בלבד: ההתקנה מהירה גם בגלישה סלולרית
+const SHELL = ['index.html', 'css/app.css', 'css/illus.css', 'js/app.js', 'js/knowledge.js', 'js/store.js', 'js/sims.js', 'js/fx.js', 'js/icons.js', 'js/deep.js',
+  'js/insight.js', 'js/freetext.js', 'js/lures.js', 'js/parking.js', 'js/hazard.js', 'js/tts.js', 'js/backup.js', 'js/logic.js', 'js/pretrip.js', 'js/vehicles.js',
   'data/questions.json', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'fonts/secular-one-hebrew-400-normal.woff2', 'fonts/assistant-hebrew-400-normal.woff2', 'fonts/assistant-hebrew-700-normal.woff2'];
+// ההיגיון לכל השאלות: נשמר ברקע אחרי ההתקנה, כדי שיעבוד גם בלי רשת
+const LOGIC = ['data/logic/0.json', 'data/logic/1.json', 'data/logic/10.json', 'data/logic/11.json', 'data/logic/12.json', 'data/logic/13.json', 'data/logic/14.json', 'data/logic/15.json', 'data/logic/16.json', 'data/logic/17.json', 'data/logic/18.json', 'data/logic/2.json', 'data/logic/3.json', 'data/logic/4.json', 'data/logic/5.json', 'data/logic/6.json', 'data/logic/7.json', 'data/logic/8.json', 'data/logic/9.json', 'data/logic/e.json'];
+const NET_TIMEOUT = 3500; // רשת שלא עונה (lie-fi): אחרי 3.5 שניות עוברים למטמון
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => !KEEP.includes(k)).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => !KEEP.includes(k)).map(k => caches.delete(k)))).then(() => self.clients.claim())
+    .then(() => caches.open(V)).then(async c => { for (const f of LOGIC) if (!(await c.match(f))) await c.add(f).catch(() => {}); }));
 });
+
+// הורדת כל תמונות השאלות לשימוש בלי רשת – רק לפי בקשת המשתמש (כ-4.5MB)
+self.addEventListener('message', e => {
+  if (e.data?.type !== 'cache-images' || !Array.isArray(e.data.urls)) return;
+  const urls = e.data.urls.filter(u => typeof u === 'string' && /^img\/q\/[\w-]+\.webp$/.test(u));
+  e.waitUntil((async () => {
+    const c = await caches.open(V + '-img'); let done = 0;
+    for (const u of urls) { if (!(await c.match(u))) await c.add(u).catch(() => {}); done++;
+      if (done % 25 === 0 || done === urls.length) (await clients.matchAll()).forEach(w => w.postMessage({ type: 'cache-progress', done, total: urls.length })); }
+  })());
+});
+
+const withTimeout = (p, ms) => new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('timeout')), ms); p.then(v => { clearTimeout(t); res(v); }, err => { clearTimeout(t); rej(err); }); });
 
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
@@ -19,14 +38,17 @@ self.addEventListener('fetch', e => {
     e.respondWith(caches.open(V + '-img').then(async c => (await c.match(e.request)) || fetch(e.request).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; })));
     return;
   }
+  const nav = e.request.mode === 'navigate';
   e.respondWith((async () => {
     const c = await caches.open(V);
+    const cached = () => c.match(nav ? 'index.html' : e.request, { ignoreSearch: true });
+    const net = fetch(e.request).then(r => { if (r.ok) c.put(nav ? 'index.html' : e.request, r.clone()); return r; });
     try {
-      const r = await fetch(e.request);
-      if (r.ok) c.put(e.request, r.clone());
-      return r;
+      // network-first, אבל לא מחכים לנצח: אם יש עותק במטמון – אחרי 3.5 שניות מגישים אותו
+      const have = await cached();
+      return await (have ? withTimeout(net, NET_TIMEOUT) : net);
     } catch {
-      return (await c.match(e.request, { ignoreSearch: true })) || (await c.match('index.html')) || Response.error();
+      return (await cached()) || (await c.match('index.html')) || Response.error();
     }
   })());
 });

@@ -121,12 +121,12 @@ small { font-size: .86rem; }
 .road { position: relative; height: 92px; margin-top: 16px; background: var(--asphalt); border-radius: 0; overflow: hidden; }
 .road::before { content: ''; position: absolute; inset: 0 0 auto; height: 4px; background: #E9EDF2; opacity: .9; }
 .road::after { content: ''; position: absolute; inset: auto 0 0; height: 4px; background: #E9EDF2; opacity: .9; }
-.lane { position: absolute; top: 50%; inset-inline: 0; height: 4px; margin-top: -2px; background: repeating-linear-gradient(to left, var(--amber) 0 26px, transparent 26px 46px); }
-.milestone { position: absolute; top: 12px; width: 26px; height: 26px; margin-inline-start: -13px; border-radius: 50%; background: var(--asphalt2); color: #9FB0C2; display: grid; place-items: center; box-shadow: inset 0 0 0 2px #4A5665; }
+.lane { position: absolute; top: 50%; inset-inline: 0; height: 4px; margin-top: -2px; background: repeating-linear-gradient(to left, #E9EDF2 0 26px, transparent 26px 46px); opacity: .9; }
+.milestone { position: absolute; bottom: 12px; width: 26px; height: 26px; margin-inline-start: -13px; border-radius: 50%; background: var(--asphalt2); color: #9FB0C2; display: grid; place-items: center; box-shadow: inset 0 0 0 2px #4A5665; }
 .milestone .ic { width: 14px; height: 14px; }
 .milestone.done { background: var(--green); color: #fff; box-shadow: none; }
 .milestone.cur { background: var(--amber); color: #15202C; box-shadow: 0 0 0 4px rgba(242, 183, 5, .25); }
-.vehicle { position: absolute; bottom: 10px; width: 46px; height: 34px; margin-inline-start: -23px; display: grid; place-items: center; color: #fff; transition: inset-inline-start 1.2s var(--ease); }
+.vehicle { position: absolute; top: 7px; width: 46px; height: 34px; margin-inline-start: -23px; display: grid; place-items: center; color: #fff; transition: inset-inline-start 1.2s var(--ease); }
 .vehicle .ic { transform: scaleX(-1); width: 38px; height: 38px; stroke-width: 1.8; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .4)); }
 .finish { position: absolute; inset-inline-end: 6px; top: 10px; bottom: 10px; width: 14px; background: repeating-conic-gradient(#fff 0 25%, #15202C 0 50%) 0 0/7px 7px; border-radius: 2px; }
 .road-caption { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0 0; color: var(--ink2); font-size: .92rem; }
@@ -240,6 +240,14 @@ textarea:focus { outline: 3px solid var(--amber); }
 .dots button { width: 34px; height: 34px; border-radius: 9px; border: 0; background: var(--surface); color: var(--mute); font: 700 .8rem var(--body); cursor: pointer; box-shadow: var(--sh-1); font-variant-numeric: tabular-nums; }
 .dots .done { background: var(--blue-soft); color: var(--ink); }
 .dots .cur { background: var(--blue); color: var(--blue-ink); }
+.dots button { position: relative; }
+.dots .flag::after { content: ''; position: absolute; top: -3px; inset-inline-end: -3px; width: 12px; height: 12px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 0 2px var(--paper); }
+.flagb { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 12px; border: 0; border-radius: 12px; background: var(--surface); color: var(--ink); font: 700 .9rem var(--body); cursor: pointer; box-shadow: var(--sh-1); }
+.flagb .ic { width: 18px; height: 18px; }
+.flagb[aria-pressed="true"] { background: var(--amber); color: #15202C; }
+.flaglist { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.flaglist button { min-width: 40px; min-height: 40px; border: 0; border-radius: 9px; background: var(--amber-soft); color: var(--amber-ink); font: 700 .9rem var(--body); cursor: pointer; }
+.bconf { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .score-sign { display: inline-grid; place-items: center; width: 132px; height: 132px; border-radius: 50%; margin: 10px auto; font: 400 2.6rem/1 var(--display); background: #fff; color: #15202C; box-shadow: inset 0 0 0 12px var(--green), var(--sh-2); font-variant-numeric: tabular-nums; }
 .score-sign.fail { box-shadow: inset 0 0 0 12px var(--red), var(--sh-2); }
 .center { text-align: center; }
@@ -325,6 +333,8 @@ input[type=date], input[type=time], select { background: var(--sunk); color: var
 .toast { max-width: 520px; justify-self: center; text-align: center; background: var(--ink); color: var(--paper); padding: 12px 16px; border-radius: 14px; font-weight: 600; box-shadow: var(--sh-2); animation: tin .35s var(--ease); }
 .toast.break { background: var(--guide); color: #fff; }
 .toast.warn { background: var(--amber); color: #15202C; }
+.toast.sticky { pointer-events: auto; display: flex; align-items: center; gap: 10px; text-align: start; }
+.toast .tx { flex: none; width: 32px; height: 32px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .12); color: inherit; font: 700 1.2rem/1 var(--body); cursor: pointer; }
 .toast.out { opacity: 0; transform: translateY(-8px); transition: .3s; }
 @keyframes tin { from { opacity: 0; transform: translateY(-10px); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
@@ -536,7 +546,13 @@ dialog.vmodal { border: 0; padding: 0; background: transparent; width: min(960px
 .skill.lv2 .dot { background: var(--green); color: #fff; } .skill.lv2 small { color: var(--green); }
 .fld { display: block; margin: 8px 0; } .fld > span { display: block; font-weight: 700; font-size: .9rem; margin-bottom: 4px; }
 .fld input, .fld textarea, .tog input[type="date"], .tog input[type="datetime-local"], .tog input[type="time"] { width: 100%; background: var(--sunk); color: var(--ink); border: 0; border-radius: 10px; padding: 10px 12px; font: inherit; min-height: 44px; }
-.tog input[type="datetime-local"] { width: auto; max-width: 13.5em; }
+/* בתוך שורת .tog השדה לא רשאי למחוץ את התווית (מילה בשורה) */
+.tog input[type="date"], .tog input[type="time"] { width: auto; flex: 0 0 auto; max-width: 11em; }
+.tog input[type="datetime-local"] { width: auto; flex: 0 1 auto; max-width: 13.5em; }
+/* טקסט מוגדל במסך צר: התווית שומרת על רוחב קריא, והשדה יורד לשורה משלו במקום למחוץ אותה או לגלוש לרוחב */
+.tog { flex-wrap: wrap; }
+.tog > span { flex: 1 1 9em; min-width: 0; }
+.tog input, .tog select, .tog .field { min-width: 0; max-width: 100%; }
 .field.num { width: 5.5em; text-align: center; }
 .lessons { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px; }
 .lessons li { position: relative; background: var(--surface); border-radius: 12px; box-shadow: var(--sh-1); padding: 12px 14px; padding-inline-end: 52px; }

@@ -7,11 +7,13 @@ on:
     - cron: '17 3 2 * *'   # ב-2 לכל חודש, 03:17 UTC
   workflow_dispatch: {}
 permissions:
-  contents: write
+  contents: read
 concurrency: { group: update-bank, cancel-in-progress: false }
 jobs:
   update:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4

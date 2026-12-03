@@ -74,20 +74,34 @@ export function sectionsFor(variant, licId, air) {
     .filter(s => s.items.length);
 }
 
-// מבט-על: הרכב והתחנות סביבו. חזית למעלה, צד שמאל של הרכב = שמאל המסך
+// מבט-על: הרכב והתחנות סביבו. חזית למעלה, צד שמאל של הרכב = שמאל המסך.
+// מסלול ההליכה מקיף את הרכב (נגד כיוון השעון במסך): גישה ← חזית ← שמאל ← אחור ← ימין, עם פינות מעוגלות – לא חוצה את הרכב.
+// צבעים וקווי מתאר: css/illus.css (.pt-body / .pt-cab / .pt-route), כך שהם נראים גם במצב כהה.
 export function walkSVG(variant, secs, doneOf, cur) {
   const car = variant === 'car';
   const W = 240, H = 240, vx = car ? 92 : 84, vw = car ? 56 : 72, vy = 50, vh = car ? 120 : 150, cy = vy + (car ? 62 : 20);
-  const pos = { approach: [30, 22], front: [W / 2, 22], left: [vx - 36, vy + vh / 2], rear: [W / 2, vy + vh + 26], right: [vx + vw + 36, vy + vh / 2], cab: [vx + vw / 2 + (car ? 14 : 28), cy], air: [vx + vw / 2, cy], mirrors: [vx + vw / 2 - (car ? 14 : 28), cy] }; // מימין לשמאל: 6, 7, 8
-  const cab = car ? `<rect x="${vx + 6}" y="${vy + 26}" width="${vw - 12}" height="${vh - 60}" rx="10" fill="var(--sunk)"/>`
-    : `<rect x="${vx}" y="${vy}" width="${vw}" height="40" rx="10" fill="var(--sunk)" stroke="var(--line)" stroke-width="2"/><rect x="${vx - 2}" y="${vy + 46}" width="${vw + 4}" height="${vh - 46}" rx="4" fill="var(--sunk)" stroke="var(--line)" stroke-width="2"/>`;
-  const body = car ? `<rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" rx="22" fill="var(--surface)" stroke="var(--line)" stroke-width="2"/>${cab}` : cab;
-  const wheels = (car ? [vy + 22, vy + vh - 26] : [vy + 26, vy + vh - 40, vy + vh - 16]).flatMap(y => [`<rect x="${vx - 6}" y="${y - 9}" width="7" height="18" rx="2" fill="var(--ink2)"/>`, `<rect x="${vx + vw - 1}" y="${y - 9}" width="7" height="18" rx="2" fill="var(--ink2)"/>`]).join('');
+  const lx = vx - 36, rx = vx + vw + 36, ty = 22, by = vy + vh + 26, my = vy + vh / 2;
+  const pos = { approach: [W - 26, ty], front: [W / 2, ty], left: [lx, my], rear: [W / 2, by], right: [rx, my], cab: [vx + vw / 2 + (car ? 14 : 28), cy], air: [vx + vw / 2, cy], mirrors: [vx + vw / 2 - (car ? 14 : 28), cy] }; // מימין לשמאל: 6, 7, 8
+  const cab = car ? `<rect class="pt-glass" x="${vx + 6}" y="${vy + 26}" width="${vw - 12}" height="${vh - 60}" rx="10"/>`
+    : `<rect class="pt-cab" x="${vx}" y="${vy}" width="${vw}" height="40" rx="10"/><rect class="pt-body" x="${vx - 2}" y="${vy + 46}" width="${vw + 4}" height="${vh - 46}" rx="4"/>`;
+  const body = car ? `<rect class="pt-body" x="${vx}" y="${vy}" width="${vw}" height="${vh}" rx="22"/>${cab}` : cab;
+  const wheels = (car ? [vy + 22, vy + vh - 26] : [vy + 26, vy + vh - 40, vy + vh - 16]).flatMap(y => [`<rect class="pt-wheel" x="${vx - 6}" y="${y - 9}" width="7" height="18" rx="2"/>`, `<rect class="pt-wheel" x="${vx + vw - 1}" y="${y - 9}" width="7" height="18" rx="2"/>`]).join('');
   const ids = secs.map(s => s.id);
   const order = ['approach', 'front', 'left', 'rear', 'right'].filter(k => ids.includes(k));
-  const path = order.map((k, i) => `${i ? 'L' : 'M'}${pos[k][0]},${pos[k][1]}`).join(' ');
+  // פינות המסלול בין תחנות עוקבות (רדיוס 16), כדי שהקו יעקוף את הרכב
+  const CORNER = { 'front>left': [lx, ty], 'left>rear': [lx, by], 'rear>right': [rx, by] };
+  const rr = 16, pts = [];
+  order.forEach((k, i) => { if (i) { const c = CORNER[order[i - 1] + '>' + k]; if (c) pts.push({ c }); } pts.push({ p: pos[k] }); });
+  let path = '';
+  pts.forEach((q, i) => {
+    if (q.p) { path += `${i ? 'L' : 'M'}${q.p[0]},${q.p[1]} `; return; }
+    const [x, y] = q.c, a = pts[i - 1].p, b = pts[i + 1].p;
+    const toward = (from, d) => { const dx = from[0] - x, dy = from[1] - y, n = Math.hypot(dx, dy) || 1; return [x + dx / n * d, y + dy / n * d]; };
+    const p1 = toward(a, rr), p2 = toward(b, rr);
+    path += `L${p1[0]},${p1[1]} Q${x},${y} ${p2[0]},${p2[1]} `;
+  });
   return `<svg viewBox="0 0 ${W} ${H}" class="pt-map" role="img" aria-label="מסלול ההליכה סביב הרכב">
-    <path d="${path}" fill="none" stroke="var(--amber)" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round"/>
+    <path class="pt-route" d="${path.trim()}"/>
     ${wheels}${body}
     ${secs.map((s, i) => { const [x, y] = pos[s.id] || [W / 2, H / 2], st = doneOf(s) ? 'done' : s.id === cur ? 'cur' : ''; return `<g class="pt-st ${st}"><circle cx="${x}" cy="${y}" r="13"/><text x="${x}" y="${y + 4.5}" text-anchor="middle">${i + 1}</text></g>`; }).join('')}
   </svg>`;

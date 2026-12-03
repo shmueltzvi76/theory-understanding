@@ -17,8 +17,13 @@ check() { # קובץ, מינימום פריטים
   [ "$n" -ge "$2" ] && [ "$c" -ge "$2" ] || { echo "integrity check failed for $1"; exit 4; }
 }
 
-get "$(xml_url tqhe)" -o "$tmp/main.xml";   check "$tmp/main.xml" 1500
-get "$(xml_url tq_he_a3)" -o "$tmp/a3.xml"; check "$tmp/a3.xml" 30
+safe_url() { # רק https לדומיין ממשלתי – לא file:// ולא כתובת שרירותית מתשובת ה-API
+  [[ "$1" =~ ^https://([a-z0-9-]+\.)*(gov\.il)/[^[:space:]]*$ ]] || { echo "unexpected resource url: $1"; exit 6; }
+  echo "$1"
+}
+main_url=$(safe_url "$(xml_url tqhe)"); a3_url=$(safe_url "$(xml_url tq_he_a3)")
+get --proto '=https' --proto-redir '=https' "$main_url" -o "$tmp/main.xml"; check "$tmp/main.xml" 1500
+get --proto '=https' --proto-redir '=https' "$a3_url" -o "$tmp/a3.xml";     check "$tmp/a3.xml" 30
 cp "$tmp/main.xml" src-data/TheoryExamHE_DATA.xml
 cp "$tmp/a3.xml" src-data/TheoryExamHE_A3_DATA.xml
 
@@ -26,7 +31,7 @@ cp "$tmp/a3.xml" src-data/TheoryExamHE_A3_DATA.xml
 for id in $(grep -oh 'tqpic\.mot\.gov\.il/[0-9]*\.jpg' src-data/*.xml | grep -o '[0-9]*' | sort -u); do
   f="img/q/tq_pic_${id}.webp"
   [ -f "$f" ] && continue
-  if get "https://tqpic.mot.gov.il/${id}.jpg" -o "$tmp/$id.jpg"; then
+  if get --proto '=https' --proto-redir '=https' "https://tqpic.mot.gov.il/${id}.jpg" -o "$tmp/$id.jpg"; then
     cwebp -quiet -q 78 -resize 350 0 "$tmp/$id.jpg" -o "$f" && echo "new image $id"
   else echo "image $id unavailable – its question will be skipped"; fi
 done

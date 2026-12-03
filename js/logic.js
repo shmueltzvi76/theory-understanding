@@ -8,14 +8,17 @@ const bucket = id => String(id).startsWith('e') ? 'e' : String(Math.floor(+id / 
 export function prefetchLogic(id) {
   const b = bucket(id);
   if (cache.has(b) || pending.has(b)) return pending.get(b);
-  const p = fetch(`data/logic/${b}.json`).then(r => r.ok ? r.json() : {}).catch(() => ({}))
-    .then(j => { cache.set(b, j && typeof j === 'object' ? j : {}); pending.delete(b); return cache.get(b); });
+  // כישלון (רשת/שרת) לא נשמר במטמון: הפעם הבאה תנסה שוב. רק תשובה תקינה נשמרת
+  const p = fetch(`data/logic/${b}.json`).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(j => { cache.set(b, j && typeof j === 'object' && !Array.isArray(j) ? j : {}); return cache.get(b); })
+    .catch(() => null)
+    .finally(() => pending.delete(b));
   pending.set(b, p);
   return p;
 }
 
 // סינכרוני: מחזיר את ההיגיון אם כבר נטען, אחרת null (והקורא נופל לניתוח האוטומטי)
 export function logicFor(id) {
-  const e = cache.get(bucket(id))?.[id];
+  const c = cache.get(bucket(id)), e = c && Object.hasOwn(c, id) ? c[id] : null;
   return e && typeof e.rule === 'string' && e.d && typeof e.d === 'object' ? e : null;
 }
