@@ -154,7 +154,7 @@ export const SIMS = {
             <rect x="${150 - T * 30}" y="${150 - 22 - h * 45}" width="${T * 60}" height="${h * 45 + 4}" fill="var(--card2)" stroke="var(--acc)" rx="4"/>
             <rect x="${150 - T * 30}" y="138" width="${T * 60}" height="10" fill="var(--acc)"/>
             <circle cx="${150 - T * 24}" cy="148" r="8" fill="var(--fg)"/><circle cx="${150 + T * 24}" cy="148" r="8" fill="var(--fg)"/>
-            <circle cx="150" cy="${150 - h * 45}" r="6" fill="var(--warn)"/><text x="160" y="${154 - h * 45}" font-size="9" fill="var(--warn)">מרכז כובד</text>
+            <circle cx="150" cy="${150 - h * 45}" r="6" fill="var(--warn)"/><text x="${150 + T * 30 + 6}" y="${154 - h * 45}" font-size="10" fill="var(--ink)">מרכז כובד</text>
           </g>
           <text x="150" y="20" font-size="11" fill="var(--mute)" text-anchor="middle">כוח צידי ${f1(lat)}g →</text>`;
         el.querySelector('#out').innerHTML = `<div class="kpis"><div><b>${f1(thr)}g</b><small>סף התהפכות</small></div><div><b class="${roll ? 'badt' : ''}">${f1(lat)}g</b><small>תאוצה צידית</small></div><div><b>${f0(vmax)}</b><small>קמ"ש מקס' בעיקול</small></div></div>
@@ -256,7 +256,7 @@ export const SIMS = {
     icon: '', title: 'חנייה בשיפוע – לאן לסובב?',
     lesson: 'השאלה היחידה: אם הבלם נכשל והרכב מתחיל לזוז – האם הגלגל ייעצר באבן השפה?',
     render(el) {
-      el.innerHTML = `${seg('dir', [['down', '⬇️ חנייה בירידה'], ['up', '⬆️ חנייה בעלייה']], 'down')}
+      el.innerHTML = `${seg('dir', [['down', 'חנייה בירידה'], ['up', 'חנייה בעלייה']], 'down')}
         <p>לאן תפנה את הגלגלים הקדמיים?</p>${seg('ans', [['curb', 'לכיוון המדרכה'], ['road', 'לכיוון הכביש'], ['straight', 'ישר']], '')}
         <svg viewBox="0 0 300 130" class="viz" id="svg"></svg><div class="out" id="out"></div>`;
       const draw = () => {
@@ -265,7 +265,7 @@ export const SIMS = {
         const tilt = d === 'down' ? 12 : -12;
         el.querySelector('#svg').innerHTML = `<g transform="rotate(${tilt} 150 90)"><rect x="0" y="95" width="300" height="20" fill="var(--card2)"/><rect x="0" y="88" width="300" height="7" fill="var(--mute)"/>
           <rect x="90" y="52" width="120" height="34" rx="8" fill="var(--acc)"/><circle cx="115" cy="86" r="10" fill="var(--fg)"/><circle cx="185" cy="86" r="10" fill="var(--fg)"/>
-          <text x="${d === 'down' ? 235 : 40}" y="70" font-size="11" fill="var(--mute)">${d === 'down' ? 'חזית ⬇' : '⬆ חזית'}</text></g>
+          <text x="${d === 'down' ? 235 : 40}" y="70" font-size="11" fill="var(--mute)">חזית</text></g>
           <text x="150" y="125" font-size="10" text-anchor="middle" fill="var(--mute)">אבן שפה / מדרכה מתחת לרכב (מבט צד)</text>`;
         el.querySelector('#out').innerHTML = !a ? '' : a === right
           ? `<p class="good">נכון. ${d === 'down' ? 'הרכב יידרדר קדימה – הגלגל הקדמי יתקע באבן השפה. ובנוסף: בלם יד + הילוך אחורי.' : 'הרכב יידרדר אחורה – החלק האחורי של הגלגל הקדמי יישען על אבן השפה. ובנוסף: בלם יד + הילוך ראשון.'}</p>`
