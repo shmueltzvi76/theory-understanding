@@ -330,3 +330,29 @@ input[type=date], input[type=time], select { background: var(--sunk); color: var
 
 @media (max-width: 380px) { .duo { grid-template-columns: 1fr; } main { padding-inline: 14px; } .sbar { margin-inline: -14px; padding-inline: 14px; } .road-hero { margin-inline: -14px; } }
 @media (min-width: 760px) { .road-hero { margin-inline: 0; } .road { border-radius: 14px; } }
+
+/* ---------- מונחים, הסבר מעמיק, השהיית קריאה, תובנות ---------- */
+.term { display: inline; padding: 0; margin: 0; border: 0; background: none; font: inherit; color: inherit; cursor: help;
+  text-decoration: underline dotted var(--blue); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.term:hover, .term:focus-visible { background: var(--blue-soft); border-radius: 4px; }
+.pop { position: absolute; z-index: 60; background: var(--surface); color: var(--ink); border-radius: 14px; padding: 14px 16px; box-shadow: var(--sh-2), 0 0 0 1px var(--line); animation: tin .2s var(--ease); }
+.pop b { font-family: var(--display); font-weight: 400; font-size: 1.1rem; }
+.pop p { margin: 6px 0; }
+.pop .btn { margin-top: 4px; }
+.termhint { margin-top: 10px; font-size: .82rem; }
+.deep { margin: 12px 0 4px; background: var(--amber-soft); border-radius: 12px; padding: 2px 14px; }
+.deep summary { display: flex; align-items: center; gap: 10px; padding: 12px 0; cursor: pointer; list-style: none; color: var(--amber-ink); }
+.deep summary::-webkit-details-marker { display: none; }
+.deep summary span { flex: 1; } .deep summary b { display: block; color: var(--ink); } .deep summary small { color: var(--ink2); }
+.deep summary .chev { transition: transform .2s; } .deep[open] summary .chev { transform: rotate(-90deg); }
+.deep[open] { padding-bottom: 10px; }
+.deep p { color: var(--ink); line-height: 1.75; max-width: 65ch; }
+.delaybar { height: 4px; background: var(--sunk); border-radius: 9px; overflow: hidden; margin: 8px 0 2px; }
+.delaybar i { display: block; height: 100%; width: 100%; background: var(--blue); transform-origin: right; animation: drain linear forwards; }
+@keyframes drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.ans.gated button { opacity: .45; pointer-events: none; }
+.insight .evidence { font-weight: 700; color: var(--ink); }
+.insight.good .evidence { color: var(--green); }
+.search { width: 100%; min-height: 48px; border: 0; border-radius: 12px; background: var(--surface); box-shadow: var(--sh-1); padding: 10px 14px; font: inherit; color: var(--ink); margin: 6px 0 4px; }
+.gl-row { padding: 14px 16px; } .gl-row + .gl-row { border-top: 1px solid var(--line); }
+.gl-row b { font-family: var(--display); font-weight: 400; font-size: 1.1rem; } .gl-row p { margin: 4px 0 0; }

@@ -3,12 +3,25 @@ const KEY = 'teoria-understand.v1';
 const DAY = 86400000;
 const BOX_DAYS = [0, 0.02, 1, 3, 7, 16, 35]; // תיבה 1 ≈ חצי שעה (חזרה באותו סשן)
 
-const blank = () => ({ license: null, items: {}, mis: {}, log: [], exams: [], settings: { thinkFirst: true, confidence: true }, streak: { day: null, n: 0 } });
+const blank = () => ({ license: null, items: {}, mis: {}, log: [], beh: [], exams: [], settings: { thinkFirst: true, confidence: true }, streak: { day: null, n: 0 } });
 let S;
-try { S = Object.assign(blank(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { S = blank(); }
+try {
+  const raw = JSON.parse(localStorage.getItem(KEY) || '{}');
+  S = Object.assign(blank(), raw && typeof raw === 'object' ? raw : {});
+  // הגנה מפני נתונים חלקיים/ישנים: כל שדה במבנה הנכון
+  for (const [k, v] of Object.entries(blank())) {
+    if (k === 'license') continue;
+    if (S[k] === null || typeof S[k] !== typeof v || Array.isArray(S[k]) !== Array.isArray(v)) S[k] = v;
+  }
+  S.settings = Object.assign(blank().settings, S.settings);
+  if (S.license != null && typeof S.license !== 'string') S.license = null;
+} catch { S = blank(); }
 export const state = S;
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
-export function reset() { S.items = {}; S.mis = {}; S.log = []; S.exams = []; save(); }
+export function reset() { S.items = {}; S.mis = {}; S.log = []; S.beh = []; S.exams = []; S.plan = {}; save(); }
+
+// יומן התנהגות: זמנים, שינויי תשובה, ביטחון, ביקורים חוזרים – לניתוח דפוסי חשיבה
+export function logAttempt(e) { S.beh.push(e); if (S.beh.length > 1500) S.beh.splice(0, S.beh.length - 1500); save(); }
 
 export function item(id) { return S.items[id] || (S.items[id] = { box: 0, due: 0, seen: 0, ok: 0, bad: 0, conf: [], last: 0 }); }
 
