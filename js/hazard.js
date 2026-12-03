@@ -1,99 +1,138 @@
 // אימון תפיסת סיכונים: תרחישים מונפשים במבט-על. הלומד לוחץ ברגע שהוא מזהה סכנה מתפתחת.
 // ניקוד לפי מהירות הזיהוי בתוך "חלון הסכנה" (5 = מוקדם מאוד, 1 = ממש בסוף). לחיצות רבות לפני הרמז = ניחוש → 0.
 // מבנה המשוב לפי מודל המודעות למצב של Endsley: איתור הרמז ← הבנת משמעותו ← חיזוי ← פעולה.
+import { car, bus, truck, pedestrian, child, ball as ballV, at } from './vehicles.js';
 
+// מבט-על, הרכב שלך (כחול) נוסע למעלה בנתיב הימני. העולם "נגלל" כלפי מטה במהירות v (px/s): מיקום במסך = y בעולם + v·t.
+// נתיב ימני (שלך): x 150–240, נתיב נגדי: x 60–150. קו מרכז לבן מקווקו (בישראל קו מרכז הוא לבן). רכבים חונים בצד ימין ופונים קדימה.
+// כיוונים ב-at(): ‎-90 = פונה למעלה (כמוך), 90 = פונה למטה (תנועה נגדית), 180 = פונה שמאלה.
 const W = 300, H = 420, EGO_Y = 330;
 const ROAD = { left: 60, right: 240, mid: 150 };
-const carShape = (x, y, color, opts = {}) => {
-  const w = opts.w || 26, h = opts.h || 46, r = opts.r || 0;
-  return `<g transform="translate(${x} ${y}) rotate(${r})">
-    <rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="6" fill="${color}"/>
-    <rect x="${-w / 2 + 3}" y="${-h / 2 + 7}" width="${w - 6}" height="9" rx="2" fill="#fff" opacity=".5"/>
-    ${opts.brake ? `<rect x="${-w / 2}" y="${h / 2 - 4}" width="7" height="4" fill="#FF2D2D"/><rect x="${w / 2 - 7}" y="${h / 2 - 4}" width="7" height="4" fill="#FF2D2D"/>` : ''}
-    ${opts.blinkR ? `<circle cx="${w / 2 - 2}" cy="${-h / 2 + 3}" r="3.5" fill="#FFB000"/><circle cx="${w / 2 - 2}" cy="${h / 2 - 3}" r="3.5" fill="#FFB000"/>` : ''}
-    ${opts.blinkL ? `<circle cx="${-w / 2 + 2}" cy="${-h / 2 + 3}" r="3.5" fill="#FFB000"/><circle cx="${-w / 2 + 2}" cy="${h / 2 - 3}" r="3.5" fill="#FFB000"/>` : ''}
-    ${opts.door ? `<rect x="${-w / 2 - 10}" y="-6" width="10" height="3" fill="${color}"/>` : ''}</g>`;
-};
-const ped = (x, y, c = '#F2B705', s = 1) => `<g transform="translate(${x} ${y}) scale(${s})"><circle r="6" fill="${c}"/><circle r="3" fill="#15202C"/></g>`;
-const ball = (x, y) => `<circle cx="${x}" cy="${y}" r="5" fill="#FF6B7F" stroke="#fff" stroke-width="1.5"/>`;
+const YOU = '#1463CC';
+const UP = -90, DOWN = 90, LEFT = 180;
+const veh = (x, y, deg, o = {}) => at(x, y, deg, car({ len: 48, w: 23, ...o }));
 const lerp = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
 const seg = (t, t0, t1) => (t - t0) / (t1 - t0);
+const blinkOn = t => Math.floor(t * 3) % 2 === 0;
+// רכבים חונים לאורך שפת המדרכה הימנית, במיקומי עולם קבועים (לא "קופצים")
+const parkedRow = (ys, off, skip = []) => ys.filter(y => !skip.includes(y)).map((y, i) => { const sy = y + off; return sy > -40 && sy < H + 40 ? veh(ROAD.right - 13, sy, UP, { color: ['#5B6879', '#8A5A3C', '#9AA5B1', '#6E7F8F'][i % 4] }) : ''; }).join('');
 
 // כל תרחיש: משך, מהירות גלילה (px/s), חלון סכנה, פונקציית ציור, והסבר
 export const SCENARIOS = [
   {
     id: 'ball', title: 'רחוב מגורים, רכבים חונים', D: 9, v: 40, win: [3.2, 5.6],
     cue: 'כדור מתגלגל לכביש מבין הרכבים החונים.', meaning: 'כדור = ילד משחק בסביבה. ילד רץ אחרי הכדור בלי להסתכל.', predict: 'תוך שנייה-שתיים ילד יתפרץ לכביש מאחורי הרכב החונה.', act: 'להוריד רגל מהגז ולהניח אותה מעל הבלם כבר בכדור – לא לחכות לילד.',
+    env: 'urban',
     draw(t, v) {
-      const o = [];
-      for (let i = 0; i < 6; i++) o.push(carShape(ROAD.right - 16, -60 + i * 90 + v * t % 90, '#5B6879'));
-      if (t > 3.2) o.push(ball(lerp(ROAD.right - 30, ROAD.mid + 20, seg(t, 3.2, 4.8)), 120 + v * (t - 3.2)));
-      if (t > 4.6) o.push(ped(lerp(ROAD.right - 30, ROAD.mid + 40, seg(t, 4.6, 6.2)), 105 + v * (t - 3.2), '#0BC27A'));
+      const o = [], off = v * t, ys = [-440, -370, -300, -230, -160, -96, 44, 104, 174, 244, 314];
+      o.push(parkedRow(ys, off));
+      // הכדור יוצא מהרווח שבין שני רכבים חונים (y בעולם ≈ -26)
+      if (t > 3.2) o.push(at(lerp(ROAD.right - 6, ROAD.mid + 22, seg(t, 3.2, 4.8)), -26 + off, 0, ballV({ r: 5 })));
+      if (t > 4.6) o.push(at(lerp(ROAD.right + 14, ROAD.mid + 44, seg(t, 4.6, 6.4)), -34 + off, LEFT, child({ size: 1.5, step: t * 9 })));
       return o.join('');
     },
   },
   {
     id: 'pullout', title: 'רכב חונה עומד לצאת', D: 9, v: 45, win: [2.8, 5],
     cue: 'רכב חונה מאותת שמאלה, והגלגלים הקדמיים שלו פונים לכביש.', meaning: 'הנהג מתכוון לצאת מהחנייה – ייתכן שלא ראה אותך.', predict: 'החזית שלו תיכנס לנתיב שלך בעוד רגע.', act: 'להאט, להגדיל מרווח צידי ולהיות מוכן לעצור. לא "לתפוס" את המעבר לפניו.',
+    env: 'urban',
     draw(t, v) {
-      const o = [];
-      for (let i = 0; i < 5; i++) if (i !== 2) o.push(carShape(ROAD.right - 16, -40 + i * 100 + v * t % 100, '#5B6879'));
-      const y = 60 + v * t * 0.85, blink = t > 2.8 && Math.floor(t * 3) % 2 === 0;
-      const x = t > 4.4 ? lerp(ROAD.right - 16, ROAD.mid + 20, seg(t, 4.4, 6.4)) : ROAD.right - 16;
-      o.push(carShape(x, y, '#C8203A', { blinkL: blink, r: t > 4.4 ? -18 : 0 }));
+      const o = [], off = v * t, ys = [-420, -350, -280, -210, -60, 10, 120, 190, 260, 330];
+      o.push(parkedRow(ys, off));
+      // הרכב האדום חונה ב-y=-140 בעולם; מאותת שמאלה מ-2.8, ומתחיל לצאת לנתיב שלך ב-4.4
+      const u = seg(t, 4.4, 6.4), moving = t > 4.4;
+      const x = moving ? lerp(ROAD.right - 13, ROAD.mid + 26, u) : ROAD.right - 13;
+      const y = -140 + off - (moving ? 16 * (t - 4.4) : 0);
+      const r = UP - (moving ? 24 * Math.sin(Math.PI * Math.min(1, u)) : 0);
+      o.push(veh(x, y, r, { color: '#C8203A', lights: { indL: t > 2.8 && blinkOn(t) } }));
       return o.join('');
     },
   },
   {
     id: 'bus', title: 'אוטובוס עומד בתחנה', D: 9, v: 40, win: [2.4, 5.2],
     cue: 'אוטובוס עומד בתחנה מימין, ומסתיר את המדרכה שלפניו.', meaning: 'נוסעים שירדו נוטים לחצות מלפני האוטובוס – במקום שאתה לא רואה.', predict: 'הולך רגל עלול להופיע מחזית האוטובוס ישר לנתיב שלך.', act: 'להאט ליד האוטובוס, להתרחק ממנו ככל שאפשר ולהיות מוכן לעצור.',
+    env: 'urban', stop: -20,
     draw(t, v) {
-      const o = [], by = 40 + v * t;
-      o.push(`<g transform="translate(${ROAD.right - 18} ${by})"><rect x="-15" y="-70" width="30" height="140" rx="6" fill="#0B7F55"/><rect x="-12" y="-62" width="24" height="10" rx="2" fill="#fff" opacity=".5"/></g>`);
-      if (t > 4.4) o.push(ped(lerp(ROAD.right - 28, ROAD.mid + 10, seg(t, 4.4, 6.2)), by - 82, '#F2B705'));
+      const o = [], off = v * t, by = 60 + off;
+      // אבן שפה אדום-צהוב = תחנה (עצירה לתחבורה ציבורית בלבד) + סככה על המדרכה
+      for (let k = 0; k < 9; k++) o.push(`<rect x="${ROAD.right}" y="${by - 72 + k * 16}" width="5" height="16" fill="${k % 2 ? '#F2B705' : '#D32F2F'}"/>`);
+      o.push(`<rect x="${ROAD.right + 18}" y="${by - 30}" width="14" height="44" rx="2" fill="#5B6879"/><rect x="${ROAD.right + 20}" y="${by - 28}" width="10" height="40" fill="#B9D6F2" opacity=".6"/>`);
+      o.push(at(ROAD.right - 16, by, UP, bus({ len: 124, w: 27, color: '#0B7F55' })));
+      // הולך רגל שירד מהאוטובוס חוצה מלפני החזית – מוסתר עד שהוא יוצא לנתיב
+      if (t > 4.4) o.push(at(lerp(ROAD.right - 26, ROAD.mid + 14, seg(t, 4.4, 6.4)), by - 76, LEFT, pedestrian({ size: 1.7, color: '#F2B705', step: t * 8 })));
       return o.join('');
     },
   },
   {
     id: 'brake', title: 'נסיעה בטור', D: 8, v: 55, win: [2.6, 4.2],
     cue: 'אורות הבלימה של הרכב שלפניך נדלקים.', meaning: 'הרכב מאט – ואולי גם הרכבים שלפניו.', predict: 'הרווח ביניכם יתכווץ במהירות.', act: 'להוריד רגל מהגז מיד ולהיות מוכן לבלום. כאן מתגלה אם שמרת על 2–4 שניות רווח.',
+    env: 'rural',
     draw(t, v) {
       const o = [], gap = t < 2.6 ? 150 : lerp(150, 70, seg(t, 2.6, 5));
-      o.push(carShape(ROAD.mid + 45, EGO_Y - gap, '#7A4FD1', { brake: t > 2.6 }));
-      o.push(carShape(ROAD.mid + 45, EGO_Y - gap - 90, '#5B6879', { brake: t > 2.2 }));
+      o.push(veh(ROAD.mid + 45, EGO_Y - gap, UP, { color: '#7A4FD1', lights: { brake: t > 2.6 } }));
+      o.push(veh(ROAD.mid + 45, EGO_Y - gap - 92, UP, { color: '#5B6879', lights: { brake: t > 2.2 } }));
+      o.push(veh(ROAD.mid - 45, -60 + (v + 45) * ((t * 1.0) % 6), DOWN, { color: '#9AA5B1' }));
       return o.join('');
     },
   },
   {
     id: 'side', title: 'כביש צדדי מימין', D: 9, v: 50, win: [3, 5],
     cue: 'רכב מתקרב מהר בכביש הצדדי, ולא נראה שהוא מאט לפני קו העצירה.', meaning: 'ייתכן שהנהג לא רואה אותך או לא מתכוון לתת זכות קדימה.', predict: 'הוא עלול להיכנס לצומת לפניך.', act: 'להוריד מהירות לפני הצומת, לחפש קשר עין, ולוותר על זכות הקדימה אם צריך.',
+    env: 'urban', side: 30,
     draw(t, v) {
       const o = [], jy = 30 + v * t;
-      o.push(`<rect x="${ROAD.right}" y="${jy - 25}" width="${W - ROAD.right}" height="50" fill="var(--asphalt)"/><line x1="${ROAD.right + 4}" x2="${ROAD.right + 4}" y1="${jy - 25}" y2="${jy + 25}" stroke="#fff" stroke-width="3"/>`);
-      const x = lerp(W + 30, ROAD.right + 18, seg(t, 1.5, 5.2));
-      o.push(carShape(x, jy + 12, '#C8203A', { r: 90, w: 24, h: 44 }));
+      // הרכב האדום מגיע מהכביש הצדדי מימין, בנתיב הימני שלו (החצי העליון), פונה שמאלה – ולא מאט לפני קו העצירה
+      const x = lerp(W + 40, ROAD.right + 14, seg(t, 1.5, 5.2));
+      o.push(veh(x, jy - 12, LEFT, { color: '#C8203A' }));
       return o.join('');
     },
   },
   {
-    id: 'overtake', title: 'כביש בין-עירוני דו-סטרי', D: 9, v: 60, win: [3.4, 5.4],
+    id: 'overtake', title: 'כביש בין-עירוני דו-סטרי', D: 9, v: 25, win: [3.4, 5.4],
     cue: 'רכב בנתיב הנגדי יוצא מאחורי משאית – מתחיל לעקוף לכיוונך.', meaning: 'הוא בנתיב שלך, ומהירות ההתקרבות היא סכום שתי המהירויות.', predict: 'אם הוא לא יספיק לחזור – התנגשות חזיתית.', act: 'להאט מיד ולהתקרב לשול הימני כדי לפנות לו מקום. לא "להילחם" על הנתיב.',
+    env: 'rural',
     draw(t, v) {
-      const o = [], ty = lerp(-80, 260, seg(t, 0, 8));
-      o.push(carShape(ROAD.mid - 45, ty, '#3A4757', { w: 30, h: 90 }));
-      const ox = t > 3.4 ? lerp(ROAD.mid - 45, ROAD.mid + 10, seg(t, 3.4, 5.2)) : ROAD.mid - 45;
-      o.push(carShape(ox, ty - 90 + (t > 3.4 ? (t - 3.4) * 60 : 0), '#C8203A', { r: 180, blinkR: t > 3 && t < 3.6 }));
+      // משאית נגדית איטית; רכב אדום מאחוריה מאותת שמאלה (3.0) ויוצא לעקוף – לתוך הנתיב שלך
+      const o = [], ty = 100 + 30 * (t - 3.4);
+      o.push(at(ROAD.mid - 45, ty, DOWN, truck({ len: 96, w: 27, color: '#C8D1DB', cargoColor: '#8C6A45', cargo: 'flat' })));
+      const cy = ty - 100 + (t > 3.4 ? 70 * (t - 3.4) : 0);
+      const out = seg(t, 3.4, 5.0), back = seg(t, 6.3, 7.1);
+      const cx = t < 6.3 ? lerp(ROAD.mid - 45, ROAD.mid + 10, out) : lerp(ROAD.mid + 10, ROAD.mid - 45, back);
+      const r = DOWN - (t > 3.4 && t < 5 ? 22 * Math.sin(Math.PI * out) : 0) + (t > 6.3 && t < 7.1 ? 22 * Math.sin(Math.PI * back) : 0);
+      o.push(veh(cx, cy, r, { color: '#C8203A', lights: { indL: t > 3 && t < 5 && blinkOn(t), indR: t > 6 && t < 7.1 && blinkOn(t) } }));
       return o.join('');
     },
   },
 ];
 
+// רקע נגלל: מדרכות ואבן שפה (עירוני) או שוליים עם קו שפה לבן רציף (בין-עירוני), וקו מרכז לבן מקווקו
+function ground(sc, t) {
+  const off = sc.v * t, o = [], urban = sc.env !== 'rural';
+  if (urban) {
+    for (let k = -1; k < 16; k++) { const y = (k * 30 + off % 30); o.push(`<line x1="0" x2="${ROAD.left - 4}" y1="${y}" y2="${y}" stroke="#8C96A3"/><line x1="${ROAD.right + 4}" x2="${W}" y1="${y}" y2="${y}" stroke="#8C96A3"/>`); }
+    o.push(`<rect x="${ROAD.left - 4}" width="4" height="${H}" fill="#E2E7EC"/><rect x="${ROAD.right}" width="4" height="${H}" fill="#E2E7EC"/>`);
+  } else {
+    o.push(`<rect x="${ROAD.left + 4}" width="3" height="${H}" fill="#F4F6F8"/><rect x="${ROAD.right - 7}" width="3" height="${H}" fill="#F4F6F8"/>`);
+    for (let k = -1; k < 6; k++) { const y = k * 90 + off % 90; o.push(`<rect x="${ROAD.left - 14}" y="${y}" width="4" height="10" fill="#F4F6F8"/><rect x="${ROAD.left - 14}" y="${y}" width="4" height="3" fill="#D32F2F"/><rect x="${ROAD.right + 10}" y="${y + 45}" width="4" height="10" fill="#F4F6F8"/><rect x="${ROAD.right + 10}" y="${y + 45}" width="4" height="3" fill="#D32F2F"/>`); }
+  }
+  for (let i = 0; i < 9; i++) o.push(`<rect x="${ROAD.mid - 1.5}" y="${(i * 60 + off) % 540 - 60}" width="3" height="30" fill="#F4F6F8"/>`);
+  if (sc.side != null) {
+    // כביש צדדי מימין: קו מרכז לבן, קו עצירה לבן רק על הנתיב שנכנס לצומת (החצי העליון), תמרור עצור
+    const jy = sc.side + off;
+    o.push(`<rect x="${ROAD.right}" y="${jy - 26}" width="${W - ROAD.right}" height="52" fill="var(--asphalt)"/>`);
+    o.push(`<line x1="${ROAD.right + 20}" x2="${W}" y1="${jy}" y2="${jy}" stroke="#F4F6F8" stroke-width="2" stroke-dasharray="12 9"/>`);
+    o.push(`<rect x="${ROAD.right + 4}" y="${jy - 26}" width="5" height="26" fill="#F4F6F8"/>`);
+    o.push(`<g transform="translate(${ROAD.right + 14} ${jy - 36})"><rect x="-1" y="0" width="2" height="8" fill="#8C96A3"/><polygon points="-3.3,-8 3.3,-8 8,-3.3 8,3.3 3.3,8 -3.3,8 -8,3.3 -8,-3.3" fill="#D32F2F" stroke="#fff" stroke-width="1.2"/></g>`);
+  }
+  return o.join('');
+}
+
 export function runScenario(el, sc, done) {
   el.innerHTML = `<div class="hz">
     <svg viewBox="0 0 ${W} ${H}" class="hz-svg" role="img" aria-label="${sc.title}">
-      <rect width="${W}" height="${H}" fill="#7C8B6E"/><rect x="${ROAD.left}" width="${ROAD.right - ROAD.left}" height="${H}" fill="var(--asphalt)"/>
+      <rect width="${W}" height="${H}" fill="${sc.env === 'rural' ? '#6F8A5E' : '#A3ADB9'}"/><rect x="${ROAD.left}" width="${ROAD.right - ROAD.left}" height="${H}" fill="var(--asphalt)"/>
       <g class="hz-lane"></g><g class="hz-world"></g>
-      ${carShape(ROAD.mid + 45, EGO_Y, '#0A58B5')}
+      ${veh(ROAD.mid + 45, EGO_Y, UP, { color: YOU })}
       <g class="hz-flash" opacity="0"><rect width="${W}" height="${H}" fill="#F2B705" opacity=".25"/></g>
     </svg>
     <button class="hz-tap" type="button">זיהיתי סכנה</button>
@@ -112,7 +151,7 @@ export function runScenario(el, sc, done) {
     if (t0 == null) t0 = now;
     const t = (now - t0) / 1000;
     if (t >= sc.D) return finish();
-    lane.innerHTML = Array.from({ length: 9 }, (_, i) => `<rect x="${ROAD.mid - 2}" y="${(i * 60 + sc.v * t) % 540 - 60}" width="4" height="30" fill="#F2B705"/>`).join('');
+    lane.innerHTML = ground(sc, t);
     world.innerHTML = sc.draw(t, sc.v);
     bar.style.width = (100 * t / sc.D) + '%';
     raf = requestAnimationFrame(frame);

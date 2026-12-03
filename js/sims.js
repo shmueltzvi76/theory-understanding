@@ -1,4 +1,5 @@
 import { icAt } from './icons.js';
+import { car, truck, bus, moto, cyclist, at, axles, truckRear, carSide } from './vehicles.js';
 // סימולטורים אינטראקטיביים – "להרגיש" את הפיזיקה שמאחורי הכלל.
 // כל המספרים הם המחשה פיזיקלית מקורבת; התשובה המחייבת במבחן – מהמאגר הרשמי.
 const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstElementChild; };
@@ -23,6 +24,11 @@ const VEH = {
   truck: { name: 'משאית 12+ ט\'', m: 18000, lag: 0.4, mu: 0.75, len: 12, icon: 'truck' },
   bus:   { name: 'אוטובוס',  m: 15000, lag: 0.4, mu: 0.78, len: 12, icon: 'bus' },
 };
+// ציור רכב במבט-על לפי סוג, ממורכז, חזית ל-+x (ראו js/vehicles.js). mine = הרכב שלך (כחול).
+const YOU = '#1463CC';
+const drawV = (k, len, o = {}) => k === 'truck' ? truck({ len, w: len * .28, color: o.color || YOU, ...o }) : k === 'bus' ? bus({ len, w: len * .22, color: o.color || '#0B7F55', ...o })
+  : k === 'moto' ? moto({ len, w: len * .38, color: o.color || YOU, ...o }) : car({ len, w: len * .4, color: o.color || YOU, ...o });
+const VLEN = { car: 34, moto: 20, truck: 62, bus: 70 };
 const ROAD = { dry: [0.7, 'יבש'], wet: [0.4, 'רטוב'], ice: [0.12, 'קרח/שמן'] };
 
 export const SIMS = {
@@ -44,9 +50,10 @@ export const SIMS = {
         const sc = 380 / Math.max(160, tot * 1.05);
         el.querySelector('#svg').innerHTML = `
           <line x1="10" y1="80" x2="395" y2="80" stroke="var(--line)" stroke-width="2"/>
-          <rect x="10" y="50" width="${dr * sc}" height="26" fill="var(--warn)" rx="4"/>
+          <text x="12" y="14" font-size="9" fill="var(--mute)" text-anchor="end">כיוון נסיעה →</text><rect x="10" y="50" width="${dr * sc}" height="26" fill="var(--warn)" rx="4"/>
           <rect x="${10 + dr * sc}" y="50" width="${db * sc}" height="26" fill="var(--bad)" rx="4"/>
-          ${icAt(V.icon, Math.min(380, 10 + tot * sc), 30, 28, 'var(--ink)')}
+          ${(() => { const k = segVal(el, 'veh'), Lp = VLEN[k], xf = Math.min(392, 10 + tot * sc); return at(xf - Lp / 2, 34, 0, drawV(k, Lp, { lights: { brake: true } })); })()}
+          <line x1="${Math.min(392, 10 + tot * sc)}" y1="20" x2="${Math.min(392, 10 + tot * sc)}" y2="80" stroke="var(--ink)" stroke-dasharray="3 3"/>
           ${[0, 25, 50, 75, 100, 150, 200, 250, 300].filter(x => x * sc < 385).map(x => `<text x="${10 + x * sc}" y="98" font-size="9" fill="var(--mute)" text-anchor="middle">${x}</text>`).join('')}
           <text x="200" y="116" font-size="9" fill="var(--mute)" text-anchor="middle">מטרים</text>`;
         el.querySelector('#out').innerHTML = `
@@ -69,12 +76,13 @@ export const SIMS = {
         const kmh = num(el, 'spd'), g = num(el, 'gap'), V = VEH[segVal(el, 'veh')], v = kmh / 3.6;
         const gapM = v * g, need = v * (1 + V.lag) + v * v / (2 * 0.7 * V.mu * 9.81) - v * v / (2 * 0.7 * 9.81); // אם הרכב שלפניך בולם במלוא הכוח
         const ok = gapM >= need;
-        const sc = 360 / Math.max(gapM + 20, 80);
-        el.querySelector('#svg').innerHTML = `<line x1="0" y1="55" x2="400" y2="55" stroke="var(--line)"/>
-          ${icAt('car-front', 380, 38, 26, 'var(--ink)')}
-          ${icAt(V.icon, 380 - gapM * sc, 38, 26, 'var(--blue)')}
-          <line x1="${380 - gapM * sc}" y1="64" x2="380" y2="64" stroke="${ok ? 'var(--ok)' : 'var(--bad)'}" stroke-width="4"/>
-          <text x="${380 - gapM * sc / 2}" y="78" font-size="10" text-anchor="middle" fill="var(--mute)">${f0(gapM)} מ'</text>`;
+        const sc = Math.min(4, 290 / Math.max(gapM + 10, 60));
+        const k = segVal(el, 'veh'), Le = VLEN[k], rear = 362, front = rear - gapM * sc;
+        el.querySelector('#svg').innerHTML = `<rect x="0" y="18" width="400" height="40" fill="var(--asphalt)"/><line x1="0" y1="20" x2="400" y2="20" stroke="#F4F6F8" stroke-width="1.5"/><line x1="0" y1="56" x2="400" y2="56" stroke="#F4F6F8" stroke-width="1.5"/>
+          ${at(rear + 17, 38, 0, car({ len: 34, w: 14, color: '#5B6879', lights: { brake: true } }))}
+          ${at(front - Le / 2, 38, 0, drawV(k, Le))}
+          <line x1="${front}" y1="64" x2="${rear}" y2="64" stroke="${ok ? 'var(--ok)' : 'var(--bad)'}" stroke-width="4"/>
+          <text x="${(front + rear) / 2}" y="78" font-size="10" text-anchor="middle" fill="var(--mute)">${f0(gapM)} מ'</text><text x="4" y="12" font-size="9" fill="var(--mute)" text-anchor="end">כיוון נסיעה → (הרכבים לא בקנה מידה)</text>`;
         el.querySelector('#out').innerHTML = `<p>${g} שניות ב-${kmh} קמ"ש = <b>${f0(gapM)} מטר</b>.</p>
           <p class="${ok ? 'good' : 'badt'}">${ok ? 'אם הרכב שלפניך בולם בחירום – יש לך מספיק זמן ומרחק.' : `אם הרכב שלפניך בולם בחירום – חסרים לך כ-${f0(need - gapM)} מ'. ${V.lag ? 'למשאית יש השהיית בלם אוויר ובלימה ארוכה יותר – לכן 3–4 שניות לפחות.' : 'הגדל רווח.'}`}</p>`;
       };
@@ -92,13 +100,17 @@ export const SIMS = {
         const s = 200 / 22, cx = 0, cy = 0; // מרכז הסיבוב בפינה
         const arc = (r, col, w, dash) => `<path d="M ${cx + r * s} ${cy} A ${r * s} ${r * s} 0 0 1 ${cx} ${cy + r * s}" fill="none" stroke="${col}" stroke-width="${w}" ${dash ? 'stroke-dasharray="6 4"' : ''}/>`;
         el.querySelector('#svg').innerHTML = `
-          <rect x="-10" y="-10" width="${(R - 3.5) * s + 10 > 0 ? 6.5 * s : 0}" height="${6.5 * s}" fill="var(--card2)"/>
-          <text x="${3 * s}" y="${3.3 * s}" font-size="10" fill="var(--mute)" text-anchor="middle">מדרכה</text>
-          ${icAt('bike', 5.6 * s, 5.2 * s, 20, 'var(--red)')}
-          ${arc(R, 'var(--acc)', 3)}${arc(Rr, 'var(--bad)', 3, true)}
-          <circle cx="${R * s}" cy="0" r="3" fill="var(--acc)"/><circle cx="${Rr * s}" cy="0" r="3" fill="var(--bad)"/>
-          <text x="${R * s / 1.45}" y="${R * s / 1.45 + 14}" font-size="9" fill="var(--acc)">קדמי</text>
-          <text x="${Rr * s / 1.45 - 6}" y="${Rr * s / 1.45 - 4}" font-size="9" fill="var(--bad)">אחורי</text>`;
+          <rect x="-10" y="-10" width="230" height="230" fill="var(--asphalt)"/>
+          <rect x="-10" y="-10" width="${6.5 * s + 10}" height="${6.5 * s + 10}" fill="#A3ADB9"/><path d="M${6.5 * s} -10 V${6.5 * s} H-10" fill="none" stroke="#E2E7EC" stroke-width="3"/>
+          <text x="${1.8 * s}" y="${1.4 * s}" font-size="10" fill="#3A4757" text-anchor="middle">מדרכה</text>
+          ${(() => { // המשאית עצמה באמצע הפנייה (ימינה): סרן אחורי על הקשת האדומה, סרן קדמי על הכחולה
+            const ph = Math.PI / 4, len = L / .59 * s, dx = -Math.sin(ph), dy = Math.cos(ph), ax = Rr * s * Math.cos(ph), ay = Rr * s * Math.sin(ph), off = -axles('truck', len).rear;
+            return at(ax + off * dx, ay + off * dy, 135, truck({ len, w: 2.5 * s, color: YOU, cargoColor: '#DCE6F3', lights: { indR: true } }), 'opacity=".85"'); })()}
+          ${arc(R, '#5AA4FF', 3)}${arc(Rr, '#FF5C73', 3, true)}
+          <circle cx="${R * s}" cy="0" r="3" fill="#5AA4FF"/><circle cx="${Rr * s}" cy="0" r="3" fill="#FF5C73"/>
+          <text x="${R * s + 6}" y="4" font-size="9" fill="#9CC8FF" text-anchor="end">קדמי</text>
+          <text x="${Rr * s - 6}" y="4" font-size="9" fill="#FF9AA8" text-anchor="start">אחורי</text>
+          ${at(3.9 * s, 3.9 * s, 90, cyclist({ len: 17, w: 6.5, color: '#C8203A' }))}`;
         const hit = Rr < 6.5 * 1.05;
         el.querySelector('#out').innerHTML = `<p>חיתוך פנימה: <b>${f1(cut)} מ'</b> (רדיוס אחורי ${f1(Rr)} מ').</p>
           <p class="${hit ? 'badt' : 'good'}">${hit ? 'הגלגלים האחוריים נכנסים לאזור המדרכה/הרוכב. פתרון: להיכנס עמוק יותר לצומת לפני שמסובבים, ולהשאיר את הירכתיים צמודות לשפה כדי שאיש לא ייכנס מימין.' : 'הגלגלים האחוריים נשארים בכביש. עדיין – מראה ימנית לאורך כל הפנייה.'}</p>
@@ -124,12 +136,11 @@ export const SIMS = {
         const zs = z.zones.map(([x, y, w, h]) => [cx + x - w / 2, cy + y - h / 2, w, h]);
         let hitTxt = '';
         if (px != null) { const inside = zs.some(([x, y, w, h]) => px >= x && px <= x + w && py >= y && py <= y + h); hitTxt = inside ? '<p class="badt">שם הנהג לא רואה אותך – לא נשארים שם.</p>' : '<p class="good">באזור הזה סביר שהנהג רואה אותך (במראה או ישירות).</p>'; }
-        el.querySelector('#svg').innerHTML = `<rect width="300" height="300" fill="var(--card2)"/>
-          ${[100, 200].map(x => `<line x1="${x}" y1="0" x2="${x}" y2="300" stroke="var(--line)" stroke-dasharray="10 10"/>`).join('')}
-          ${zs.map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="var(--bad)" opacity=".28" rx="6"/>`).join('')}
-          <rect x="${cx - z.w / 2}" y="${cy - z.l / 2}" width="${z.w}" height="${z.l}" rx="4" fill="var(--acc)"/>
-          <rect x="${cx - z.w / 2 + 2}" y="${cy - z.l / 2 + 2}" width="${z.w - 4}" height="${Math.min(20, z.l / 4)}" rx="3" fill="var(--bg)" opacity=".5"/>
-          <text x="${cx}" y="${cy - z.l / 2 - 6}" font-size="9" text-anchor="middle" fill="var(--mute)">▲ כיוון נסיעה</text>
+        el.querySelector('#svg').innerHTML = `<rect width="300" height="300" fill="var(--asphalt)"/>
+          ${[100, 200].map(x => `<line x1="${x}" y1="0" x2="${x}" y2="300" stroke="#F4F6F8" stroke-width="2" stroke-dasharray="16 12"/>`).join('')}
+          ${zs.map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#FF4D63" opacity=".38" rx="6" stroke="#FF4D63" stroke-width="1" stroke-opacity=".8"/>`).join('')}
+          ${at(cx, cy, -90, drawV(k, z.l, { w: z.w }))}
+          <text x="${cx}" y="${cy - z.l / 2 - 8}" font-size="9" text-anchor="middle" fill="#E2E7EC">▲ כיוון נסיעה</text>
           ${px != null ? `<circle cx="${px}" cy="${py}" r="7" fill="var(--warn)" stroke="var(--fg)"/>` : ''}`;
         el.querySelector('#out').innerHTML = `<p>${z.note}</p>${hitTxt}`;
       };
@@ -151,12 +162,10 @@ export const SIMS = {
         const roll = ratio >= 1;
         el.querySelector('#svg').innerHTML = `<line x1="20" y1="150" x2="280" y2="150" stroke="var(--line)" stroke-width="3"/>
           <g transform="rotate(${roll ? 35 : ang * ratio * 0.6} ${150 + T * 30} 150)">
-            <rect x="${150 - T * 30}" y="${150 - 22 - h * 45}" width="${T * 60}" height="${h * 45 + 4}" fill="var(--card2)" stroke="var(--acc)" rx="4"/>
-            <rect x="${150 - T * 30}" y="138" width="${T * 60}" height="10" fill="var(--acc)"/>
-            <circle cx="${150 - T * 24}" cy="148" r="8" fill="var(--fg)"/><circle cx="${150 + T * 24}" cy="148" r="8" fill="var(--fg)"/>
-            <circle cx="150" cy="${150 - h * 45}" r="6" fill="var(--warn)"/><text x="${150 + T * 30 + 6}" y="${154 - h * 45}" font-size="10" fill="var(--ink)">מרכז כובד</text>
+            ${at(150, 150, 0, truckRear({ W: T * 60, H: h * 45 + 8 }))}
+            <circle cx="150" cy="${150 - h * 45}" r="6" fill="var(--warn)" stroke="#15202C" stroke-width="1.5"/><text x="${150 + T * 30 + 6}" y="${154 - h * 45}" font-size="10" fill="var(--ink)">מרכז כובד</text>
           </g>
-          <text x="150" y="20" font-size="11" fill="var(--mute)" text-anchor="middle">כוח צידי ${f1(lat)}g →</text>`;
+          <text x="150" y="20" font-size="11" fill="var(--mute)" text-anchor="middle">כוח צידי ${f1(lat)}g →</text><text x="150" y="166" font-size="9" fill="var(--mute)" text-anchor="middle">מבט מאחור · העיקול שמאלה, המשאית נדחפת החוצה – ימינה</text>`;
         el.querySelector('#out').innerHTML = `<div class="kpis"><div><b>${f1(thr)}g</b><small>סף התהפכות</small></div><div><b class="${roll ? 'badt' : ''}">${f1(lat)}g</b><small>תאוצה צידית</small></div><div><b>${f0(vmax)}</b><small>קמ"ש מקס' בעיקול</small></div></div>
           <p class="${roll ? 'badt' : ratio > 0.7 ? 'warnt' : 'good'}">${roll ? 'התהפכות. ובפועל – צמיגים, קפיצים ונוזל זורם מורידים את הסף עוד יותר.' : ratio > 0.7 ? 'קרוב לסף – אין מרווח לטעות או לתמרון חירום.' : 'מרווח בטיחות סביר.'}</p>
           <p class="hint">הגבה את המטען מ-1.0 ל-2.0 מ' – המהירות המקסימלית בעיקול יורדת בכ-30%.</p>`;
@@ -264,8 +273,9 @@ export const SIMS = {
         const right = d === 'down' ? 'curb' : 'road';
         const tilt = d === 'down' ? 12 : -12;
         el.querySelector('#svg').innerHTML = `<g transform="rotate(${tilt} 150 90)"><rect x="0" y="95" width="300" height="20" fill="var(--card2)"/><rect x="0" y="88" width="300" height="7" fill="var(--mute)"/>
-          <rect x="90" y="52" width="120" height="34" rx="8" fill="var(--acc)"/><circle cx="115" cy="86" r="10" fill="var(--fg)"/><circle cx="185" cy="86" r="10" fill="var(--fg)"/>
-          <text x="${d === 'down' ? 235 : 40}" y="70" font-size="11" fill="var(--mute)">חזית</text></g>
+          ${at(150, 96, 0, carSide({ len: 120, color: YOU }))}
+          <text x="196" y="44" font-size="11" fill="var(--mute)" text-anchor="middle">חזית</text></g>
+          <text x="150" y="16" font-size="10" fill="var(--mute)" text-anchor="middle">${d === 'down' ? 'החזית פונה למטה במדרון' : 'החזית פונה למעלה במדרון'}</text>
           <text x="150" y="125" font-size="10" text-anchor="middle" fill="var(--mute)">אבן שפה / מדרכה מתחת לרכב (מבט צד)</text>`;
         el.querySelector('#out').innerHTML = !a ? '' : a === right
           ? `<p class="good">נכון. ${d === 'down' ? 'הרכב יידרדר קדימה – הגלגל הקדמי יתקע באבן השפה. ובנוסף: בלם יד + הילוך אחורי.' : 'הרכב יידרדר אחורה – החלק האחורי של הגלגל הקדמי יישען על אבן השפה. ובנוסף: בלם יד + הילוך ראשון.'}</p>`
@@ -306,14 +316,22 @@ export const SIMS = {
       ];
       let i = 0, picked = [];
       el.innerHTML = `<p>לחץ על הרכבים לפי הסדר שבו הם עוברים.</p><svg viewBox="0 0 240 240" class="viz sq" id="svg"></svg><div class="out" id="out"></div><button class="btn sm ghost" id="nx">תרחיש הבא</button>`;
-      const POS = { S: [140, 210, 0], N: [100, 30, 180], E: [210, 100, 270], W: [30, 140, 90] };
+      // [x, y, כיוון: 0 = נוסע צפונה/למעלה]. כל רכב בנתיב הימני שלו
+      const POS = { S: [140, 205, 0], N: [100, 35, 180], E: [205, 100, 270], W: [35, 140, 90] };
       const ARROW = { straight: '↑', left: '↰', right: '↱' };
       const draw = () => {
         const sc = SC[i];
-        el.querySelector('#svg').innerHTML = `<rect width="240" height="240" fill="var(--card2)"/><rect x="80" y="0" width="80" height="240" fill="var(--bg)"/><rect x="0" y="80" width="240" height="80" fill="var(--bg)"/>
-          <line x1="120" y1="0" x2="120" y2="80" stroke="var(--line)" stroke-dasharray="6 6"/><line x1="120" y1="160" x2="120" y2="240" stroke="var(--line)" stroke-dasharray="6 6"/>
-          <line x1="0" y1="120" x2="80" y2="120" stroke="var(--line)" stroke-dasharray="6 6"/><line x1="160" y1="120" x2="240" y2="120" stroke="var(--line)" stroke-dasharray="6 6"/>
-          ${sc.cars.map(([p, dir, c]) => { const [x, y, r] = POS[p]; return `<g class="car" data-c="${c}" style="cursor:pointer" role="button" aria-label="הרכב ${CAR[c][2]}"><circle cx="${x}" cy="${y}" r="17" fill="${CAR[c][0]}" stroke="${picked.includes(c) ? 'var(--ink)' : '#fff'}" stroke-width="${picked.includes(c) ? 4 : 2}"/><text x="${x}" y="${y + 6}" font-size="16" font-weight="800" text-anchor="middle" fill="#fff">${CAR[c][1]}</text><text x="${x}" y="${y + 30}" font-size="14" text-anchor="middle" fill="var(--fg)" transform="rotate(${r} ${x} ${y})">${ARROW[dir]}</text></g>`; }).join('')}`;
+        // מבט-על: תנועה בצד ימין. כל רכב מצויר פונה לכיוון נסיעתו; החץ הלבן מראה את הכוונה שלו (ישר/שמאלה/ימינה).
+        const PATH = { straight: 'M20 0 L50 0', left: 'M20 0 Q44 0 44 -24', right: 'M20 0 Q36 0 36 16' };
+        const HEAD = { straight: '50,0 43,-5 43,5', left: '44,-30 39,-22 49,-22', right: '36,22 31,14 41,14' };
+        el.querySelector('#svg').innerHTML = `<rect width="240" height="240" fill="#A3ADB9"/><rect x="80" y="0" width="80" height="240" fill="var(--asphalt)"/><rect x="0" y="80" width="240" height="80" fill="var(--asphalt)"/>
+          <line x1="120" y1="0" x2="120" y2="80" stroke="#F4F6F8" stroke-width="1.5" stroke-dasharray="8 6"/><line x1="120" y1="160" x2="120" y2="240" stroke="#F4F6F8" stroke-width="1.5" stroke-dasharray="8 6"/>
+          <line x1="0" y1="120" x2="80" y2="120" stroke="#F4F6F8" stroke-width="1.5" stroke-dasharray="8 6"/><line x1="160" y1="120" x2="240" y2="120" stroke="#F4F6F8" stroke-width="1.5" stroke-dasharray="8 6"/>
+          ${sc.cars.map(([p, dir, c]) => { const [x, y, r] = POS[p], on = picked.includes(c); return `<g class="car" data-c="${c}" style="cursor:pointer" role="button" aria-label="הרכב ${CAR[c][2]}"><g transform="translate(${x} ${y}) rotate(${r - 90})">
+            <rect x="-24" y="-16" width="48" height="32" fill="transparent"/>
+            ${car({ len: 36, w: 16, color: CAR[c][0], lights: { indL: dir === 'left', indR: dir === 'right' } })}
+            <path d="${PATH[dir]}" fill="none" stroke="#15202C" stroke-width="5" stroke-linecap="round" opacity=".5"/><path d="${PATH[dir]}" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><polygon points="${HEAD[dir]}" fill="#fff" stroke="#15202C" stroke-width=".8"/>
+            <g transform="rotate(${90 - r})"><circle r="8.5" fill="#fff" stroke="${on ? '#15202C' : CAR[c][0]}" stroke-width="${on ? 3 : 1.5}"/><text y="4.5" font-size="12" font-weight="800" text-anchor="middle" fill="#15202C">${CAR[c][1]}</text></g></g></g>`; }).join('')}`;
         el.querySelectorAll('.car').forEach(g => g.onclick = () => { const c = g.dataset.c; if (picked.includes(c)) return; picked.push(c); check(); draw(); });
       };
       const check = () => {

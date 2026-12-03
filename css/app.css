@@ -16,7 +16,7 @@
   --paper: #EEF2F7; --surface: #FFFFFF; --sunk: #E3E9F1; --line: #D3DCE7;
   --ink: #15202C; --ink2: #3A4757; --mute: #5B6879;
   --blue: #0A58B5; --blue-ink: #FFFFFF; --blue-soft: #DCE9FA;
-  --green: #0B7F55; --green-soft: #D8F1E6; --guide: #0D6B45;
+  --green: #0A7550; --green-soft: #D8F1E6; --guide: #0D6B45;
   --red: #C8203A; --red-soft: #FBE1E5;
   --amber: #F2B705; --amber-soft: #FFF2C6; --amber-ink: #5C4300;
   --asphalt: #2B3440; --asphalt2: #39434F;
@@ -34,7 +34,7 @@
   :root {
     --paper: #0F151C; --surface: #18212B; --sunk: #121A23; --line: #2A3644;
     --ink: #E8EEF5; --ink2: #C3CDD9; --mute: #94A3B5;
-    --blue: #4B8EF0; --blue-ink: #06172E; --blue-soft: #16284A;
+    --blue: #4B8EF0; --blue-ink: #06172E; --blue-soft: #13233F;
     --green: #3CC08A; --green-soft: #0F2E22; --guide: #12704A;
     --red: #FF6B7F; --red-soft: #3A1620;
     --amber: #F7C531; --amber-soft: #3A2E08; --amber-ink: #FFE08A;
@@ -570,3 +570,88 @@ dialog.vmodal { border: 0; padding: 0; background: transparent; width: min(960px
 .chart .b-good { fill: var(--green); } .chart .b-mid { fill: var(--amber); } .chart .b-low { fill: var(--red); }
 a.tile { color: var(--ink); text-decoration: none; }
 .tiles + .tiles { margin-top: 10px; }
+
+/* ===================================================================== מבחן בשמע */
+.audio-intro h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 .3em; font-size: 1.15rem; }
+.audio-intro h2 .ic { color: var(--blue); }
+.audio-intro p { color: var(--ink2); }
+.audiobar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 2px; }
+.audiobar .astat { flex: 1 1 100%; min-height: 1.4em; color: var(--mute); font-size: .88rem; font-weight: 600; }
+.ans.audio li { display: flex; gap: 8px; align-items: stretch; }
+.ans.audio li > button[data-k] { flex: 1; min-width: 0; }
+.ans .say { flex: none; width: 48px; display: grid; place-items: center; border: 0; border-radius: 14px; background: var(--surface); color: var(--blue); box-shadow: var(--sh-1); cursor: pointer; }
+.ans .say .ic { width: 22px; height: 22px; }
+.ans li.reading > button[data-k] { box-shadow: var(--sh-1), inset 0 0 0 2.5px var(--amber); }
+.ans li.reading .say { background: var(--amber); color: #15202C; }
+
+/* ===================================================================== ערב לפני */
+.eve-steps { list-style: none; margin: 14px 0; padding: 0; display: grid; gap: 8px; }
+.eve-steps li { display: flex; gap: 12px; align-items: center; background: var(--surface); border-radius: var(--r); box-shadow: var(--sh-1); padding: 12px 14px; }
+.eve-steps li b { display: block; } .eve-steps li small { display: block; color: var(--mute); }
+.eve-steps li.cur { box-shadow: var(--sh-1), inset 0 0 0 2px var(--guide); }
+.night { margin: 8px 0 0; padding: 26px 20px 20px; border-radius: var(--r-lg); background: #14233A; color: #E8EEF5; text-align: center; box-shadow: var(--sh-2); }
+.night h1 { color: #fff; margin: 10px 0 8px; }
+.night p { color: #C3CDD9; max-width: 40ch; margin-inline: auto; }
+.night .moon { display: inline-grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: #F7C531; color: #14233A; }
+.night .moon .ic { width: 32px; height: 32px; }
+.night .stat3 { margin-top: 18px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, .14); }
+.night .stat3 small { color: #AEBBCB; }
+
+/* ===================================================================== בדיקה לפני נסיעה */
+.pt-head { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.pt-map { flex: 0 0 auto; width: 170px; height: auto; margin-inline: auto; direction: ltr; }
+.pt-map text { font: 700 13px var(--body); fill: var(--ink); }
+.pt-st circle { fill: var(--surface); stroke: var(--line); stroke-width: 2.5; }
+.pt-st.cur circle { fill: var(--amber); stroke: var(--amber); } .pt-st.cur text { fill: #15202C; }
+.pt-st.done circle { fill: var(--guide); stroke: var(--guide); } .pt-st.done text { fill: #fff; }
+.pt-sum { flex: 1 1 220px; min-width: 0; }
+.pt-sum .tog { border-top: 1px solid var(--line); margin-top: 6px; }
+.pt-sec h2 { display: flex; align-items: center; gap: 10px; }
+.pt-sec h2 small { margin-inline-start: auto; font: 700 .9rem var(--body); }
+.pt-n { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 9px; background: var(--blue); color: var(--blue-ink); font: 400 1rem/1 var(--display); }
+.pt-n .ic { width: 18px; height: 18px; }
+.pt-sec.done .pt-n { background: var(--guide); color: #fff; }
+.chk.pt { align-items: flex-start; padding-block: 14px; }
+.chk.pt input { margin-top: 2px; }
+.chk.pt b { display: block; font-weight: 700; }
+.chk.pt .what { display: block; color: var(--ink2); line-height: 1.5; margin-top: 2px; }
+.chk.pt .why { display: flex; gap: 6px; align-items: flex-start; color: var(--mute); margin-top: 6px; line-height: 1.45; }
+.chk.pt .why .ic { width: 16px; height: 16px; margin-top: 2px; color: var(--amber-ink); }
+.chk.pt input:checked + span { text-decoration: none; color: var(--mute); }
+.chk.pt input:checked + span b { text-decoration: line-through; text-decoration-color: var(--green); }
+.btn.danger { color: var(--red); box-shadow: inset 0 0 0 1.5px var(--red); }
+
+/* ===================================================================== ליטוש נגישות (ניגודיות, מטרות מגע, פוקוס) */
+/* פוקוס: טבעת כחולה מחוץ לרכיב – נראית על נייר, על משטח ועל כפתורים צבעוניים (הענבר נעלם על לבן ועל כפתורים צהובים) */
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+.plate:focus-visible, .guide-sign:focus-visible, .hz-tap:focus-visible { outline-color: var(--ink); }
+textarea:focus, textarea:focus-visible { outline: 3px solid var(--blue); outline-offset: 0; }
+/* מטרות מגע: מינימום 44px */
+.btn.sm { min-height: 44px; padding: 8px 14px; }
+.ttsb { width: 44px; height: 44px; }
+.sbar .x, .sheet-in .x, .vm-bar .x { width: 44px; height: 44px; }
+.lx { width: 44px; height: 44px; top: 4px; inset-inline-end: 4px; }
+.chip { min-height: 44px; padding: 8px 14px; }
+.seg a, .seg button { min-height: 44px; }
+.back { min-height: 44px; padding-block: 6px; }
+.dots { gap: 4px; }
+.dots button { width: 40px; height: 40px; }
+.flip .only, .opt-a em { white-space: nowrap; }
+/* קריאה: שבירת שורות בעברית */
+h1, h2, h3, .plate b, .rowi .t b { text-wrap: balance; }
+.lede, .hint, .note, p { text-wrap: pretty; }
+.audiobar .astat { flex: 1 1 auto; min-height: 0; }
+/* מצב כהה: טקסט/אייקון לבן על ירוק/אדום בהירים נכשל בניגודיות – עוברים לדיו כהה */
+@media (prefers-color-scheme: dark) {
+  .ans button.right .l, .milestone.done, .skill.lv2 .dot { color: #06210F; }
+  .ans button.wrong .l, .clock.low { color: #2A0710; }
+  .sg.oct { color: #2A0710; }
+  .av { background: #1C5FC0; box-shadow: inset 0 0 0 2.5px #1C5FC0, inset 0 0 0 4.5px #fff; }
+}
+.empty { text-align: center; padding: 22px 16px; color: var(--mute); background: var(--surface); border-radius: var(--r); box-shadow: var(--sh-1); }
+.empty .ic { width: 28px; height: 28px; display: block; margin: 0 auto 6px; color: var(--mute); }
+
+/* ===================================================================== הכלל לזכור */
+.keyrule { background: var(--blue-soft); box-shadow: none; }
+.keyrule h3 { color: var(--blue); }
+.keyrule .rule { font-size: 1.06rem; font-weight: 700; line-height: 1.55; margin: 4px 0 0; text-wrap: pretty; }

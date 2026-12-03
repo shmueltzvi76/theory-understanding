@@ -1,0 +1,5 @@
+/* איורי כלי רכב (js/vehicles.js): הבהוב פנסי איתות / מצוקה. */
+.v-blink { animation: v-blink 1s steps(1, end) infinite; }
+@keyframes v-blink { 50% { opacity: .15; } }
+@media (prefers-reduced-motion: reduce) { .v-blink { animation: none; } }
+.illus text, .hz-svg text { font-family: var(--body); }
