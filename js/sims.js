@@ -1,3 +1,4 @@
+import { icAt } from './icons.js';
 // סימולטורים אינטראקטיביים – "להרגיש" את הפיזיקה שמאחורי הכלל.
 // כל המספרים הם המחשה פיזיקלית מקורבת; התשובה המחייבת במבחן – מהמאגר הרשמי.
 const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstElementChild; };
@@ -17,21 +18,21 @@ const f1 = x => (Math.round(x * 10) / 10).toLocaleString('he-IL');
 const f0 = x => Math.round(x).toLocaleString('he-IL');
 
 const VEH = {
-  car:   { name: 'רכב פרטי', m: 1500, lag: 0,   mu: 1,    len: 4.5, icon: '🚗' },
-  moto:  { name: 'אופנוע',   m: 250,  lag: 0,   mu: 0.95, len: 2.2, icon: '🏍️' },
-  truck: { name: 'משאית 12+ ט\'', m: 18000, lag: 0.4, mu: 0.75, len: 12, icon: '🚛' },
-  bus:   { name: 'אוטובוס',  m: 15000, lag: 0.4, mu: 0.78, len: 12, icon: '🚌' },
+  car:   { name: 'רכב פרטי', m: 1500, lag: 0,   mu: 1,    len: 4.5, icon: 'car-front' },
+  moto:  { name: 'אופנוע',   m: 250,  lag: 0,   mu: 0.95, len: 2.2, icon: 'motorbike' },
+  truck: { name: 'משאית 12+ ט\'', m: 18000, lag: 0.4, mu: 0.75, len: 12, icon: 'truck' },
+  bus:   { name: 'אוטובוס',  m: 15000, lag: 0.4, mu: 0.78, len: 12, icon: 'bus' },
 };
 const ROAD = { dry: [0.7, 'יבש'], wet: [0.4, 'רטוב'], ice: [0.12, 'קרח/שמן'] };
 
 export const SIMS = {
   // ---------------------------------------------------------------- 1
   stopping: {
-    icon: '🛑', title: 'מרחק עצירה ואנרגיה',
+    icon: '', title: 'מרחק עצירה ואנרגיה',
     lesson: 'מרחק התגובה ליניארי במהירות; מרחק הבלימה – ריבועי. בלם אוויר מוסיף השהיה, ומסה גדולה מוסיפה אנרגיה.',
     render(el, groupHint) {
       const v0 = groupHint === 'truck' || groupHint === 'bus' ? groupHint : groupHint === 'moto' ? 'moto' : 'car';
-      el.innerHTML = `${seg('veh', Object.entries(VEH).map(([k, v]) => [k, v.icon + ' ' + v.name]), v0)}
+      el.innerHTML = `${seg('veh', Object.entries(VEH).map(([k, v]) => [k, v.name]), v0)}
         ${seg('road', Object.entries(ROAD).map(([k, v]) => [k, v[1]]), 'dry')}
         ${slider('spd', 'מהירות', 10, 120, 5, 80, 'קמ"ש')}
         ${slider('rt', 'זמן תגובה', 0.5, 2.5, 0.25, 1, 'שנ\'')}
@@ -45,7 +46,7 @@ export const SIMS = {
           <line x1="10" y1="80" x2="395" y2="80" stroke="var(--line)" stroke-width="2"/>
           <rect x="10" y="50" width="${dr * sc}" height="26" fill="var(--warn)" rx="4"/>
           <rect x="${10 + dr * sc}" y="50" width="${db * sc}" height="26" fill="var(--bad)" rx="4"/>
-          <text x="${10 + tot * sc}" y="44" font-size="22" text-anchor="middle">${V.icon}</text>
+          ${icAt(V.icon, Math.min(380, 10 + tot * sc), 30, 28, 'var(--ink)')}
           ${[0, 25, 50, 75, 100, 150, 200, 250, 300].filter(x => x * sc < 385).map(x => `<text x="${10 + x * sc}" y="98" font-size="9" fill="var(--mute)" text-anchor="middle">${x}</text>`).join('')}
           <text x="200" y="116" font-size="9" fill="var(--mute)" text-anchor="middle">מטרים</text>`;
         el.querySelector('#out').innerHTML = `
@@ -58,11 +59,11 @@ export const SIMS = {
     } },
   // ---------------------------------------------------------------- 2
   following: {
-    icon: '↔️', title: 'כלל השניות – רווח מלפנים',
+    icon: '', title: 'כלל השניות – רווח מלפנים',
     lesson: 'רווח בזמן "גדל לבד" עם המהירות. השאלה היא לא "כמה מטרים" אלא "כמה זמן יש לי להגיב".',
     render(el) {
       el.innerHTML = `${slider('spd', 'מהירות', 20, 120, 5, 90, 'קמ"ש')}${slider('gap', 'רווח', 0.5, 5, 0.5, 2, 'שנ\'')}
-        ${seg('veh', [['car', '🚗 פרטי'], ['truck', '🚛 משאית']], 'car')}
+        ${seg('veh', [['car', 'רכב פרטי'], ['truck', 'משאית']], 'car')}
         <svg viewBox="0 0 400 80" class="viz" id="svg"></svg><div class="out" id="out"></div>`;
       const draw = () => {
         const kmh = num(el, 'spd'), g = num(el, 'gap'), V = VEH[segVal(el, 'veh')], v = kmh / 3.6;
@@ -70,18 +71,18 @@ export const SIMS = {
         const ok = gapM >= need;
         const sc = 360 / Math.max(gapM + 20, 80);
         el.querySelector('#svg').innerHTML = `<line x1="0" y1="55" x2="400" y2="55" stroke="var(--line)"/>
-          <text x="${380}" y="50" font-size="20" text-anchor="middle">🚗</text>
-          <text x="${380 - gapM * sc}" y="50" font-size="20" text-anchor="middle">${V.icon}</text>
+          ${icAt('car-front', 380, 38, 26, 'var(--ink)')}
+          ${icAt(V.icon, 380 - gapM * sc, 38, 26, 'var(--blue)')}
           <line x1="${380 - gapM * sc}" y1="64" x2="380" y2="64" stroke="${ok ? 'var(--ok)' : 'var(--bad)'}" stroke-width="4"/>
           <text x="${380 - gapM * sc / 2}" y="78" font-size="10" text-anchor="middle" fill="var(--mute)">${f0(gapM)} מ'</text>`;
         el.querySelector('#out').innerHTML = `<p>${g} שניות ב-${kmh} קמ"ש = <b>${f0(gapM)} מטר</b>.</p>
-          <p class="${ok ? 'good' : 'badt'}">${ok ? '✓ אם הרכב שלפניך בולם בחירום – יש לך מספיק זמן ומרחק.' : `✗ אם הרכב שלפניך בולם בחירום – חסרים לך כ-${f0(need - gapM)} מ'. ${V.lag ? 'למשאית יש השהיית בלם אוויר ובלימה ארוכה יותר – לכן 3–4 שניות לפחות.' : 'הגדל רווח.'}`}</p>`;
+          <p class="${ok ? 'good' : 'badt'}">${ok ? 'אם הרכב שלפניך בולם בחירום – יש לך מספיק זמן ומרחק.' : `אם הרכב שלפניך בולם בחירום – חסרים לך כ-${f0(need - gapM)} מ'. ${V.lag ? 'למשאית יש השהיית בלם אוויר ובלימה ארוכה יותר – לכן 3–4 שניות לפחות.' : 'הגדל רווח.'}`}</p>`;
       };
       wire(el, ['spd', 'gap', 'veh'], draw); draw();
     } },
   // ---------------------------------------------------------------- 3
   offtrack: {
-    icon: '↪️', title: 'גלגלים אחוריים חותכים',
+    icon: '', title: 'גלגלים אחוריים חותכים',
     lesson: 'בפנייה הגלגלים האחוריים נעים במעגל קטן יותר. ככל שבסיס הגלגלים ארוך – החיתוך פנימה גדול, בדיוק לאזור המדרכה והרוכבים.',
     render(el) {
       el.innerHTML = `${slider('L', 'בסיס גלגלים', 2.5, 12, 0.5, 6, 'מ\'')}${slider('R', 'רדיוס הגלגל הקדמי', 7, 20, 0.5, 10, 'מ\'')}
@@ -93,24 +94,24 @@ export const SIMS = {
         el.querySelector('#svg').innerHTML = `
           <rect x="-10" y="-10" width="${(R - 3.5) * s + 10 > 0 ? 6.5 * s : 0}" height="${6.5 * s}" fill="var(--card2)"/>
           <text x="${3 * s}" y="${3.3 * s}" font-size="10" fill="var(--mute)" text-anchor="middle">מדרכה</text>
-          <text x="${5.6 * s}" y="${5.8 * s}" font-size="16">🚴</text>
+          ${icAt('bike', 5.6 * s, 5.2 * s, 20, 'var(--red)')}
           ${arc(R, 'var(--acc)', 3)}${arc(Rr, 'var(--bad)', 3, true)}
           <circle cx="${R * s}" cy="0" r="3" fill="var(--acc)"/><circle cx="${Rr * s}" cy="0" r="3" fill="var(--bad)"/>
           <text x="${R * s / 1.45}" y="${R * s / 1.45 + 14}" font-size="9" fill="var(--acc)">קדמי</text>
           <text x="${Rr * s / 1.45 - 6}" y="${Rr * s / 1.45 - 4}" font-size="9" fill="var(--bad)">אחורי</text>`;
         const hit = Rr < 6.5 * 1.05;
         el.querySelector('#out').innerHTML = `<p>חיתוך פנימה: <b>${f1(cut)} מ'</b> (רדיוס אחורי ${f1(Rr)} מ').</p>
-          <p class="${hit ? 'badt' : 'good'}">${hit ? '✗ הגלגלים האחוריים נכנסים לאזור המדרכה/הרוכב. פתרון: להיכנס עמוק יותר לצומת לפני שמסובבים, ולהשאיר את הירכתיים צמודות לשפה כדי שאיש לא ייכנס מימין.' : '✓ הגלגלים האחוריים נשארים בכביש. עדיין – מראה ימנית לאורך כל הפנייה.'}</p>
+          <p class="${hit ? 'badt' : 'good'}">${hit ? 'הגלגלים האחוריים נכנסים לאזור המדרכה/הרוכב. פתרון: להיכנס עמוק יותר לצומת לפני שמסובבים, ולהשאיר את הירכתיים צמודות לשפה כדי שאיש לא ייכנס מימין.' : 'הגלגלים האחוריים נשארים בכביש. עדיין – מראה ימנית לאורך כל הפנייה.'}</p>
           <p class="hint">רכב פרטי (≈2.7 מ'): חיתוך קטן. משאית (6–8 מ'): חיתוך של מטרים.</p>`;
       };
       wire(el, ['L', 'R'], draw); draw();
     } },
   // ---------------------------------------------------------------- 4
   blindspot: {
-    icon: '🙈', title: 'שטחים מתים',
+    icon: '', title: 'שטחים מתים',
     lesson: 'כל רכב "עיוור" באזורים מסוימים. ברכב כבד – צד ימין, מאחור ומיד מלפנים. אם אינך רואה את המראות שלו – הוא לא רואה אותך.',
     render(el, g) {
-      el.innerHTML = `${seg('veh', [['car', '🚗 פרטי'], ['truck', '🚛 משאית'], ['bus', '🚌 אוטובוס'], ['moto', '🏍️ אופנוע']], g === 'truck' || g === 'bus' ? g : g === 'moto' ? 'moto' : 'truck')}
+      el.innerHTML = `${seg('veh', [['car', 'רכב פרטי'], ['truck', 'משאית'], ['bus', 'אוטובוס'], ['moto', 'אופנוע']], g === 'truck' || g === 'bus' ? g : g === 'moto' ? 'moto' : 'truck')}
         <svg viewBox="0 0 300 300" class="viz sq" id="svg"></svg><div class="out" id="out"></div><p class="hint">לחץ על אזור בכביש כדי לבדוק אם הנהג רואה אותך שם.</p>`;
       const Z = {
         car:   { w: 22, l: 46, zones: [[-44, -10, 22, 34], [44, -10, 22, 34]], note: 'שטח מת קטן יחסית בצדדים-מאחור – לכן מסתכלים מעבר לכתף לפני החלפת נתיב.' },
@@ -122,7 +123,7 @@ export const SIMS = {
         const k = segVal(el, 'veh'), z = Z[k], cx = 150, cy = 150;
         const zs = z.zones.map(([x, y, w, h]) => [cx + x - w / 2, cy + y - h / 2, w, h]);
         let hitTxt = '';
-        if (px != null) { const inside = zs.some(([x, y, w, h]) => px >= x && px <= x + w && py >= y && py <= y + h); hitTxt = inside ? '<p class="badt">✗ שם הנהג לא רואה אותך – לא נשארים שם.</p>' : '<p class="good">✓ באזור הזה סביר שהנהג רואה אותך (במראה או ישירות).</p>'; }
+        if (px != null) { const inside = zs.some(([x, y, w, h]) => px >= x && px <= x + w && py >= y && py <= y + h); hitTxt = inside ? '<p class="badt">שם הנהג לא רואה אותך – לא נשארים שם.</p>' : '<p class="good">באזור הזה סביר שהנהג רואה אותך (במראה או ישירות).</p>'; }
         el.querySelector('#svg').innerHTML = `<rect width="300" height="300" fill="var(--card2)"/>
           ${[100, 200].map(x => `<line x1="${x}" y1="0" x2="${x}" y2="300" stroke="var(--line)" stroke-dasharray="10 10"/>`).join('')}
           ${zs.map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="var(--bad)" opacity=".28" rx="6"/>`).join('')}
@@ -137,7 +138,7 @@ export const SIMS = {
     } },
   // ---------------------------------------------------------------- 5
   rollover: {
-    icon: '🔄', title: 'עיקול, מרכז כובד והתהפכות',
+    icon: '', title: 'עיקול, מרכז כובד והתהפכות',
     lesson: 'הרכב מתהפך כשהתאוצה הצידית (v²/r) עוברת את הסף ≈ רוחב/(2·גובה מרכז כובד). מטען גבוה מוריד את הסף – ולכן מאטים לפני העיקול.',
     render(el) {
       el.innerHTML = `${slider('h', 'גובה מרכז הכובד', 0.5, 2.6, 0.1, 1.8, 'מ\'')}${slider('r', 'רדיוס העיקול', 20, 300, 10, 80, 'מ\'')}${slider('v', 'מהירות', 10, 110, 5, 60, 'קמ"ש')}
@@ -157,14 +158,14 @@ export const SIMS = {
           </g>
           <text x="150" y="20" font-size="11" fill="var(--mute)" text-anchor="middle">כוח צידי ${f1(lat)}g →</text>`;
         el.querySelector('#out').innerHTML = `<div class="kpis"><div><b>${f1(thr)}g</b><small>סף התהפכות</small></div><div><b class="${roll ? 'badt' : ''}">${f1(lat)}g</b><small>תאוצה צידית</small></div><div><b>${f0(vmax)}</b><small>קמ"ש מקס' בעיקול</small></div></div>
-          <p class="${roll ? 'badt' : ratio > 0.7 ? 'warnt' : 'good'}">${roll ? '✗ התהפכות. ובפועל – צמיגים, קפיצים ונוזל זורם מורידים את הסף עוד יותר.' : ratio > 0.7 ? '⚠ קרוב לסף – אין מרווח לטעות או לתמרון חירום.' : '✓ מרווח בטיחות סביר.'}</p>
+          <p class="${roll ? 'badt' : ratio > 0.7 ? 'warnt' : 'good'}">${roll ? 'התהפכות. ובפועל – צמיגים, קפיצים ונוזל זורם מורידים את הסף עוד יותר.' : ratio > 0.7 ? 'קרוב לסף – אין מרווח לטעות או לתמרון חירום.' : 'מרווח בטיחות סביר.'}</p>
           <p class="hint">הגבה את המטען מ-1.0 ל-2.0 מ' – המהירות המקסימלית בעיקול יורדת בכ-30%.</p>`;
       };
       wire(el, ['h', 'r', 'v'], draw); draw();
     } },
   // ---------------------------------------------------------------- 6
   descent: {
-    icon: '⛰️', title: 'ירידה ארוכה: לאן הולכת האנרגיה?',
+    icon: '', title: 'ירידה ארוכה: לאן הולכת האנרגיה?',
     lesson: 'בירידה, אנרגיה של m·g·h צריכה להפוך לחום. אם רק בלמי השירות סופגים – הם דועכים. הילוך נמוך ומאט לוקחים את רוב העומס.',
     render(el) {
       el.innerHTML = `${slider('m', 'משקל', 2, 40, 1, 25, 'טון')}${slider('h', 'הפרש גובה', 50, 800, 50, 400, 'מ\'')}
@@ -180,18 +181,18 @@ export const SIMS = {
         const bar = (x, w, c, t) => `<rect x="${x}" y="15" width="${w}" height="24" fill="${c}"/><text x="${x + w / 2}" y="31" font-size="9" text-anchor="middle" fill="#fff">${w > 40 ? t : ''}</text>`;
         el.querySelector('#svg').innerHTML = bar(10, 280 * share, 'var(--ok)', 'מנוע/מאט') + bar(10 + 280 * share, 280 * (1 - share), 'var(--bad)', 'בלמי שירות');
         el.querySelector('#out').innerHTML = `<p>אנרגיה לפיזור: <b>${f1(E)} MJ</b> (≈ ${f1(E / 3.6)} קוט"ש). על בלמי השירות: <b>${f1(onBrakes)} MJ</b>.</p>
-          <p class="${fade ? 'badt' : 'good'}">חימום משוער של הבלמים: <b>+${f0(dT)}°C</b> – ${fade ? '✗ טווח דעיכה: הבלמים מאבדים יעילות בדיוק כשצריך אותם.' : '✓ הבלמים נשארים זמינים לעצירה.'}</p>
+          <p class="${fade ? 'badt' : 'good'}">חימום משוער של הבלמים: <b>+${f0(dT)}°C</b> – ${fade ? 'טווח דעיכה: הבלמים מאבדים יעילות בדיוק כשצריך אותם.' : 'הבלמים נשארים זמינים לעצירה.'}</p>
           <p class="hint">${segVal(el, 'mode') === 'N' ? 'בסרק אין בלימת מנוע בכלל – זה הסיבה שזה אסור.' : 'כלל אצבע: יורדים בהילוך שבו היית עולה. ובתמרור ירידה מסוכנת – חובה להפעיל מאט.'}</p>`;
       };
       wire(el, ['m', 'h', 'mode'], draw); draw();
     } },
   // ---------------------------------------------------------------- 7
   hours: {
-    icon: '⏱️', title: 'בודק שעות נהיגה (תקנה 168)',
+    icon: '', title: 'בודק שעות נהיגה (תקנה 168)',
     lesson: 'עד 12 שעות נהיגה ביממה; ½ שעה הפסקה אחרי 4 שעות רצופות. טעינה ופריקה נספרות כ"נהיגה".',
     render(el) {
       const plan = [['drive', 180], ['load', 60], ['break', 30], ['drive', 200]];
-      const L = { drive: ['🚛 נהיגה', 'var(--acc)'], load: ['📦 טעינה/פריקה', 'var(--warn)'], break: ['☕ הפסקה', 'var(--ok)'] };
+      const L = { drive: ['נהיגה', 'var(--blue)'], load: ['טעינה / פריקה', '#B07D00'], break: ['הפסקה', 'var(--green)'] };
       el.innerHTML = `<div class="seg" id="add">${Object.entries(L).map(([k, v]) => `<button data-v="${k}">+ ${v[0]}</button>`).join('')}</div>
         ${slider('dur', 'משך הקטע הבא', 15, 300, 15, 60, 'דק\'')}
         <div id="tl" class="tl"></div><div class="row"><button class="btn sm ghost" id="undo">הסר אחרון</button><button class="btn sm ghost" id="clr">נקה</button></div><div class="out" id="out"></div>`;
@@ -207,7 +208,7 @@ export const SIMS = {
         if (driveTot > 720) errs.push(`סה"כ ${f1(driveTot / 60)} שעות "נהיגה" – מעל 12.`);
         const loadMin = plan.filter(p => p[0] === 'load').reduce((s, p) => s + p[1], 0);
         el.querySelector('#out').innerHTML = `<p>סה"כ זמן נהיגה לצורך התקנה: <b>${f1(driveTot / 60)} שעות</b>${loadMin ? ` (כולל ${loadMin} דק' טעינה/פריקה)` : ''}.</p>
-          ${errs.length ? errs.map(e => `<p class="badt">✗ ${e}</p>`).join('') : '<p class="good">✓ התכנון עומד בכללים שנבדקו כאן.</p>'}
+          ${errs.length ? errs.map(e => `<p class="badt">${e}</p>`).join('') : '<p class="good">התכנון עומד בכללים שנבדקו כאן.</p>'}
           <p class="hint">שים לב: טעינה אינה "מנוחה". כאן חלק גדול מהנבחנים טועים.</p>`;
       };
       el.querySelector('#add').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; plan.push([b.dataset.v, num(el, 'dur')]); draw(); });
@@ -218,7 +219,7 @@ export const SIMS = {
     } },
   // ---------------------------------------------------------------- 8
   signs: {
-    icon: '🔺', title: 'מפענח תמרורים: צורה + צבע',
+    icon: '', title: 'מפענח תמרורים: צורה + צבע',
     lesson: 'לפני שזוכרים תמרור – קוראים את השפה שלו. צורה וצבע אומרים את סוג המסר; הסמל אומר על מה.',
     render(el) {
       const SH = {
@@ -252,7 +253,7 @@ export const SIMS = {
     } },
   // ---------------------------------------------------------------- 9
   slope: {
-    icon: '📐', title: 'חנייה בשיפוע – לאן לסובב?',
+    icon: '', title: 'חנייה בשיפוע – לאן לסובב?',
     lesson: 'השאלה היחידה: אם הבלם נכשל והרכב מתחיל לזוז – האם הגלגל ייעצר באבן השפה?',
     render(el) {
       el.innerHTML = `${seg('dir', [['down', '⬇️ חנייה בירידה'], ['up', '⬆️ חנייה בעלייה']], 'down')}
@@ -267,14 +268,14 @@ export const SIMS = {
           <text x="${d === 'down' ? 235 : 40}" y="70" font-size="11" fill="var(--mute)">${d === 'down' ? 'חזית ⬇' : '⬆ חזית'}</text></g>
           <text x="150" y="125" font-size="10" text-anchor="middle" fill="var(--mute)">אבן שפה / מדרכה מתחת לרכב (מבט צד)</text>`;
         el.querySelector('#out').innerHTML = !a ? '' : a === right
-          ? `<p class="good">✓ נכון. ${d === 'down' ? 'הרכב יידרדר קדימה – הגלגל הקדמי יתקע באבן השפה. ובנוסף: בלם יד + הילוך אחורי.' : 'הרכב יידרדר אחורה – החלק האחורי של הגלגל הקדמי יישען על אבן השפה. ובנוסף: בלם יד + הילוך ראשון.'}</p>`
-          : `<p class="badt">✗ ${a === 'straight' ? 'גלגלים ישרים לא עוצרים כלום – הרכב יתגלגל לאורך הכביש.' : `אם הרכב יזוז ${d === 'down' ? 'קדימה' : 'אחורה'} – הגלגלים "יובילו" אותו ${a === 'road' ? 'אל תוך הכביש' : 'הרחק מהשפה, ולא ייתקעו בה'}.`} דמיין את הרכב מתחיל לזוז: לאן הגלגל צריך לפגוע?</p>`;
+          ? `<p class="good">נכון. ${d === 'down' ? 'הרכב יידרדר קדימה – הגלגל הקדמי יתקע באבן השפה. ובנוסף: בלם יד + הילוך אחורי.' : 'הרכב יידרדר אחורה – החלק האחורי של הגלגל הקדמי יישען על אבן השפה. ובנוסף: בלם יד + הילוך ראשון.'}</p>`
+          : `<p class="badt">${a === 'straight' ? 'גלגלים ישרים לא עוצרים כלום – הרכב יתגלגל לאורך הכביש.' : `אם הרכב יזוז ${d === 'down' ? 'קדימה' : 'אחורה'} – הגלגלים "יובילו" אותו ${a === 'road' ? 'אל תוך הכביש' : 'הרחק מהשפה, ולא ייתקעו בה'}.`} דמיין את הרכב מתחיל לזוז: לאן הגלגל צריך לפגוע?</p>`;
       };
       wire(el, ['dir', 'ans'], draw); draw();
     } },
   // ---------------------------------------------------------------- 10
   lean: {
-    icon: '🏍️', title: 'אופנוע: זווית הטיה ובלימה',
+    icon: '', title: 'אופנוע: זווית הטיה ובלימה',
     lesson: 'tanθ = v²/(g·r). פי 2 מהירות = פי 4 "דרישה" להטיה. בבלימה רוב המשקל עובר קדימה – ולכן הבלם הקדמי הוא העיקרי.',
     render(el) {
       el.innerHTML = `${slider('v', 'מהירות', 10, 120, 5, 60, 'קמ"ש')}${slider('r', 'רדיוס העיקול', 15, 300, 5, 60, 'מ\'')}${seg('road', [['dry', 'יבש'], ['wet', 'רטוב']], 'dry')}
@@ -286,20 +287,22 @@ export const SIMS = {
           <g transform="rotate(${Math.min(th, 60)} 150 135)"><line x1="150" y1="135" x2="150" y2="45" stroke="${slip ? 'var(--bad)' : 'var(--acc)'}" stroke-width="10" stroke-linecap="round"/><circle cx="150" cy="38" r="12" fill="var(--fg)"/></g>
           <path d="M150 135 L150 70" stroke="var(--mute)" stroke-dasharray="4 4"/>
           <text x="150" y="20" font-size="12" fill="var(--fg)" text-anchor="middle">הטיה ${f0(th)}° · מקסימום אחיזה ≈ ${f0(thMax)}°</text>`;
-        el.querySelector('#out').innerHTML = `<p class="${slip ? 'badt' : th > thMax * 0.75 ? 'warnt' : 'good'}">${slip ? '✗ ההטיה הנדרשת עוברת את האחיזה – הצמיג מחליק. הפתרון היחיד: מהירות נמוכה יותר לפני העיקול.' : th > thMax * 0.75 ? '⚠ קרוב לגבול. אין אחיזה פנויה לבלימה או לחול על הכביש.' : '✓ נשארת אחיזה פנויה לתיקונים ולבלימה.'}</p>
+        el.querySelector('#out').innerHTML = `<p class="${slip ? 'badt' : th > thMax * 0.75 ? 'warnt' : 'good'}">${slip ? 'ההטיה הנדרשת עוברת את האחיזה – הצמיג מחליק. הפתרון היחיד: מהירות נמוכה יותר לפני העיקול.' : th > thMax * 0.75 ? 'קרוב לגבול. אין אחיזה פנויה לבלימה או לחול על הכביש.' : 'נשארת אחיזה פנויה לתיקונים ולבלימה.'}</p>
           <p class="hint">בלימה בתוך הטיה "גונבת" אחיזה מהפנייה. בולמים לפני – בשני הבלמים – ואז נכנסים.</p>`;
       };
       wire(el, ['v', 'r', 'road'], draw); draw();
     } },
   // ---------------------------------------------------------------- 11
   intersection: {
-    icon: '✚', title: 'סדר מעבר בצומת לא מתומרר',
+    icon: '', title: 'סדר מעבר בצומת לא מתומרר',
     lesson: 'כלל אחד: נותנים זכות קדימה לבא מימין; הפונה שמאלה נותן גם לבא ממול. מפעילים אותו שוב ושוב עד שכולם עברו.',
     render(el) {
+      // רכבים מזוהים בצבע + אות (לא רק בצבע – נגישות לעיוורי צבעים)
+      const CAR = { b: ['#0A58B5', 'כ', 'הכחול'], r: ['#C8203A', 'א', 'האדום'], g: ['#0B7F55', 'י', 'הירוק'], y: ['#E0A800', 'צ', 'הצהוב'] };
       const SC = [
-        { cars: [['S', 'straight', '🔵'], ['W', 'straight', '🔴']], order: ['🔵', '🔴'], why: 'ל🔴 (ממערב) ה🔵 בא מימין (מדרום) – לכן 🔵 קודם.' },
-        { cars: [['S', 'left', '🔵'], ['N', 'straight', '🟢']], order: ['🟢', '🔵'], why: '🔵 פונה שמאלה וחוצה את 🟢 שבא ממולו – הפונה שמאלה נותן זכות קדימה לנגדי.' },
-        { cars: [['S', 'left', '🔵'], ['E', 'straight', '🟡'], ['N', 'straight', '🟢']], order: ['🟢', '🟡', '🔵'], why: '🟢 (מצפון) – אין אף אחד מימינו, עובר ראשון. 🟡 (ממזרח) – 🟢 מימינו, לכן שני. 🔵 פונה שמאלה: 🟡 מימינו ו-🟢 ממולו – נותן לשניהם ועובר אחרון.' },
+        { cars: [['S', 'straight', 'b'], ['W', 'straight', 'r']], order: ['b', 'r'], why: 'מבחינת האדום (ממערב), הכחול בא מימין (מדרום). לכן הכחול עובר ראשון.' },
+        { cars: [['S', 'left', 'b'], ['N', 'straight', 'g']], order: ['g', 'b'], why: 'הכחול פונה שמאלה וחוצה את נתיב הירוק שבא ממולו. הפונה שמאלה נותן זכות קדימה לנגדי.' },
+        { cars: [['S', 'left', 'b'], ['E', 'straight', 'y'], ['N', 'straight', 'g']], order: ['g', 'y', 'b'], why: 'הירוק (מצפון): אין אף אחד מימינו, עובר ראשון. הצהוב (ממזרח): הירוק מימינו, לכן שני. הכחול פונה שמאלה: הצהוב מימינו והירוק ממולו, לכן אחרון.' },
       ];
       let i = 0, picked = [];
       el.innerHTML = `<p>לחץ על הרכבים לפי הסדר שבו הם עוברים.</p><svg viewBox="0 0 240 240" class="viz sq" id="svg"></svg><div class="out" id="out"></div><button class="btn sm ghost" id="nx">תרחיש הבא</button>`;
@@ -310,21 +313,21 @@ export const SIMS = {
         el.querySelector('#svg').innerHTML = `<rect width="240" height="240" fill="var(--card2)"/><rect x="80" y="0" width="80" height="240" fill="var(--bg)"/><rect x="0" y="80" width="240" height="80" fill="var(--bg)"/>
           <line x1="120" y1="0" x2="120" y2="80" stroke="var(--line)" stroke-dasharray="6 6"/><line x1="120" y1="160" x2="120" y2="240" stroke="var(--line)" stroke-dasharray="6 6"/>
           <line x1="0" y1="120" x2="80" y2="120" stroke="var(--line)" stroke-dasharray="6 6"/><line x1="160" y1="120" x2="240" y2="120" stroke="var(--line)" stroke-dasharray="6 6"/>
-          ${sc.cars.map(([p, dir, c]) => { const [x, y, r] = POS[p]; return `<g class="car" data-c="${c}" style="cursor:pointer"><circle cx="${x}" cy="${y}" r="17" fill="var(--card)" stroke="${picked.includes(c) ? 'var(--ok)' : 'var(--line)'}" stroke-width="3"/><text x="${x}" y="${y + 6}" font-size="18" text-anchor="middle">${c}</text><text x="${x}" y="${y + 30}" font-size="14" text-anchor="middle" fill="var(--fg)" transform="rotate(${r} ${x} ${y})">${ARROW[dir]}</text></g>`; }).join('')}`;
+          ${sc.cars.map(([p, dir, c]) => { const [x, y, r] = POS[p]; return `<g class="car" data-c="${c}" style="cursor:pointer" role="button" aria-label="הרכב ${CAR[c][2]}"><circle cx="${x}" cy="${y}" r="17" fill="${CAR[c][0]}" stroke="${picked.includes(c) ? 'var(--ink)' : '#fff'}" stroke-width="${picked.includes(c) ? 4 : 2}"/><text x="${x}" y="${y + 6}" font-size="16" font-weight="800" text-anchor="middle" fill="#fff">${CAR[c][1]}</text><text x="${x}" y="${y + 30}" font-size="14" text-anchor="middle" fill="var(--fg)" transform="rotate(${r} ${x} ${y})">${ARROW[dir]}</text></g>`; }).join('')}`;
         el.querySelectorAll('.car').forEach(g => g.onclick = () => { const c = g.dataset.c; if (picked.includes(c)) return; picked.push(c); check(); draw(); });
       };
       const check = () => {
         const sc = SC[i]; const ok = picked.every((c, k) => c === sc.order[k]);
-        if (!ok) { el.querySelector('#out').innerHTML = `<p class="badt">✗ לא בסדר הזה. שאל את כל רכב: "מי מימיני? האם אני פונה שמאלה מול מישהו?"</p><p>${sc.why}</p>`; picked = []; return; }
-        if (picked.length === sc.cars.length) el.querySelector('#out').innerHTML = `<p class="good">✓ נכון.</p><p>${sc.why}</p>`;
+        if (!ok) { el.querySelector('#out').innerHTML = `<p class="badt">לא בסדר הזה. שאל את כל רכב: "מי מימיני? האם אני פונה שמאלה מול מישהו?"</p><p>${sc.why}</p>`; picked = []; return; }
+        if (picked.length === sc.cars.length) el.querySelector('#out').innerHTML = `<p class="good">נכון.</p><p>${sc.why}</p>`;
       };
       el.querySelector('#nx').onclick = () => { i = (i + 1) % SC.length; picked = []; el.querySelector('#out').innerHTML = ''; draw(); };
       draw();
     } },
 // ---------------------------------------------------------------- 12
   ladder: {
-    icon: '⚖️', title: 'סולם המשקלים – מה חל על הרכב שלך?',
-    lesson: 'הזז את המשקל הכולל המותר וראה אילו חוקים "נדלקים". כל שאלת משקל במבחן היא: "באיזו מדרגה אני?". העוגנים (💡) הם הסבר של האפליקציה להבנה – לא נימוק רשמי.',
+    icon: '', title: 'סולם המשקלים – מה חל על הרכב שלך?',
+    lesson: 'הזז את המשקל הכולל המותר וראה אילו חוקים "נדלקים". כל שאלת משקל במבחן היא: "באיזו מדרגה אני?". ה"למה" ליד כל חוק הוא הסבר של האפליקציה להבנה – לא נימוק רשמי.',
     render(el) {
       const R = [
         [3500, '>', 'דרגה C1 ולא B', 'B עד 3,500 – מעליו "רכב כבד" שדורש הכשרה אחרת.', '1345'],
@@ -354,7 +357,7 @@ export const SIMS = {
         const on = r => r[1] === '>' ? w > r[0] : w >= r[0];
         const steps = [...new Set(R.map(r => r[0]))];
         el.querySelector('#bar').innerHTML = steps.map(t => `<span class="${w > t || (w >= t && R.some(r => r[0] === t && r[1] === '>=')) ? 'on' : ''}">${(t / 1000).toLocaleString('he-IL')}</span>`).join('');
-        el.querySelector('#list').innerHTML = steps.map(t => `<div class="lad-step"><h4>${R.find(r => r[0] === t)[1] === '>=' ? `${t.toLocaleString('he-IL')} ק"ג ומעלה` : `מעל ${t.toLocaleString('he-IL')} ק"ג`}</h4>${R.filter(r => r[0] === t).map(r => `<div class="lad-row ${on(r) ? 'on' : 'off'}"><b>${on(r) ? '✓' : '○'} ${r[2]}</b><small>💡 ${r[3]} · שאלה ${r[4]}</small></div>`).join('')}</div>`).join('');
+        el.querySelector('#list').innerHTML = steps.map(t => `<div class="lad-step"><h4>${R.find(r => r[0] === t)[1] === '>=' ? `${t.toLocaleString('he-IL')} ק"ג ומעלה` : `מעל ${t.toLocaleString('he-IL')} ק"ג`}</h4>${R.filter(r => r[0] === t).map(r => `<div class="lad-row ${on(r) ? 'on' : 'off'}"><b>${r[2]}</b><small>למה: ${r[3]} · שאלה ${r[4]} במאגר</small></div>`).join('')}</div>`).join('');
       };
       el.querySelector('#w').addEventListener('input', draw); draw();
     } },
