@@ -1,9 +1,9 @@
 // Service worker
 // מעטפת: network-first (תמיד הגרסה העדכנית כשיש רשת, מהמטמון כשאין).
 // תמונות ופונטים: cache-first. תזכורת לימוד יומית: periodicsync. לחיצה על התראה: פותחת את האפליקציה.
-const V = 'teoria-v6';
+const V = 'teoria-v7';
 const KEEP = [V, V + '-img', 'teoria-meta'];
-const SHELL = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/knowledge.js', 'js/store.js', 'js/sims.js', 'js/fx.js', 'js/icons.js', 'js/deep.js', 'js/insight.js', 'js/freetext.js',
+const SHELL = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/knowledge.js', 'js/store.js', 'js/sims.js', 'js/fx.js', 'js/icons.js', 'js/deep.js', 'js/insight.js', 'js/freetext.js', 'js/lures.js', 'js/parking.js', 'js/hazard.js', 'js/tts.js', 'js/backup.js',
   'data/questions.json', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'fonts/secular-one-hebrew-400-normal.woff2', 'fonts/assistant-hebrew-400-normal.woff2', 'fonts/assistant-hebrew-700-normal.woff2'];
 

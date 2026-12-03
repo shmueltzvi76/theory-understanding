@@ -3,22 +3,28 @@ const KEY = 'teoria-understand.v1';
 const DAY = 86400000;
 const BOX_DAYS = [0, 0.02, 1, 3, 7, 16, 35]; // תיבה 1 ≈ חצי שעה (חזרה באותו סשן)
 
-const blank = () => ({ license: null, items: {}, mis: {}, log: [], beh: [], exams: [], settings: { thinkFirst: true, confidence: true }, streak: { day: null, n: 0 } });
-let S;
-try {
-  const raw = JSON.parse(localStorage.getItem(KEY) || '{}');
-  S = Object.assign(blank(), raw && typeof raw === 'object' ? raw : {});
-  // הגנה מפני נתונים חלקיים/ישנים: כל שדה במבנה הנכון
+const blank = () => ({ license: null, items: {}, mis: {}, log: [], beh: [], exams: [], hz: [], journal: { lessons: [], prior: 0, hasB: false, skills: {}, next: null, reflect: '' }, settings: { thinkFirst: true, confidence: true }, streak: { day: null, n: 0 } });
+// הגנה מפני נתונים חלקיים/ישנים/מיובאים: כל שדה במבנה הנכון
+function normalize(raw) {
+  const o = Object.assign(blank(), raw && typeof raw === 'object' ? raw : {});
   for (const [k, v] of Object.entries(blank())) {
     if (k === 'license') continue;
-    if (S[k] === null || typeof S[k] !== typeof v || Array.isArray(S[k]) !== Array.isArray(v)) S[k] = v;
+    if (o[k] === null || typeof o[k] !== typeof v || Array.isArray(o[k]) !== Array.isArray(v)) o[k] = v;
   }
-  S.settings = Object.assign(blank().settings, S.settings);
-  if (S.license != null && typeof S.license !== 'string') S.license = null;
-} catch { S = blank(); }
+  o.settings = Object.assign(blank().settings, o.settings);
+  o.journal = Object.assign(blank().journal, o.journal);
+  if (!Array.isArray(o.journal.lessons)) o.journal.lessons = [];
+  if (!o.journal.skills || typeof o.journal.skills !== 'object' || Array.isArray(o.journal.skills)) o.journal.skills = {};
+  if (o.license != null && typeof o.license !== 'string') o.license = null;
+  return o;
+}
+let S;
+try { S = normalize(JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { S = blank(); }
 export const state = S;
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
-export function reset() { S.items = {}; S.mis = {}; S.log = []; S.beh = []; S.exams = []; S.plan = {}; save(); }
+export function reset() { S.items = {}; S.mis = {}; S.log = []; S.beh = []; S.exams = []; S.hz = []; S.plan = {}; save(); }
+// החלפת כל המצב (שחזור מגיבוי). היומן והפרופיל נשמרים מהגיבוי.
+export function replaceState(n) { const o = normalize(n); for (const k of Object.keys(S)) delete S[k]; Object.assign(S, o); save(); }
 
 // יומן התנהגות: זמנים, שינויי תשובה, ביטחון, ביקורים חוזרים – לניתוח דפוסי חשיבה
 export function logAttempt(e) { S.beh.push(e); if (S.beh.length > 1500) S.beh.splice(0, S.beh.length - 1500); save(); }

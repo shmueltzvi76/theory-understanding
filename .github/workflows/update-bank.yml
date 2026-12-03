@@ -1,0 +1,41 @@
+# עדכון חודשי של מאגר השאלות הרשמי (data.gov.il).
+# אם המאגר השתנה: בונה מחדש את data/questions.json ומבצע commit – Vercel מפרסם אוטומטית.
+# אם ההורדה נכשלה או שהקובץ חשוד (מעט מדי שאלות) – לא נוגעים בכלום.
+name: עדכון חודשי של מאגר השאלות
+on:
+  schedule:
+    - cron: '17 3 2 * *'   # ב-2 לכל חודש, 03:17 UTC
+  workflow_dispatch: {}
+permissions:
+  contents: write
+concurrency: { group: update-bank, cancel-in-progress: false }
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: כלי המרת תמונות
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq webp
+      - name: הורדה ובדיקת שלמות
+        run: bash scripts/fetch-bank.sh
+      - name: בנייה
+        run: |
+          before=$(node -e "console.log(require('./data/questions.json').length)")
+          node scripts/build-data.mjs
+          after=$(node -e "console.log(require('./data/questions.json').length)")
+          echo "questions: $before -> $after"
+          # הגנה: ירידה חדה במספר השאלות = כנראה תקלה במקור, לא שינוי אמיתי
+          [ "$after" -ge $(( before * 9 / 10 )) ] || { echo "too many questions dropped"; exit 5; }
+          echo "COUNT=$after" >> "$GITHUB_ENV"
+      - name: שמירה אם השתנה
+        run: |
+          if git diff --quiet -- data src-data img; then echo "המאגר לא השתנה"; exit 0; fi
+          sed -i "s/const V = 'teoria-v\([0-9]*\)[^']*'/const V = 'teoria-v\1-$(date +%Y%m)'/" sw.js
+          git config user.name "bank-updater[bot]"
+          git config user.email "bank-updater@users.noreply.github.com"
+          git add data src-data img sw.js
+          git commit -m "עדכון חודשי של מאגר השאלות ($COUNT שאלות, $(date +%Y-%m))"
+          git push
