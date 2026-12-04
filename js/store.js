@@ -3,9 +3,9 @@ const KEY = 'teoria-understand.v1';
 const DAY = 86400000;
 const BOX_DAYS = [0, 0.02, 1, 3, 7, 16, 35]; // מודל Leitner הישן – רק להמרת נתונים קיימים
 
-const blank = () => ({ license: null, items: {}, mis: {}, log: [], beh: [], exams: [], hz: [], pretrip: {}, journal: { lessons: [], prior: 0, hasB: false, skills: {}, next: null, reflect: '' }, settings: { thinkFirst: true, confidence: true }, streak: { day: null, n: 0 } });
+const blank = () => ({ license: null, items: {}, mis: {}, log: [], beh: [], exams: [], hz: [], pretrip: {}, journal: { lessons: [], prior: 0, hasB: false, skills: {}, next: null, reflect: '' }, settings: { thinkFirst: true, confidence: true }, streak: { day: null, n: 0 }, journey: { by: {} } });
 // השדות העליונים היחידים שהאפליקציה מכירה. כל מפתח אחר בגיבוי (כולל __proto__) לא מועתק
-const TOP = ['license', 'items', 'mis', 'log', 'beh', 'exams', 'hz', 'pretrip', 'journal', 'settings', 'streak', 'profile', 'plan'];
+const TOP = ['license', 'items', 'mis', 'log', 'beh', 'exams', 'hz', 'pretrip', 'journal', 'settings', 'streak', 'profile', 'plan', 'journey'];
 // הגנה מפני נתונים חלקיים/ישנים/מיובאים: כל שדה במבנה הנכון
 function normalize(raw) {
   const src = plainObj(raw) ? raw : {}, o = blank();
@@ -38,7 +38,11 @@ function sanitizeTyped(o) {
     // readDelay נשמר בהגדרות כבוליאני (מתג); מספר מגרסה ישנה נשאר מספר
     readDelay: v => typeof v === 'boolean' ? v : fin(v, undefined, 0, 60),
     focusMin: v => fin(v, undefined, 5, 120),
-    ttsRate: v => fin(v, undefined, 0.5, 2), volume: v => fin(v, undefined, 0, 1), remindAt: v => str(v, 5, HM) });
+    ttsRate: v => fin(v, undefined, 0.5, 2),
+    // הקראה: קול (שם מהדפדפן), גובה, עוצמה, הקראה אוטומטית של אפשרויות/הסבר, הדגשת המשפט המוקרא
+    ttsVoice: v => str(v, 100), ttsPitch: v => fin(v, undefined, 0.5, 2), ttsVol: v => fin(v, undefined, 0, 1),
+    readOpts: bool, readFb: bool, ttsHi: bool,
+    volume: v => fin(v, undefined, 0, 1), remindAt: v => str(v, 5, HM) });
   if (o.settings.thinkFirst === undefined) o.settings.thinkFirst = true;
   if (o.settings.confidence === undefined) o.settings.confidence = true;
   if (plainObj(o.profile)) {
@@ -52,6 +56,23 @@ function sanitizeTyped(o) {
       check: v => plainObj(v) ? Object.fromEntries(Object.entries(v).filter(([k, x]) => /^\d{1,2}$/.test(k) && typeof x === 'boolean')) : undefined,
       eve: v => { const e = pick(v, { t: x => fin(x), s: x => int(x, undefined, 0, 30), wrong: x => int(x, undefined, 0, 30), fixed: x => int(x, undefined, 0, 30) }); return 't' in e && 's' in e ? { wrong: 0, fixed: 0, ...e } : undefined; } });
   } else delete o.plan;
+  // מסלול הלמידה: התקדמות בתחנות ובבחנים, לכל רישיון בנפרד. מזהים בלבד, בלי טקסט חופשי
+  const ids = v => Array.isArray(v) ? [...new Set(v.filter(x => typeof x === 'string' && QID.test(x)))].slice(0, 400) : [];
+  const J0 = o.journey;
+  o.journey = { by: {} };
+  if (fin(J0.intro) !== undefined) o.journey.intro = fin(J0.intro);
+  for (const [lic, v] of ents(J0.by).filter(([k, v]) => ID.test(k) && plainObj(v)).slice(0, 16)) {
+    const st = {}, cp = {};
+    for (const [n, r] of ents(v.st)) if (/^\d{1,2}$/.test(n) && plainObj(r)) {
+      const a = ids(r.a), w = ids(r.w).filter(x => a.includes(x)), m = ids(r.m).filter(x => a.includes(x));
+      st[n] = { a, w, m, ...(fin(r.d) !== undefined ? { d: fin(r.d) } : {}) };
+    }
+    for (const [k, r] of ents(v.cp)) if (/^w\d$/.test(k) && plainObj(r)) {
+      const e = pick(r, { s: x => int(x, undefined, 0, 30), n: x => int(x, undefined, 1, 30), b: x => int(x, undefined, 0, 30), t: x => fin(x) });
+      if ('s' in e && 'n' in e && 't' in e && e.s <= e.n) cp[k] = { ...e, b: Math.min(e.n, Math.max(e.b ?? 0, e.s)) };
+    }
+    o.journey.by[lic] = { st, cp };
+  }
   o.exams = o.exams.filter(plainObj).map(e => pick(e, { t: x => fin(x), s: x => int(x, undefined, 0, 30), audio: x => x === 1 ? 1 : undefined, lic: x => str(x, 24, ID) })).filter(e => 't' in e && 's' in e).slice(-500);
   o.hz = o.hz.filter(plainObj).map(h => pick(h, { id: x => str(x, 24, ID), score: x => fin(x, undefined, 0, 5), t: x => fin(x) })).filter(h => h.id && 'score' in h).slice(-200);
   o.log = o.log.filter(plainObj).map(e => pick(e, { id: x => typeof x === 'number' ? fin(x) : str(x, 12, QID), ok: x => x === 1 ? 1 : x === 0 ? 0 : undefined, c: x => fin(x, -1, -1, 2), t: x => fin(x) })).filter(e => e.id !== undefined && 't' in e && 'ok' in e).slice(-20000);
@@ -187,7 +208,7 @@ export function save() {
 // איפוס התקדמות: מוחק את הלמידה, הרצף והמבחנים; תאריך המבחן ורשימת ההכנה נשמרים (הם לא "התקדמות")
 export function reset() {
   const keep = pick(S.plan, { date: v => str(v, 10, DATE), check: v => plainObj(v) ? v : undefined });
-  S.items = {}; S.mis = {}; S.log = []; S.beh = []; S.exams = []; S.hz = []; S.plan = keep; S.streak = { day: null, n: 0 };
+  S.items = {}; S.mis = {}; S.log = []; S.beh = []; S.exams = []; S.hz = []; S.plan = keep; S.streak = { day: null, n: 0 }; S.journey = { by: {}, ...(S.journey?.intro ? { intro: S.journey.intro } : {}) };
   clearExamDraft(); save();
 }
 const yesterday = (now = Date.now()) => { const d = new Date(now); d.setDate(d.getDate() - 1); return d.toDateString(); };
@@ -209,7 +230,7 @@ export function loadExamDraft(now = Date.now()) {
   if (!ids || d.lic !== S.license || !Number.isFinite(d.end)) { clearExamDraft(); return null; }
   if (d.end <= now || d.end > now + 41 * 60000) { clearExamDraft(); return null; }
   const n = ids.length, arr = (a, f) => Array.from({ length: n }, (_, k) => f(Array.isArray(a) ? a[k] : undefined));
-  return { lic: d.lic, ids, end: d.end, i: int(d.i, 0, 0, n - 1), audio: d.audio === true, kind: d.kind === 'eve' ? 'eve' : 'exam',
+  return { lic: d.lic, ids, end: d.end, i: int(d.i, 0, 0, n - 1), audio: d.audio === true, kind: d.kind === 'eve' || d.kind === 'cp' ? d.kind : 'exam', ...(d.kind === 'cp' && /^w\d$/.test(d.cp) ? { cp: d.cp } : {}),
     ans: arr(d.ans, v => int(v, null, 0, 3)), flags: arr(d.flags, v => v === true) };
 }
 // החלפת כל המצב (שחזור מגיבוי). היומן והפרופיל נשמרים מהגיבוי.
