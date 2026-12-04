@@ -1,11 +1,11 @@
 // Service worker
 // מעטפת: network-first עם timeout (העדכני כשיש רשת, מהמטמון כשאין או כשהרשת תקועה).
 // תמונות ופונטים: cache-first. תזכורת לימוד יומית: periodicsync. לחיצה על התראה: פותחת את האפליקציה.
-const V = 'teoria-v12';
+const V = 'teoria-v13';
 const KEEP = [V, V + '-img', 'teoria-meta'];
 // מעטפת קריטית בלבד: ההתקנה מהירה גם בגלישה סלולרית
 const SHELL = ['index.html', 'css/app.css', 'css/illus.css', 'js/app.js', 'js/knowledge.js', 'js/store.js', 'js/sims.js', 'js/fx.js', 'js/icons.js', 'js/deep.js',
-  'js/insight.js', 'js/freetext.js', 'js/lures.js', 'js/parking.js', 'js/hazard.js', 'js/tts.js', 'js/speechtext.js', 'js/say.js', 'js/backup.js', 'js/logic.js', 'js/pretrip.js', 'js/vehicles.js', 'js/journey.js', 'js/roadtest.js',
+  'js/insight.js', 'js/freetext.js', 'js/lures.js', 'js/parking.js', 'js/hazard.js', 'js/tts.js', 'js/speechtext.js', 'js/say.js', 'js/backup.js', 'js/logic.js', 'js/pretrip.js', 'js/vehicles.js', 'js/journey.js', 'js/roadtest.js', 'js/tracks.js', 'js/enrich.js', 'js/grow.js',
   'data/questions.json', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'fonts/secular-one-hebrew-400-normal.woff2', 'fonts/assistant-hebrew-400-normal.woff2', 'fonts/assistant-hebrew-700-normal.woff2'];
 // ההיגיון לכל השאלות: נשמר ברקע אחרי ההתקנה, כדי שיעבוד גם בלי רשת

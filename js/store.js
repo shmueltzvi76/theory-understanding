@@ -3,9 +3,9 @@ const KEY = 'teoria-understand.v1';
 const DAY = 86400000;
 const BOX_DAYS = [0, 0.02, 1, 3, 7, 16, 35]; // מודל Leitner הישן – רק להמרת נתונים קיימים
 
-const blank = () => ({ license: null, items: {}, mis: {}, log: [], beh: [], exams: [], hz: [], pretrip: {}, journal: { lessons: [], prior: 0, hasB: false, skills: {}, next: null, reflect: '' }, settings: { thinkFirst: false, confidence: true }, streak: { day: null, n: 0 }, journey: { by: {} } });
+const blank = () => ({ license: null, items: {}, mis: {}, log: [], beh: [], exams: [], hz: [], pretrip: {}, journal: { lessons: [], prior: 0, hasB: false, skills: {}, next: null, reflect: '' }, settings: { thinkFirst: false, confidence: true }, streak: { day: null, n: 0 }, journey: { by: {} }, learned: [], ui: {}, tracks: { ex: {}, en: {} } });
 // השדות העליונים היחידים שהאפליקציה מכירה. כל מפתח אחר בגיבוי (כולל __proto__) לא מועתק
-const TOP = ['license', 'items', 'mis', 'log', 'beh', 'exams', 'hz', 'pretrip', 'journal', 'settings', 'streak', 'profile', 'plan', 'journey'];
+const TOP = ['license', 'items', 'mis', 'log', 'beh', 'exams', 'hz', 'pretrip', 'journal', 'settings', 'streak', 'profile', 'plan', 'journey', 'learned', 'ui', 'tracks'];
 // הגנה מפני נתונים חלקיים/ישנים/מיובאים: כל שדה במבנה הנכון
 function normalize(raw) {
   const src = plainObj(raw) ? raw : {}, o = blank();
@@ -74,6 +74,21 @@ function sanitizeTyped(o) {
     }
     o.journey.by[lic] = { st, cp };
   }
+  // מסלול המבחנים הנוסף (לפי רישיון ותחנה) ומסלול ההעשרה (סימון "סיימתי" וציון הבדיקה העצמית). מזהים ומספרים בלבד
+  const T0 = o.tracks;
+  o.tracks = { ex: {}, en: {} };
+  for (const [lic, v] of ents(T0.ex).filter(([k, v]) => ID.test(k) && plainObj(v)).slice(0, 16)) {
+    const m = {};
+    for (const [sid, r] of ents(v).filter(([k, r]) => ID.test(k) && plainObj(r)).slice(0, 40)) {
+      const e = pick(r, { s: x => int(x, undefined, 0, 60), n: x => int(x, undefined, 1, 60), bp: x => int(x, undefined, 0, 100), a: x => int(x, undefined, 1, 1e6), t: x => fin(x), ok: x => x === 1 ? 1 : undefined });
+      if ('s' in e && 'n' in e && 't' in e && e.s <= e.n) m[sid] = { a: 1, ...e, bp: Math.max(e.bp ?? 0, Math.round(100 * e.s / e.n)) };
+    }
+    o.tracks.ex[lic] = m;
+  }
+  for (const [eid, r] of ents(T0.en).filter(([k, r]) => ID.test(k) && plainObj(r)).slice(0, 60)) {
+    const e = pick(r, { d: x => fin(x), q: x => int(x, undefined, 0, 3) });
+    if (Object.keys(e).length) o.tracks.en[eid] = e;
+  }
   o.exams = o.exams.filter(plainObj).map(e => pick(e, { t: x => fin(x), s: x => int(x, undefined, 0, 30), audio: x => x === 1 ? 1 : undefined, lic: x => str(x, 24, ID) })).filter(e => 't' in e && 's' in e).slice(-500);
   o.hz = o.hz.filter(plainObj).map(h => pick(h, { id: x => str(x, 24, ID), score: x => fin(x, undefined, 0, 5), t: x => fin(x) })).filter(h => h.id && 'score' in h).slice(-200);
   o.log = o.log.filter(plainObj).map(e => pick(e, { id: x => typeof x === 'number' ? fin(x) : str(x, 12, QID), ok: x => x === 1 ? 1 : x === 0 ? 0 : undefined, c: x => fin(x, -1, -1, 2), t: x => fin(x) })).filter(e => e.id !== undefined && 't' in e && 'ok' in e).slice(-20000);
@@ -97,6 +112,9 @@ function sanitizeTyped(o) {
     items[k] = migrateItem(x);
   }
   o.items = items;
+  // כללים שהלומד סימן "למדתי" (מסלול כללי המיקוד) + דגלי ממשק (התקנה, פתיחות). מזהים ומספרים בלבד
+  o.learned = [...new Set(o.learned.filter(x => typeof x === 'string' && /^[\w-]{1,40}$/.test(x) && SAFE(x)))].slice(0, 300);
+  o.ui = pick(o.ui, { instOff: v => fin(v), opens: v => int(v, undefined, 0, 1e6) });
   if (o.license != null && !ID.test(o.license)) o.license = null;
 }
 
@@ -209,7 +227,7 @@ export function save() {
 // איפוס התקדמות: מוחק את הלמידה, הרצף והמבחנים; תאריך המבחן ורשימת ההכנה נשמרים (הם לא "התקדמות")
 export function reset() {
   const keep = pick(S.plan, { date: v => str(v, 10, DATE), check: v => plainObj(v) ? v : undefined });
-  S.items = {}; S.mis = {}; S.log = []; S.beh = []; S.exams = []; S.hz = []; S.plan = keep; S.streak = { day: null, n: 0 }; S.journey = { by: {}, ...(S.journey?.intro ? { intro: S.journey.intro } : {}) };
+  S.items = {}; S.mis = {}; S.log = []; S.beh = []; S.exams = []; S.hz = []; S.plan = keep; S.streak = { day: null, n: 0 }; S.learned = []; S.journey = { by: {}, ...(S.journey?.intro ? { intro: S.journey.intro } : {}) }; S.tracks = { ex: {}, en: {} };
   clearExamDraft(); save();
 }
 const yesterday = (now = Date.now()) => { const d = new Date(now); d.setDate(d.getDate() - 1); return d.toDateString(); };
@@ -227,11 +245,13 @@ export function clearExamDraft() { try { localStorage.removeItem(EXAM_KEY); } ca
 export function loadExamDraft(now = Date.now()) {
   let d; try { d = JSON.parse(localStorage.getItem(EXAM_KEY) || 'null'); } catch { d = null; }
   if (!plainObj(d)) return null;
-  const ids = Array.isArray(d.ids) && d.ids.length >= 1 && d.ids.length <= 30 && d.ids.every(x => typeof x === 'string' && QID.test(x)) ? d.ids : null;
+  // מסלול המבחנים (kind 'trk'): עד 60 שאלות ו-80 דקות (מרתון); cp = מזהה התחנה
+  const trk = d.kind === 'trk' && typeof d.cp === 'string' && ID.test(d.cp);
+  const ids = Array.isArray(d.ids) && d.ids.length >= 1 && d.ids.length <= (trk ? 60 : 30) && d.ids.every(x => typeof x === 'string' && QID.test(x)) ? d.ids : null;
   if (!ids || d.lic !== S.license || !Number.isFinite(d.end)) { clearExamDraft(); return null; }
-  if (d.end <= now || d.end > now + 41 * 60000) { clearExamDraft(); return null; }
+  if (d.end <= now || d.end > now + (trk ? 81 : 41) * 60000) { clearExamDraft(); return null; }
   const n = ids.length, arr = (a, f) => Array.from({ length: n }, (_, k) => f(Array.isArray(a) ? a[k] : undefined));
-  return { lic: d.lic, ids, end: d.end, i: int(d.i, 0, 0, n - 1), audio: d.audio === true, kind: d.kind === 'eve' || d.kind === 'cp' ? d.kind : 'exam', ...(d.kind === 'cp' && /^w\d$/.test(d.cp) ? { cp: d.cp } : {}),
+  return { lic: d.lic, ids, end: d.end, i: int(d.i, 0, 0, n - 1), audio: d.audio === true, kind: trk ? 'trk' : d.kind === 'eve' || d.kind === 'cp' ? d.kind : 'exam', ...(trk ? { cp: d.cp } : d.kind === 'cp' && /^w\d$/.test(d.cp) ? { cp: d.cp } : {}),
     ans: arr(d.ans, v => int(v, null, 0, 3)), flags: arr(d.flags, v => v === true) };
 }
 // החלפת כל המצב (שחזור מגיבוי). היומן והפרופיל נשמרים מהגיבוי.
