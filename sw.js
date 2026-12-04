@@ -1,7 +1,7 @@
 // Service worker
 // מעטפת: network-first עם timeout (העדכני כשיש רשת, מהמטמון כשאין או כשהרשת תקועה).
 // תמונות ופונטים: cache-first. תזכורת לימוד יומית: periodicsync. לחיצה על התראה: פותחת את האפליקציה.
-const V = 'teoria-v11';
+const V = 'teoria-v12';
 const KEEP = [V, V + '-img', 'teoria-meta'];
 // מעטפת קריטית בלבד: ההתקנה מהירה גם בגלישה סלולרית
 const SHELL = ['index.html', 'css/app.css', 'css/illus.css', 'js/app.js', 'js/knowledge.js', 'js/store.js', 'js/sims.js', 'js/fx.js', 'js/icons.js', 'js/deep.js',

@@ -3,7 +3,7 @@ const KEY = 'teoria-understand.v1';
 const DAY = 86400000;
 const BOX_DAYS = [0, 0.02, 1, 3, 7, 16, 35]; // מודל Leitner הישן – רק להמרת נתונים קיימים
 
-const blank = () => ({ license: null, items: {}, mis: {}, log: [], beh: [], exams: [], hz: [], pretrip: {}, journal: { lessons: [], prior: 0, hasB: false, skills: {}, next: null, reflect: '' }, settings: { thinkFirst: true, confidence: true }, streak: { day: null, n: 0 }, journey: { by: {} } });
+const blank = () => ({ license: null, items: {}, mis: {}, log: [], beh: [], exams: [], hz: [], pretrip: {}, journal: { lessons: [], prior: 0, hasB: false, skills: {}, next: null, reflect: '' }, settings: { thinkFirst: false, confidence: true }, streak: { day: null, n: 0 }, journey: { by: {} } });
 // השדות העליונים היחידים שהאפליקציה מכירה. כל מפתח אחר בגיבוי (כולל __proto__) לא מועתק
 const TOP = ['license', 'items', 'mis', 'log', 'beh', 'exams', 'hz', 'pretrip', 'journal', 'settings', 'streak', 'profile', 'plan', 'journey'];
 // הגנה מפני נתונים חלקיים/ישנים/מיובאים: כל שדה במבנה הנכון
@@ -43,7 +43,8 @@ function sanitizeTyped(o) {
     ttsVoice: v => str(v, 100), ttsPitch: v => fin(v, undefined, 0.5, 2), ttsVol: v => fin(v, undefined, 0, 1),
     readOpts: bool, readFb: bool, ttsHi: bool,
     volume: v => fin(v, undefined, 0, 1), remindAt: v => str(v, 5, HM) });
-  if (o.settings.thinkFirst === undefined) o.settings.thinkFirst = true;
+  // "חשוב קודם": כבוי למשתמש חדש (פחות נגיעות לשאלה). מי ששמר הגדרה – נשארת כפי שהיא
+  if (o.settings.thinkFirst === undefined) o.settings.thinkFirst = false;
   if (o.settings.confidence === undefined) o.settings.confidence = true;
   if (plainObj(o.profile)) {
     o.profile = pick(o.profile, {

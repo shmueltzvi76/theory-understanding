@@ -114,7 +114,7 @@ export function unitOf(q) {
 // מספר התחנות: 24 (6 ימים × 4 שבועות). תת-מאגר קטן מאוד (A3, 58 שאלות) – שבוע אחד של 6 תחנות,
 // כדי שלא תהיה תחנה של שתי שאלות.
 export const stationCount = N => N >= 240 ? 24 : N >= 6 ? 6 : Math.max(1, N);
-export const PART = 15; // חלק אחד בישיבה: עד 15 שאלות
+export const PART = 15; // חלק אחד בישיבה: 15 שאלות חדשות (+ שאלות העברה אחרי טעות)
 const HEB = 'אבגדהוזחטי';
 
 // חלוקה רציפה של יחידות ל-S קבוצות, מינימום סכום ריבועי הסטייה מהגודל היעד (DP). שומר על סדר הלימוד.
@@ -167,7 +167,9 @@ export function buildJourney(pool, concepts = []) {
     const ranked = us.map((u, x) => ({ u, x })).sort((a, b) => b.u.qs.length - a.u.qs.length || a.x - b.x);
     const main = ranked[0].u, second = ranked[1] && ranked[1].u.qs.length >= 0.2 * ids.length && ranked[1].u.k !== main.k ? ranked[1].u : null;
     const pair = [main, second].filter(Boolean).sort((a, b) => us.indexOf(a) - us.indexOf(b));
-    const title = pair.map(nameOf).join(' · ');
+    // שני נושאים: "X וY" (ו החיבור צמודה); כשהשני לא מתחיל באות עברית רגילה – פסיק
+    const names = pair.map(nameOf);
+    const title = names.length < 2 ? names[0] : /^[א-ת]/.test(names[1]) && !/^ו/.test(names[1]) && !names[1].includes(':') ? `${names[0]} ו${names[1]}` : `${names[0]}, ${names[1]}`;
     const can1 = META[main.k]?.can, can2 = second && META[second.k]?.can;
     const can = can1 && can2 && (can1.length + can2.length) < 96 ? `${can1}, וגם ${can2}` : can1 || 'לענות בביטחון על שאלות התחנה';
     // כרטיסי כללים: הכללים הנפוצים בתחנה (k[0], ואם חסר – גם k[1])
