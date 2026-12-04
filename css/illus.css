@@ -26,3 +26,18 @@
   .pt-map .pt-route { stroke: var(--amber); }
 }
 .pt-map .pt-st:not(.cur):not(.done) circle { stroke: var(--mute); }
+
+/* "איך זה עובד" – רמז מקופל, אחיד בהמחשות, בתפיסת סיכונים ובחנייה. לא מכסה את האיור (בזרימה, מעליו). */
+.howto { margin: 0 0 8px; font-size: .9rem; color: var(--ink2); }
+.howto summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px; cursor: pointer; font-weight: 700; color: var(--ink2); list-style: none; border-radius: 10px; }
+.howto summary::-webkit-details-marker { display: none; }
+.howto summary .q { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--blue-soft, #DCE8F8); color: var(--ink); font: 800 .85rem var(--body); }
+.howto[open] summary .q { background: var(--blue); color: var(--blue-ink, #fff); }
+.howto p { margin: 2px 0 6px; padding-inline-start: 36px; line-height: 1.5; max-width: 62ch; }
+.howto summary:focus-visible, .viz:focus-visible, .viz .car:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.hz-host .howto, .pk-host .howto { margin: 0 0 6px; }
+
+/* מחוונים: אזור מגע 44px לפחות, וטבעת פוקוס ברורה למקלדת */
+.sl input[type=range] { height: 44px; min-height: 44px; margin: 0; touch-action: pan-y; }
+.sl input[type=range]:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; border-radius: 8px; }
+.seg button { min-height: 44px; }
