@@ -28,10 +28,10 @@ cp "$tmp/main.xml" src-data/TheoryExamHE_DATA.xml
 cp "$tmp/a3.xml" src-data/TheoryExamHE_A3_DATA.xml
 
 # תמונות חדשות: מורידים ומקטינים ל-350px כמו הקיימות
-for id in $(grep -oh 'tqpic\.mot\.gov\.il/[0-9]*\.jpg' src-data/*.xml | grep -o '[0-9]*' | sort -u); do
-  f="img/q/tq_pic_${id}.webp"
+for path in $(grep -ohE 'tqpic\.mot\.gov\.il/(A3/)?[0-9]+\.jpg' src-data/*.xml | sed 's#tqpic\.mot\.gov\.il/##; s#\.jpg##' | sort -u); do
+  id="${path//\//_}"; f="img/q/tq_pic_${id}.webp"
   [ -f "$f" ] && continue
-  if get --proto '=https' --proto-redir '=https' "https://tqpic.mot.gov.il/${id}.jpg" -o "$tmp/$id.jpg"; then
+  if get --proto '=https' --proto-redir '=https' "https://tqpic.mot.gov.il/${path}.jpg" -o "$tmp/$id.jpg"; then
     cwebp -quiet -q 78 -resize 350 0 "$tmp/$id.jpg" -o "$f" && echo "new image $id"
   else echo "image $id unavailable – its question will be skipped"; fi
 done

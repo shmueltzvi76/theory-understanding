@@ -354,6 +354,7 @@ function ask(el, q, { mode, onDone, isTransfer, preset, pos, track, write, audio
   const think = (state.settings.thinkFirst || write) && !exam;
   const askConf = state.settings.confidence && !exam;
   prefetchLogic(q.id); // ההיגיון לשאלה ייטען ברקע עד שתענה
+  window.scrollTo(0, 0); // כל שאלה חדשה מתחילה מלמעלה (אחרת השאלה נשארת מתחת לכותרת)
   el.innerHTML = `<article class="q" data-read-scope>
     ${isTransfer ? `<div class="tag">${ic('refresh-cw')} בדיקת העברה: אותו כלל, שאלה אחרת</div>` : ''}
     <div class="meta"><span>${topicSg(q.t)} ${TOPICS[q.t].title}</span><span class="num">שאלה ${q.n} במאגר</span>${!audio ? sayBtn('הקראת השאלה והתשובות', { target: '.qt, .ans', bcls: 'ttsb' }) : ''}</div>
@@ -571,46 +572,30 @@ function feedbackHTML(q, chosen, conf, ok, forReview = false, noRecord = false) 
   const G = logicFor(q.id), keyRule = ruleHTML(q);
   const concepts = cs.length ? cs.map((c, i) => conceptCard(c, i === 0)).join('') : `<div class="block"><div class="facet">${ic('lightbulb')}<span>${GENERIC[q.t]}</span></div></div>`;
   const next = forReview ? '' : `<button class="btn wide" id="nextq" style="min-height:52px;margin-top:6px">המשך ${ic('chevron-left')}</button>`;
+  // מבנה אחיד ופשוט: מה קרה → למה (ההיגיון) → הכלל לזכור → להעמיק (מקופל)
+  const more = (inner, open = false) => `<details class="opts deeper" ${open ? 'open' : ''}><summary>${ic('book-open')}<span><b>להעמיק</b><small>כל האפשרויות, הכלל המלא והסבר לעצמך</small></span>${ic('chevron-left', 'chev')}</summary>${inner}</details>`;
+  const selfx = forReview ? '' : `<section class="block" data-read-skip><h3>${ic('pencil-line')} הסבר לעצמך</h3><p class="hint">במשפט אחד: למה התשובה הנכונה נכונה? (לא חובה)</p><textarea id="selfx" rows="2" placeholder="כי…" aria-label="הסבר עצמי"></textarea></section>`;
   if (ok) {
-    const head = conf === 0 ? `<div class="verdict warn">${ic('dices')}<div>צדקת, אבל ניחשת.<br><span>ההבנה עוד לא הוכחה. השאלה תחזור בקרוב.</span></div></div>`
+    const head = conf === 0 ? `<div class="verdict warn">${ic('dices')}<div>צדקת, אבל ניחשת.<br><span>השאלה תחזור בקרוב כדי לוודא שהבנת.</span></div></div>`
       : `<div class="verdict ok">${ic('check')}<div>${conf === 2 ? 'נכון, ובביטחון.' : 'נכון.'}</div></div>`;
-    const brief = conf === 2
-      ? `<details class="concept"><summary>${ic('lightbulb')}<span>למה זה נכון? חזרה של 10 שניות</span>${ic('chevron-left', 'chev')}</summary>${cs[0] ? `<p class="rule">${esc(cs[0].rule)}</p><div class="facet">${ic('circle-help')}<span>${esc(cs[0].why)}</span></div>` : `<p>${GENERIC[q.t]}</p>`}</details>`
-      : concepts;
-    // גם כשצדקת: לראות למה האחרות שגויות. ניחוש מוצלח פותח את זה מראש
-    return head + (G ? keyRule + (conf === 2 ? '' : concepts) : brief) + optionsHTML(q, null, conf === 0) + next;
+    const rule = G ? keyRule : cs[0] ? `<section class="block keyrule"><h3>${ic('lightbulb')} הכלל לזכור</h3><p class="rule">${esc(cs[0].rule)}</p></section>` : '';
+    return head + rule + more(optionsHTML(q, null, true) + concepts, conf === 0) + next;
   }
-  if (chosen == null) return `<div class="verdict bad">${ic('x')}<div>לא נענתה.</div></div><p class="rule">התשובה הנכונה: ${esc(q.a[q.c])}</p>${keyRule}${concepts}${optionsHTML(q, null, false)}`;
+  if (chosen == null) return `<div class="verdict bad">${ic('x')}<div>לא נענתה.<br><span>התשובה הנכונה: ${esc(q.a[q.c])}</span></div></div>${keyRule}${more(optionsHTML(q, null, true) + concepts)}`;
   const chT = q.a[chosen], coT = q.a[q.c];
   const dx = diagnose(q.q, chT, coT), mis = findMisconceptions(q.q, chT, coT);
   if (!forReview && !noRecord) { dx.forEach(d => recordMis('dx:' + d.type, null)); mis.forEach(m => recordMis(m.id, m.concept)); }
-  const [da, db] = wordDiff(chT, coT);
-  const mark = arr => arr.map(([w, d]) => d ? `<mark>${esc(w)}</mark>` : esc(w)).join(' ');
   const why = optionWhy(q, chosen);
-  const head = conf === 2
-    ? `<div class="verdict bad">${ic('octagon-x')}<div>טעית בביטחון מלא.<br><span>זו הטעות הכי שווה לתקן: טעות "בטוחה" שמקבלת הסבר נזכרת הכי טוב. קרא לאט.</span></div></div>`
-    : `<div class="verdict bad">${ic('x')}<div>לא נכון.</div></div>`;
-  // ההיגיון של הבחירה עצמה: הסבר ידני או מספרי מוצג ראשון; אבחון אוטומטי כבר מופיע למטה ולא חוזר
-  const logic = ['logic', 'hand', 'num', 'auto'].includes(why.src) ? `<section class="block lure"><h3>${ic('brain')} ההיגיון שמאחורי הבחירה שלך</h3>
+  const head = `<div class="verdict bad">${ic(conf === 2 ? 'octagon-x' : 'x')}<div>${conf === 2 ? 'טעית בביטחון מלא – שווה לקרוא לאט.' : 'לא נכון.'}<br><span>התשובה הנכונה: ${esc(coT)}</span></div></div>`;
+  const logic = why && why.lure ? `<section class="block lure"><h3>${ic('brain')} למה זה פיתה, ואיפה זה נשבר</h3>
       <div class="lure-row"><span class="lbl">למה זה פיתה</span><p>${esc(why.lure)}</p></div>
-      <div class="lure-row bad"><span class="lbl">איפה זה נשבר</span><p>${esc(why.flaw)}</p></div></section>` : '';
-  // כשיש היגיון כתוב לשאלה, האבחון האוטומטי הכללי מיותר; נשארות רק טעויות חשיבה מוכרות
-  const dxShow = G ? [] : dx;
-  return `${head}${logic}${keyRule}
-    ${mis.length || dxShow.length ? `<section class="block"><h3>${ic('microscope')} איפה החשיבה נשברה?</h3>
-      ${mis.map(m => `<div class="dx">${sg('tri', 'target')}<div><b>טעות חשיבה מוכרת: ${esc(m.statement)}</b><p>${esc(m.fix)}</p></div></div>`).join('')}
-      ${dxShow.map(d => `<div class="dx">${sg('amber', DX_IC[d.type] || 'brain')}<div><b>${d.title}</b><p>${d.text}</p></div></div>`).join('')}
-    </section>` : ''}
-    ${da.filter(x => !x[1]).length >= 2 ? `<section class="block"><h3>${ic('eye')} השוואה מילה במילה</h3>
-      <div class="cmp-row bad"><small>בחרת</small>${mark(da)}</div>
-      <div class="cmp-row ok"><small>התשובה הנכונה</small>${mark(db)}</div>
-      <p class="hint">המילים המסומנות הן ההבדל. לעיתים קרובות מילה אחת ("רק", "רשאי", מספר) היא כל השאלה.</p></section>` : ''}
-    ${concepts}
-    ${optionsHTML(q, chosen, false)}
-    ${forReview ? '' : `<section class="block" data-read-skip><h3>${ic('pencil-line')} הסבר לעצמך</h3><p class="hint">במשפט אחד: למה התשובה הנכונה נכונה? הסבר-עצמי מחזק הבנה גם אם הניסוח לא מושלם.</p>
-      <textarea id="selfx" rows="2" placeholder="כי…" aria-label="הסבר עצמי"></textarea></section>
-    <p class="hint">${ic('refresh-cw')} בהמשך הסשן תקבל שאלה אחרת על אותו כלל, כדי לבדוק שהבנת ולא רק זכרת.</p>`}
-    ${next}`;
+      <div class="lure-row bad"><span class="lbl">איפה זה נשבר</span><p>${esc(why.flaw)}</p></div></section>`
+    : why ? `<section class="block lure"><div class="lure-row bad"><span class="lbl">ההבדל</span><p>${esc(why.flaw)}</p></div></section>` : '';
+  // בלי היגיון כתוב: אבחון אוטומטי וטעויות חשיבה מוכרות (בתוך "להעמיק")
+  const dxBlock = !G && (mis.length || dx.length) ? `<section class="block"><h3>${ic('microscope')} איפה החשיבה נשברה?</h3>
+      ${mis.map(m => `<div class="dx">${sg('tri', 'target')}<div><b>${esc(m.statement)}</b><p>${esc(m.fix)}</p></div></div>`).join('')}
+      ${dx.map(d => `<div class="dx">${sg('amber', DX_IC[d.type] || 'brain')}<div><b>${d.title}</b><p>${d.text}</p></div></div>`).join('')}</section>` : '';
+  return `${head}${logic}${keyRule}${more(optionsHTML(q, chosen, true) + dxBlock + concepts + selfx)}${next}`;
 }
 
 function summary(res, opt) {
@@ -1444,7 +1429,7 @@ function tools() {
     <h2>הדרך לרישיון</h2>
     <div class="rows">
       ${row('#journal', 'square', 'notebook-pen', 'יומן שיעורי נהיגה', 'שיעורים, מיומנויות לטסט והשיעור הבא', min ? `${done}/${min}` : String(done || ''))}
-      ${roadtestFor(RT_GROUP[L.group]) ? row('#roadtest', 'green', 'badge-check', 'הטסט המעשי', 'מה הבוחן בודק, עבירות שמכשילות ומה להביא') : ''}
+      ${roadtestFor(RT_GROUP[L.group]) ? row('#roadtest', 'green', 'badge-check', 'הטסט המעשי', 'מה הבוחן בודק, עבירות שהבוחן יסמן ומה להביא') : ''}
       ${PRETRIP_FOR(L) ? row('#pretrip', 'square', 'clipboard-check', PRETRIP_FOR(L) === 'car' ? 'בדיקת רכב לפני נסיעה' : `בדיקת ${L.group === 'bus' ? 'אוטובוס' : 'משאית'} לפני נסיעה`, 'סיבוב מודרך סביב הרכב: מה בודקים ולמה', pretripDone()) : ''}
       ${row('#examday', 'green', 'calendar-check', 'יום המבחן', 'רשימת הכנה, נשימה ותוכנית לערב שלפני')}
       ${row('#plan', 'circle', 'route', 'שלבי ההכנה', 'מאבחון ועד שער המוכנות: 3 מבחנים ברצף ב-26 ומעלה')}
@@ -1550,9 +1535,9 @@ function hazard(id) {
 const LESSON_MIN = { A2: [15], A1: [15, 8, 'יש לי רישיון A2'], A: [8], B: [28], C1: [32, 20, 'יש לי רישיון B'], C: [20], CE: [12], D: [40, 30, 'יש לי רישיון C1'] };
 const lessonMin = () => { const r = LESSON_MIN[state.license]; if (!r) return null; return state.journal.hasB && r[1] ? r[1] : r[0]; };
 const SKILLS = {
-  truck: ['בדיקת רכב לפני נסיעה: צמיגים, אורות, לחץ אוויר', 'כוונון מראות ומושב, חגורה', 'יציאה מהשפה ושילוב בתנועה', 'מבט במראות כל 5‎–‎8 שניות', 'פנייה ימינה רחבה (סטייה לאחור)', 'פנייה שמאלה בצומת', 'נתיב ימני בצומת (מעל 10,000 ק"ג)', 'כיכר עם רכב ארוך', 'רווח של 4 שניות לפחות', 'התחלת נסיעה בעלייה', 'ירידה עם בלמנוע ומאט', 'נסיעה לאחור בקו ישר', 'כניסה לאחור לרמפה / מפרץ', 'עצירה ליד שפה וחנייה'],
-  bus: ['בדיקת רכב לפני נסיעה', 'כוונון מראות', 'עצירה בתחנה ויציאה ממנה', 'פנייה ימינה רחבה', 'כיכר עם רכב ארוך', 'רווח של 4 שניות לפחות', 'נסיעה חלקה (נוסעים עומדים)', 'נסיעה לאחור בקו ישר', 'כניסה לאחור למפרץ'],
-  car: ['כוונון מושב, מראות וחגורה', 'יציאה מהשפה ושילוב בתנועה', 'מבט במראות ושטח מת', 'פנייה ימינה ושמאלה', 'כיכר', 'זכות קדימה בצומת', 'רווח של 3 שניות לפחות', 'התחלת נסיעה בעלייה', 'עקיפה בטוחה', 'חנייה במקביל', 'חנייה בניצב', 'פרסה / סיבוב בשלוש תנועות'],
+  truck: ['בדיקת רכב לפני נסיעה: צמיגים, אורות, לחץ אוויר', 'כוונון מראות ומושב, חגורה', 'יציאה מהשפה ושילוב בתנועה', 'מבט במראות כל 5‎–‎8 שניות', 'פנייה ימינה: נכנסים עמוק בצומת והגלגלים האחוריים לא עולים על המדרכה', 'פנייה שמאלה בצומת', 'נתיב ימני בצומת (מעל 10,000 ק"ג)', 'כיכר עם רכב ארוך', 'רווח של 3–4 שניות לפחות', 'התחלת נסיעה בעלייה', 'ירידה עם בלמנוע ומאט', 'נסיעה לאחור בקו ישר', 'כניסה לאחור לרמפה / מפרץ', 'עצירה ליד שפה וחנייה'],
+  bus: ['בדיקת רכב לפני נסיעה', 'כוונון מראות', 'עצירה בתחנה ויציאה ממנה', 'פנייה ימינה רחבה', 'כיכר עם רכב ארוך', 'רווח של 3–4 שניות לפחות', 'נסיעה חלקה (נוסעים עומדים)', 'נסיעה לאחור בקו ישר', 'כניסה לאחור למפרץ'],
+  car: ['כוונון מושב, מראות וחגורה', 'יציאה מהשפה ושילוב בתנועה', 'מבט במראות ושטח מת', 'פנייה ימינה ושמאלה', 'כיכר', 'זכות קדימה בצומת', 'רווח של 2 שניות לפחות', 'התחלת נסיעה בעלייה', 'עקיפה בטוחה', 'חנייה במקביל', 'חנייה בניצב', 'פרסה / סיבוב בשלוש תנועות'],
   moto: ['ציוד מגן', 'בדיקת אופנוע לפני רכיבה', 'מבט רחוק ומבט לפנייה', 'בלימה משולבת', 'השתלבות ומיקום בנתיב', 'פנייה בהטיה', 'רכיבה איטית ושליטה', 'חנייה ורגלית'],
   tractor: ['בדיקה לפני נסיעה', 'נסיעה איטית בשול', 'פנייה עם נגרר', 'סימון והארה', 'חנייה'],
   ebike: ['קסדה ותאורה', 'רכיבה בשביל אופניים', 'מעבר צומת', 'הולכי רגל', 'חנייה'],

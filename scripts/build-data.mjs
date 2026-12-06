@@ -23,9 +23,11 @@ function parse(file, bankTagOverride) {
     const c = lis.findIndex(x => /id="correctAnswer/.test(x));
     if (c < 0) continue;
     const a = lis.map(strip);
-    const imgM = desc.match(/tqpic\.mot\.gov\.il\/(\d+)\.jpg/);
+    // תמונה במאגר הראשי: tqpic.mot.gov.il/123.jpg; בשאלון A3: tqpic.mot.gov.il/A3/17.jpg
+    const imgM = desc.match(/tqpic\.mot\.gov\.il\/(?:(A3)\/)?(\d+)\.jpg/i);
     let img = null;
-    if (imgM) { const f = `img/q/tq_pic_${imgM[1]}.webp`; if (existsSync(f)) img = f; else continue; } // שאלה שתמונתה חסרה – מושמטת
+    // שאלה שתמונתה חסרה מושמטת – אסור להציג "מה פירוש התמרור?" בלי התמרור
+    if (imgM) { const f = `img/q/tq_pic_${imgM[1] ? 'A3_' : ''}${imgM[2]}.webp`; if (existsSync(f)) img = f; else continue; } // שאלה שתמונתה חסרה – מושמטת
     const cat = (it.match(/<category>([\s\S]*?)<\/category>/) || [])[1];
     let t = TOPIC[cat?.trim()] || 'safety';
     let L = [...desc.matchAll(/«(.*?)»/g)].map(x => x[1].replace('В', 'B').trim());
