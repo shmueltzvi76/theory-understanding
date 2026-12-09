@@ -17,6 +17,8 @@ import { sectionsFor, walkSVG, variantOf, airDefault } from './pretrip.js';
 import { buildJourney, stationStatus, PART } from './journey.js';
 import { mountTracks, trackExamOpts } from './tracks.js';
 import { fine, installSlot, shareAppBtns } from './grow.js';
+import { TOOLS, TOOL_ROUTES, toolOfRoute, toolOk, toolForConcept, stationTools, pickBreak, buildGame, spacedOrder } from './weave.js';
+import { enrichOrder } from './enrich.js';
 import { car as vCar, van as vVan, truck as vTruck, bus as vBus, moto as vMoto, tractor as vTractor, ebike as vEbike, at as vAt } from './vehicles.js';
 import { sfx, toast, notify, notifState, askNotifications, registerPeriodic, periodicSupported, markStudied, downloadICS, startFocusTimer, stopFocusTimer } from './fx.js';
 
@@ -77,7 +79,7 @@ const TAB_OF = { home: 'home', onboarding: 'home', start: 'home', map: 'map', st
 function go(h) { if (location.hash === h) route(); else location.hash = h; }
 function route() {
   if (cleanup) { try { cleanup(); } catch {} cleanup = null; }
-  stopSpeech(); document.querySelector('dialog[open]')?.close();
+  stopSpeech(); document.querySelector('dialog[open]')?.close(); flowRet = null;
   if (!lic() && !location.hash.startsWith('#onboarding')) { state.license = null; return go('#onboarding'); }
   const [name, ...rest] = location.hash.slice(1).split('/');
   let arg; if (rest.length) { arg = rest.join('/'); try { arg = decodeURIComponent(arg); } catch {} }
@@ -93,7 +95,9 @@ const FOOT = `<footer class="foot">
 function view(html, nav = true, foot = true) {
   app.innerHTML = `<main id="main">${html}${foot ? FOOT : ''}</main>` + (nav ? `<nav class="tabs" aria-label="ניווט ראשי">
     <a href="#home">${ic('house')}בית</a><a href="#map">${ic('map')}המסלול</a><a href="#exammap">${ic('flag')}מבחנים</a><a href="#more">${ic('layout-grid')}עוד</a></nav>` : '');
-  return app.querySelector('main');
+  const main = app.querySelector('main');
+  decorateTool(main);
+  return main;
 }
 // הסבר ארוך: מקופל תחת "איך זה עובד?" כדי שהמסך יישאר נקי
 const how = (html, label = 'איך זה עובד?') => `<details class="how"><summary>${ic('circle-help')}<span>${label}</span>${ic('chevron-left', 'chev')}</summary><div class="how-in">${html}</div></details>`;
@@ -218,12 +222,14 @@ function resumePlate(d) {
   return `<button class="plate green" id="resume" type="button" style="margin-top:18px">${ic('flag')}<span><b>להמשיך את המבחן</b><small>${d.kind === 'eve' ? 'ערב לפני · ' : d.kind === 'cp' ? 'בוחן שבועי · ' : d.kind === 'trk' ? 'מסלול המבחנים · ' : ''}נענו <bdi>${answered}/${d.ids.length}</bdi> · נותרו ${plural(mins, 'דקה אחת', 'דקות')}</small></span>${ic('chevron-left')}</button>`;
 }
 
-// ---------------------------------------------------------------- כללים במיקוד: מסלול מסודר במקום ענן תגיות
-// הסדר: כללים ייחודיים לרישיון, ואחריהם 6 כללים כלליים. "נלמד" = סומן ידנית, או שליטה 70%+ בשאלות הכלל
+// ---------------------------------------------------------------- מסלול הכללים (#focus): כל כלל של הרישיון = תחנה: כרטיס ← משחק קצר ← סומן
+// הסדר: כללים ייחודיים לרישיון, ואחריהם 6 הכללים הכלליים עם הכי הרבה שאלות במאגר. "נלמד" = סומן (ידנית או במשחק), או שליטה 70%+
 const FOCUS_DONE = .7;
 function focusPath() {
   const fc = focusConcepts(), P = pool(), L = new Set(state.learned);
-  const list = fc.filter(c => !c.focus.includes('all')).concat(fc.filter(c => c.focus.includes('all')).slice(0, 6)).slice(0, 12);
+  const cnt = id => P.filter(q => q.k[0] === id).length;
+  const general = fc.filter(c => c.focus.includes('all')).map((c, i) => [c, cnt(c.id), i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).slice(0, 6).map(x => x[0]);
+  const list = fc.filter(c => !c.focus.includes('all')).concat(general).slice(0, 12);
   const rows = list.map(c => { const qs = P.filter(q => q.k.includes(c.id)), ms = masteryOf(qs), marked = L.has(c.id);
     return { c, qs, ms, marked, done: marked || (qs.length > 0 && ms >= FOCUS_DONE) }; });
   const next = rows.find(r => !r.done) || null;
@@ -235,15 +241,16 @@ function toggleLearned(id, on) {
 function focus() {
   const f = focusPath(), G = GROUP_NAMES[lic().group];
   const m = view(`<a href="#more" class="back">${ic('chevron-right')} עוד</a>
-    <h1>הכללים הכי חשובים ל${G}</h1><p class="sub">לפי הסדר. אחד אחרי השני.</p>
-    ${how('<p>כלל נחשב "נלמד" כשאתה עונה נכון על 70% מהשאלות שלו, או כשסימנת שלמדת אותו.</p>')}
+    <h1>מסלול הכללים</h1><p class="sub">הכללים הכי חשובים ל${G}. כל כלל: כרטיס קצר, משחק של 30 שניות, וסימון.</p>
     <div class="fp-sum"><span class="num"><b>${f.done}</b>/${f.rows.length}</span><span class="meter green"><i style="width:${pct(f.rows.length ? f.done / f.rows.length : 0)}"></i></span><small>${f.next ? 'נלמדו' : 'כל הכללים נלמדו'}</small></div>
+    ${f.next ? `<a class="plate" href="#rule/${f.next.c.id}">${ic('play')}<span><b>הכלל הבא: ${esc(f.next.c.title)}</b><small>כרטיס + משחק קצר · כ-1 דק'</small></span>${ic('chevron-left')}</a>` : ''}
+    <a class="plate outline" href="#rulegame">${ic('dices')}<span><b>משחק הכללים</b><small>6 שאלות מהירות על כל הכללים. מה שפספסת חוזר ראשון${wst().best ? ` · שיא ${nn(wst().best)}` : ''}</small></span>${ic('chevron-left')}</a>
+    ${how('<p>כלל נחשב "נלמד" כשעברת את המשחק שלו (2 מתוך 3), כשאתה עונה נכון על 70% מהשאלות שלו, או כשסימנת שלמדת אותו.</p><p>הכללים האלה מופיעים גם בתחנות המסלול: בסוף תחנה שיש בה אחד מהם מחכה משחק קצר.</p>')}
     <ol class="fpath">${f.rows.map((r, i) => { const cur = r === f.next, st = r.done ? 'done' : cur ? 'cur' : '';
       return `<li class="fp-st ${st}"><span class="fp-n num" aria-hidden="true">${r.done ? ic('check') : i + 1}</span>
         <div class="fp-body">${cur ? '<em class="fp-tag">הכלל הבא</em>' : ''}
-          <a class="fp-t" href="#concept/${r.c.id}">${esc(r.c.title)}</a>
-          <small>${r.marked ? 'סומן כנלמד' : r.qs.length ? `שליטה ${pct(r.ms)} · ${r.qs.length} שאלות` : 'כלל הבנה, בלי שאלות ייעודיות'}</small>
-          ${cur ? `<div class="fp-act"><a class="btn sm" href="#concept/${r.c.id}">${ic('lightbulb')} ללמוד את הכלל</a>${r.qs.length ? `<a class="btn sm ghost" href="#practice/concept:${r.c.id}">${ic('target')} לתרגל</a>` : ''}</div>` : ''}
+          <a class="fp-t" href="#rule/${r.c.id}">${esc(r.c.title)}</a>
+          <small>${r.marked ? 'נלמד' : r.qs.length ? `שליטה ${pct(r.ms)} · ${r.qs.length} שאלות` : 'כלל הבנה, בלי שאלות ייעודיות'}</small>
           <button class="fp-mark" type="button" data-mark="${r.c.id}" aria-pressed="${r.marked}" aria-label="${r.marked ? 'סומן כנלמד – לחץ לביטול' : 'סמן שלמדתי: ' + esc(r.c.title)}">${ic(r.marked ? 'circle-check' : 'circle')}<span>${r.marked ? 'סומן כנלמד' : 'סמן שלמדתי'}</span></button>
         </div></li>`; }).join('')}</ol>`);
   m.querySelectorAll('[data-mark]').forEach(b => b.onclick = () => { const on = b.getAttribute('aria-pressed') !== 'true'; toggleLearned(b.dataset.mark, on); const y = scrollY; focus(); scrollTo(0, y); });
@@ -252,16 +259,200 @@ function focus() {
 function focusNav(id) {
   const f = focusPath(), i = f.rows.findIndex(r => r.c.id === id); if (i < 0) return '';
   const r = f.rows[i], nx = f.rows.slice(i + 1).find(x => !x.done) || f.rows.find(x => !x.done && x !== r);
-  return `<section class="fnav"><a class="fnav-pos" href="#focus">${ic('route')} כלל ${i + 1} מתוך ${f.rows.length} במיקוד ל${GROUP_NAMES[lic().group]}</a>
+  return `<section class="fnav"><a class="fnav-pos" href="#focus">${ic('route')} כלל ${i + 1} מתוך ${f.rows.length} במסלול הכללים</a>
     <div class="fnav-row"><button class="btn sm ${r.marked ? '' : 'ghost'}" type="button" id="fn-mark" data-id="${id}" aria-pressed="${r.marked}">${ic(r.marked ? 'circle-check' : 'circle')} ${r.marked ? 'סומן כנלמד' : 'סמן שלמדתי'}</button>
-    ${nx ? `<a class="btn sm ghost fnav-next" href="#concept/${nx.c.id}">הכלל הבא: ${esc(nx.c.title)} ${ic('chevron-left')}</a>` : `<a class="btn sm ghost" href="#focus">${ic('flag')} למסלול הכללים</a>`}</div></section>`;
+    ${nx ? `<a class="btn sm ghost fnav-next" href="#rule/${nx.c.id}">הכלל הבא: ${esc(nx.c.title)} ${ic('chevron-left')}</a>` : `<a class="btn sm ghost" href="#focus">${ic('flag')} למסלול הכללים</a>`}</div></section>`;
 }
 function bindFocusNav(m) {
   const b = m.querySelector('#fn-mark'); if (!b) return;
   b.onclick = () => { const on = b.getAttribute('aria-pressed') !== 'true'; toggleLearned(b.dataset.id, on);
     b.setAttribute('aria-pressed', on); b.classList.toggle('ghost', !on); b.innerHTML = `${ic(on ? 'circle-check' : 'circle')} ${on ? 'סומן כנלמד' : 'סמן שלמדתי'}`; if (on) toast('סומן כנלמד. הכלל הבא מחכה במסלול.'); };
 }
-Object.assign(routes, { focus });
+// תחנה במסלול הכללים (#rule/id): 1. הכרטיס  2. משחק של 3 פריטים על הכלל  3. עבר (2/3) → נלמד, והכלל הבא
+function rule(id) {
+  const c = own(C, id); if (!c) return focus();
+  const f = focusPath(), i = f.rows.findIndex(r => r.c.id === id), nx = f.rows.slice(i + 1).find(x => !x.done) || f.rows.find(x => !x.done && x.c.id !== id);
+  const items = gameItems([c], 3);
+  const m = view(`<a href="#focus" class="back">${ic('chevron-right')} מסלול הכללים</a>
+    <header class="jr-head"><span class="jr-plate-n num" aria-hidden="true">${i >= 0 ? i + 1 : ic('lightbulb')}</span><div><small>מסלול הכללים${i >= 0 ? ` · כלל ${i + 1} מתוך ${f.rows.length}` : ''}</small><h1>${esc(c.title)}</h1></div></header>
+    <p class="hint rg-step"><b>1.</b> קרא את הכלל. <b>2.</b> משחק קצר. <b>3.</b> הכלל מסומן.</p>
+    ${conceptCard(c, true, true)}
+    ${items.length ? `<button class="plate sticky-go" id="rg-go" type="button">${ic('dices')}<span><b>למשחק: ${plural(items.length, 'שאלה אחת', 'שאלות')}</b><small>כ-30 שניות · 2 נכונות = הכלל נלמד</small></span>${ic('chevron-left')}</button>`
+      : `<button class="plate" id="rg-mark" type="button">${ic('circle-check')}<span><b>קראתי. סמן שלמדתי</b><small>לכלל הזה אין עדיין משחק</small></span></button>`}
+    ${nx ? `<a class="btn ghost wide" href="#rule/${nx.c.id}" style="margin-top:10px">הכלל הבא: ${esc(nx.c.title)} ${ic('chevron-left')}</a>` : ''}`);
+  m.querySelector('#rg-mark')?.addEventListener('click', () => { toggleLearned(id, true); toast('סומן כנלמד.'); go(nx ? `#rule/${nx.c.id}` : '#focus'); });
+  m.querySelector('#rg-go')?.addEventListener('click', () => playGame(items, { title: c.title, back: `#rule/${id}`, onEnd: r => {
+    const pass = r.ok >= Math.min(2, r.n);
+    if (pass && !state.learned.includes(id)) toggleLearned(id, true);
+    const f2 = focusPath(), nx2 = f2.rows.find(x => !x.done);
+    gameEnd(r, { pass, title: pass ? 'הכלל נלמד' : 'כמעט', text: pass ? `${esc(c.title)}: סומן כנלמד במסלול הכללים.` : 'קרא שוב את הכרטיס ונסה עוד פעם. מה שפספסת יחזור ראשון.',
+      primary: pass ? (nx2 ? { href: `#rule/${nx2.c.id}`, icon: 'milestone', t: `הכלל הבא: ${nx2.c.title}` } : { href: '#focus', icon: 'trophy', t: 'כל הכללים נלמדו' }) : { href: `#rule/${id}`, icon: 'refresh-cw', t: 'לנסות שוב' },
+      secondary: { href: '#focus', t: 'למסלול הכללים' } });
+  } }));
+}
+// משחק הכללים המלא (#rulegame): 6 פריטים על כל כללי הרישיון, מה שפספסת קודם
+function rulegame() {
+  const cs = spacedOrder(focusPath().rows.map(r => r.c), wst().rq), items = gameItems(cs, 6);
+  if (!items.length) { view(`<a href="#focus" class="back">${ic('chevron-right')} מסלול הכללים</a><h1>משחק הכללים</h1><p class="lede">אין עדיין פריטים למשחק ברישיון הזה.</p>`); return; }
+  const m = view(`<a href="#focus" class="back">${ic('chevron-right')} מסלול הכללים</a>
+    <div class="center">${sg('amber', 'dices', 'lg')}<h1>משחק הכללים</h1><p class="lede" style="margin-inline:auto">${items.length} שאלות מהירות, כדקה. נכון ברצף = בונוס.</p></div>
+    <ul class="rg-kinds"><li>${ic('check')}<span><b>נכון או לא נכון?</b> משפט מהכלל או ממבחן</span></li><li>${ic('hash')}<span><b>איזה מספר?</b> מתאימים מספר לכלל</span></li><li>${ic('lightbulb')}<span><b>איזה כלל חל כאן?</b> מצב מהמבחן ושלושה כללים</span></li></ul>
+    <button class="plate" id="rg-go" type="button">${ic('play')}<span><b>להתחיל</b><small>${wst().best ? `השיא שלך: ${nn(wst().best)} נקודות` : 'השיא הראשון שלך מחכה'}</small></span>${ic('chevron-left')}</button>`);
+  m.querySelector('#rg-go').onclick = () => playGame(items, { title: 'משחק הכללים', back: '#focus', onEnd: r => {
+    const W = wst(), rec = r.pts > (W.best || 0); if (rec) { W.best = r.pts; save(); }
+    gameEnd(r, { pass: r.ok >= Math.ceil(r.n / 2), title: rec ? 'שיא חדש' : r.ok === r.n ? 'מושלם' : 'סיימת', text: rec ? `${r.pts} נקודות. השיא הקודם נשבר.` : 'מה שפספסת יחזור ראשון במשחק הבא.',
+      primary: { href: '#rulegame', icon: 'refresh-cw', t: 'עוד סבב' }, secondary: { href: '#focus', t: 'למסלול הכללים' } });
+  } });
+}
+Object.assign(routes, { focus, rule, rulegame });
+
+// ---------------------------------------------------------------- שזירה: כלים וכללים בתוך המסלול (js/weave.js)
+const wst = () => { const w = state.weave && typeof state.weave === 'object' ? state.weave : (state.weave = {}); w.used ||= []; w.seen ||= []; w.br ||= {}; w.rq ||= {}; return w; };
+const wctx = () => { const g = lic()?.group || 'car'; return { group: g, sims: SIM_ORDER[g] || SIM_ORDER.all, hazards: SCENARIOS.map(x => x.id), parking: maneuversFor(g).length > 0, pretrip: !!PRETRIP_FOR(lic()), enrich: enrichOrder(g) }; };
+// פריטי משחק לכללים נתונים: רק מנתונים קיימים (כללים, NUMBER_FACTS לרכב כבד, שאלות המאגר)
+function gameItems(cs, n) {
+  const P = pool();
+  return buildGame(cs, { n, qsOf: id => P.filter(q => q.k.includes(id)), all: CONCEPTS, others: focusConcepts(), F: isHeavy() ? NUMBER_FACTS : {} });
+}
+// ---------- פס החזרה: כלי שנפתח מתוך הלמידה מציג "חזרה ל…". נשמר ב-sessionStorage, נמחק במסך שאינו כלי
+const RET_KEY = 'tu.ret';
+let flowRet = null; // ההקשר של הלמידה כרגע (תחנה/תרגול/כלל): לאן "נסה בכלי" מחזיר
+function getRet() { try { const r = JSON.parse(sessionStorage.getItem(RET_KEY) || 'null'); if (r && typeof r.href === 'string' && /^#[\w/:-]*$/.test(r.href) && typeof r.label === 'string' && Date.now() - (r.t || 0) < 6 * 3600e3) return r; } catch {} return null; }
+function setRet(href, label) { try { sessionStorage.setItem(RET_KEY, JSON.stringify({ href, label: String(label).slice(0, 80), t: Date.now() })); } catch {} }
+function clearRet() { try { sessionStorage.removeItem(RET_KEY); } catch {} }
+function hereRet() {
+  if (flowRet) return flowRet;
+  const [nm, a] = location.hash.slice(1).split('/');
+  if (nm === 'station' && a) return { href: `#station/${parseInt(a, 10)}`, label: `חזרה לתחנה ${parseInt(a, 10)}` };
+  if (nm === 'rule' && a) return { href: `#rule/${a}`, label: 'חזרה למסלול הכללים' };
+  return { href: location.hash || '#home', label: 'חזרה' };
+}
+const toolLink = (key, ret, cls, label) => { const T = TOOLS[key]; return `<a class="${cls}" href="${T.href}" data-tool="${key}"${ret ? ` data-ret="${esc(ret.href)}" data-retl="${esc(ret.label)}"` : ''}>${ic(T.icon)}<span>${label || esc(T.t)}</span></a>`; };
+function decorateTool(main) {
+  const [name, ...rest] = location.hash.slice(1).split('/'), arg = rest.join('/');
+  if (!TOOL_ROUTES.has(name)) { clearRet(); return; }
+  const r = getRet();
+  if (r) {
+    main.insertAdjacentHTML('afterbegin', `<a class="retbar" href="${esc(r.href)}">${ic('chevron-right')}<span>${esc(r.label)}</span></a>`);
+    // "חזרה" רגיל שמוביל החוצה (למשל "עוד") מוסתר: יש יציאה אחת ברורה – חזרה ללמידה
+    main.querySelectorAll('a.back').forEach(a => { if (!TOOL_ROUTES.has((a.getAttribute('href') || '').slice(1).split('/')[0])) a.hidden = true; });
+  }
+  const key = toolOfRoute(name, arg), T = key && TOOLS[key], h1 = main.querySelector('h1');
+  if (!T || !h1 || main.querySelector('.toolwhat')) return;
+  const at = h1.closest('header') || h1, long = (T.what + T.how).length > 110;
+  at.insertAdjacentHTML('afterend', long ? `<details class="how toolwhat"><summary>${ic('circle-help')}<span><b>מה זה?</b> ${esc(T.what)}</span>${ic('chevron-left', 'chev')}</summary><div class="how-in"><p><b>איך משתמשים:</b> ${esc(T.how)}</p></div></details>`
+    : `<p class="toolwhat">${ic('circle-help')}<span><b>מה זה?</b> ${esc(T.what)} <b>איך?</b> ${esc(T.how)}</span></p>`);
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest?.('a[data-tool]');
+  if (a && a.dataset.ret) setRet(a.dataset.ret, a.dataset.retl || 'חזרה');
+  const rb = e.target.closest?.('a.retbar'); if (rb) clearRet();
+  const rs = e.target.closest?.('[data-rulesheet]'); if (rs) { e.preventDefault(); ruleSheet(rs.dataset.rulesheet); }
+});
+// שכבה 3: "הכלל המלא" בחלון, בלי לצאת מהשאלה
+function ruleSheet(id) {
+  const c = own(C, id); if (!c) return;
+  let d = document.getElementById('rsheet');
+  if (!d) {
+    d = document.createElement('dialog'); d.id = 'rsheet'; d.className = 'sheet'; d.setAttribute('aria-labelledby', 'rs-h');
+    document.body.appendChild(d);
+    d.addEventListener('click', e => { if (e.target === d || e.target.closest('.x')) d.close(); });
+  }
+  d.innerHTML = `<div class="sheet-in"><button class="x" type="button" aria-label="סגירה">${ic('x')}</button>
+    <p class="rs-kick">${ic('lightbulb')} הכלל המלא</p><h2 id="rs-h">${esc(c.title)}</h2>${conceptCard(c, true, true)}</div>`;
+  d.showModal(); sfx('tap');
+}
+// שכבות 3 ו-4 בסוף המשוב
+function layersHTML(q, forReview) {
+  const cs = q.k.map(k => C[k]).filter(Boolean).slice(0, 2);
+  const l3 = cs.map(c => `<button type="button" class="lay lay3" data-rulesheet="${c.id}">${ic('lightbulb')}<span><small>הכלל המלא</small>${esc(c.title)}</span></button>`).join('');
+  const ctx = wctx(), tk = forReview ? null : cs.map(c => toolForConcept(c.id, ctx)).find(Boolean);
+  const l4 = tk ? toolLink(tk, hereRet(), 'lay lay4', `<small>נסה בכלי</small>${esc(TOOLS[tk].t)}`) : '';
+  return l3 || l4 ? `<nav class="layers" aria-label="להבין עוד">${l3}${l4}</nav>` : '';
+}
+// ---------- כלים לתחנה + הפסקה פעילה בגבול חלק
+const ST_TOOLS = new Map();
+function stationToolsOf(st) {
+  const k = state.license + ':' + st.n;
+  if (!ST_TOOLS.has(k)) ST_TOOLS.set(k, stationTools(st, st.ids.map(qById).filter(Boolean), wctx()));
+  return ST_TOOLS.get(k);
+}
+function breakCard(n, k) {
+  const st = journey().stations[n - 1]; if (!st) return '';
+  const W = wst(), key = `${state.license}:${n}:${k}`, dec = W.br[key];
+  if (dec) { const T = dec.endsWith('+') && TOOLS[dec.slice(0, -1)]; return T ? `<p class="brk-done">${ic('check')}<span>הפסקה פעילה: ${esc(T.t)}. עכשיו ממשיכים.</span></p>` : ''; }
+  const here = Object.entries(W.br).filter(([x]) => x.startsWith(`${state.license}:${n}:`)).map(([, v]) => v.slice(0, -1));
+  const t = pickBreak(stationToolsOf(st), W.used, here); if (!t) return '';
+  const T = TOOLS[t], first = !W.seen.includes(t), ctx = wctx();
+  if (first) { W.seen.push(t); save(); }
+  const cid = st.concepts.find(c => toolForConcept(c, ctx) === t) || st.concepts.find(c => (TOOLS[t] && toolOk(t, ctx) && toolForConcept(c, ctx)));
+  const why = `למה עכשיו: זה ${cid && C[cid] ? `הכלל «${C[cid].title}»` : `הנושא «${st.title}»`} מהתחנה, מזווית אחרת.`;
+  return `<section class="panel brk" id="brk" data-k="${key}" data-t="${t}" aria-labelledby="brk-h">
+    <div class="brk-top"><h2 class="h3" id="brk-h">${ic('coffee')} הפסקה פעילה</h2><span class="brk-min">~2 דק'</span></div>
+    <div class="brk-t">${sg('circle', T.icon)}<b>${esc(T.t)}</b></div>
+    <p class="brk-l">${esc(T.what)} ${esc(why)}</p>
+    <p class="brk-l brk-how">${ic('play')}<span><b>איך:</b> ${esc(T.how)}</span></p>
+    ${first ? `<p class="hint brk-first">${ic('info')} תמיד אפשר לפתוח את זה גם מ"עוד".</p>` : ''}
+    <div class="brk-act">${toolLink(t, { href: `#station/${n}/break`, label: `חזרה לתחנה ${n} · חלק ${k + 1}` }, 'btn sm', 'לנסות')}<button class="btn sm quiet" type="button" id="brk-skip">דלג</button></div></section>`;
+}
+function bindBreak(m) {
+  const b = m.querySelector('#brk'); if (!b) return;
+  const W = wst(), key = b.dataset.k, t = b.dataset.t;
+  b.querySelector('a[data-tool]').addEventListener('click', () => { W.br[key] = t + '+'; if (!W.used.includes(t)) W.used.push(t); save(); });
+  b.querySelector('#brk-skip').addEventListener('click', () => { W.br[key] = t + '-'; save(); sfx('tap'); b.remove(); });
+}
+// ---------- משחק הכללים: מנוע אחד לכל המקומות (תחנה, מסלול הכללים, משחק מלא)
+function rqMark(id, ok) {
+  const W = wst(), r = W.rq[id] || { n: 0, ok: 0 }, now = Date.now();
+  r.n++; if (ok) { r.ok++; r.g = now; } else r.m = now; r.t = now; W.rq[id] = r; save();
+}
+function playGame(items, opt) {
+  let i = 0, pts = 0, streak = 0, best = 0, ok = 0;
+  sfx('start'); flowRet = null;
+  setCleanup(() => { document.onkeydown = null; });
+  const next = () => {
+    if (i >= items.length) { document.onkeydown = null; return opt.onEnd({ n: items.length, ok, pts, best }); }
+    const it = items[i];
+    const opts = it.type === 'tf' ? [[true, 'נכון'], [false, 'לא נכון']] : it.type === 'num' ? it.opts.map(o => [o, o]) : it.opts.map(o => [o.id, o.t]);
+    const kind = { tf: 'נכון או לא נכון?', num: 'איזה מספר?', which: 'איזה כלל חל כאן?' }[it.type];
+    const body = it.type === 'which' ? `<p class="rg-stem">${esc(it.stem)}</p>`
+      : it.type === 'num' ? `<p class="rg-ctx">${esc(it.ctx)}</p><p class="rg-text">${esc(it.text).replace('___', '<span class="rg-blank">___</span>')}${it.unit ? ` <small>(${esc(it.unit)})</small>` : ''}</p>`
+      : it.stem ? `<p class="rg-ctx">שאלה מהמאגר</p><p class="rg-stem">${esc(it.stem)}</p><p class="rg-text">«${esc(it.text)}»</p>` : `<p class="rg-ctx">${esc(it.ctx)}</p><p class="rg-text">${esc(it.text)}</p>`;
+    const m = view(`<div class="sbar"><a href="${opt.back}" class="x" aria-label="יציאה מהמשחק">${ic('x')}</a><span class="title">${esc(opt.title)}</span><span class="rg-pts num" aria-label="ניקוד">${pts}</span><span class="count"><bdi>${i + 1}/${items.length}</bdi></span>
+      <span class="track"><i style="width:${pct(i / items.length)}"></i></span></div>
+      <article class="rg-card"><div class="rg-kind">${ic(it.type === 'num' ? 'hash' : it.type === 'which' ? 'lightbulb' : 'check')}<span>${kind}</span>${streak >= 2 ? `<span class="rg-streak">${ic('flame')} ${streak} ברצף</span>` : ''}</div>
+      ${body}
+      <div class="rg-opts ${it.type === 'tf' ? 'tf' : ''}">${opts.map(([v, l], j) => `<button type="button" class="rg-o" data-j="${j}">${esc(l)}</button>`).join('')}</div>
+      <div class="rg-fb" aria-live="polite"></div></article>`, false);
+    const btns = [...m.querySelectorAll('.rg-o')];
+    const pick = j => {
+      if (m.querySelector('.rg-o[disabled]')) return;
+      const good = opts[j][0] === it.ans;
+      btns.forEach((b, x) => { b.disabled = true; if (opts[x][0] === it.ans) b.classList.add('right'); else if (x === j) b.classList.add('wrong'); });
+      if (good) { ok++; streak++; best = Math.max(best, streak); pts += 10 + (streak >= 2 ? 5 * (streak - 1) : 0); } else streak = 0;
+      rqMark(it.c, good); sfx(good ? 'ok' : 'bad');
+      const truth = it.type === 'tf' ? (it.ans ? 'המשפט נכון.' : it.fix ? `הנכון: «${esc(it.fix)}»` : '') : it.type === 'num' ? `התשובה: ${esc(it.ans)}.` : `הכלל: ${esc(C[it.ans]?.title || '')}.`;
+      m.querySelector('.rg-fb').innerHTML = `<p class="rg-v ${good ? 'good' : 'badt'}"><b>${good ? (streak >= 2 ? `נכון! ${streak} ברצף` : 'נכון!') : 'לא הפעם.'}</b> ${truth}</p>
+        <p class="rg-why">${ic('lightbulb')}<span>${esc(it.why)}</span></p>
+        <button class="btn wide" id="rg-next" type="button">${i + 1 < items.length ? 'הבא' : 'לתוצאה'} ${ic('chevron-left')}</button>`;
+      m.querySelector('.rg-pts').textContent = pts;
+      m.querySelector('#rg-next').onclick = () => { i++; next(); };
+      m.querySelector('#rg-next').focus({ preventScroll: true });
+    };
+    btns.forEach((b, j) => b.onclick = () => pick(j));
+    document.onkeydown = e => { if (/^[1-4]$/.test(e.key) && btns[+e.key - 1]) pick(+e.key - 1); if (e.key === 'Enter') m.querySelector('#rg-next')?.click(); };
+  };
+  next();
+}
+function gameEnd(r, o) {
+  sfx(o.pass ? 'pass' : 'done');
+  view(`<div class="center">${sg(o.pass ? 'green' : 'amber', o.pass ? 'trophy' : 'refresh-cw', 'lg')}<h1>${esc(o.title)}</h1><p class="lede" style="margin-inline:auto">${o.text}</p></div>
+    <section class="panel"><div class="stat3"><div><b class="num"><bdi>${r.ok}/${r.n}</bdi></b><small>נכונות</small></div><div><b class="num">${r.pts}</b><small>נקודות</small></div><div><b class="num">${r.best}</b><small>הרצף הכי ארוך</small></div></div></section>
+    <a class="plate" href="${o.primary.href}">${ic(o.primary.icon)}<span><b>${esc(o.primary.t)}</b></span>${ic('chevron-left')}</a>
+    ${o.secondary ? `<a class="btn ghost wide" href="${o.secondary.href}" style="margin-top:10px">${esc(o.secondary.t)}</a>` : ''}`);
+}
+// כללי מסלול הכללים שנמצאים בתחנה
+const stationRules = st => { const ids = new Set(focusPath().rows.map(r => r.c.id)); return st.concepts.filter(k => ids.has(k)).map(k => C[k]).filter(Boolean); };
 
 // ---------------------------------------------------------------- session builder
 function buildSession(filter, n = 15) {
@@ -311,7 +502,7 @@ function practice(filter) {
     return;
   }
   if (filter === 'diag') { state.plan = state.plan || {}; state.plan.diag = Date.now(); save(); }
-  runSession(qs, { mode: 'practice', write, title: (write ? 'כתיבה חופשית · ' : '') + filterTitle(filter) });
+  runSession(qs, { mode: 'practice', write, title: (write ? 'כתיבה חופשית · ' : '') + filterTitle(filter), ret: { href: '#practice' + (filter && filter !== 'diag' ? '/' + filter : ''), label: 'חזרה לתרגול' } });
 }
 function filterTitle(f) {
   if (!f) return 'תרגול חכם';
@@ -326,6 +517,7 @@ function filterTitle(f) {
 
 function runSession(qs, opt) {
   const res = []; let i = 0;
+  flowRet = opt.ret || null; // "נסה בכלי" מתוך המשוב חוזר לכאן
   // המונה סופר רק את שאלות הסשן המקוריות (X/15). שאלות העברה שנוספו אחרי טעות מוצגות בנפרד: "+1 חזרה"
   const N0 = qs.length;
   sfx('start'); startFocusTimer();
@@ -509,9 +701,9 @@ function conceptCard(c, open = true, isStatic = false, say = true) {
     ${c.model ? `<div class="facet">${ic('lightbulb')}<span><b>מודל חשיבה:</b> ${A(c.model)}</span></div>` : ''}
     ${c.trap ? `<div class="facet trap">${ic('triangle-alert')}<span><b>מלכודת:</b> ${A(c.trap)}</span></div>` : ''}
     <div class="facet">${ic(PRINC_IC[c.principle])}<span><b>הרעיון הגדול: ${P.title}.</b> ${esc(P.text)}</span></div>
-    ${deep ? `<details class="deep"><summary>${ic('lightbulb')}<span><b>הסבר מעמיק</b><small>למי שרוצה להבין עד הסוף, צעד אחר צעד</small></span>${ic('chevron-left', 'chev')}</summary>${deep.map(p => `<p>${A(p)}</p>`).join('')}</details>` : ''}
+    ${deep && isStatic ? `<details class="deep"><summary>${ic('lightbulb')}<span><b>הסבר מעמיק</b><small>למי שרוצה להבין עד הסוף, צעד אחר צעד</small></span>${ic('chevron-left', 'chev')}</summary>${deep.map(p => `<p>${A(p)}</p>`).join('')}</details>` : ''}
     <p class="hint termhint">מילה עם קו מנוקד: לחץ עליה להסבר.</p>
-    <div class="row">${c.sim ? `<a class="btn sm" href="#sim/${c.sim}">${ic(SIM_IC[c.sim] || 'flask-conical')} המחשה</a>` : ''}${isStatic ? '' : `<a class="btn sm ghost" href="#concept/${c.id}">עוד על הכלל</a>`}</div>`;
+    <div class="row">${c.sim ? `<a class="btn sm" href="#sim/${c.sim}" data-tool="sim:${c.sim}" data-ret="${esc(hereRet().href)}" data-retl="${esc(hereRet().label)}">${ic(SIM_IC[c.sim] || 'flask-conical')} המחשה</a>` : ''}${isStatic ? '' : `<button class="btn sm ghost" type="button" data-rulesheet="${c.id}">${ic('book-open')} הכלל המלא${deep ? ' והסבר מעמיק' : ''}</button>`}</div>`;
   if (isStatic) return `<div class="concept static" data-read>${body}</div>`;
   return `<details class="concept" data-read ${open ? 'open' : ''}><summary>${topicSg(c.topic)}<span>${esc(c.title)}</span>${ic('chevron-left', 'chev')}</summary>${body}</details>`;
 }
@@ -565,12 +757,11 @@ function optionWhy(q, k) {
   // ברירת מחדל: אמירה כנה ולא ממציאה – מה כן נכון, ולמה
   return { lure: null, flaw: missing.length && missing.length <= 8 ? `התשובה הזו לא כוללת את מה שקובע כאן: "${short(missing)}".` : 'היא עוסקת בדבר אחר ממה שהשאלה בודקת. השווה לתשובה הנכונה למעלה.', src: 'base' };
 }
-function optionsHTML(q, chosen, open) {
+function optionsHTML(q, chosen) {
   const others = [0, 1, 2, 3].filter(k => k !== q.c);
   const rows = others.map(k => { const w = optionWhy(q, k); return `<li class="opt-why ${k === chosen ? 'mine' : ''}"><div class="opt-a">${ic('x')}<span>${esc(q.a[k])}${k === chosen ? '<em>הבחירה שלך</em>' : ''}</span></div>
     ${w.lure ? `<p><b>למה זה מפתה:</b> ${esc(w.lure)}</p><p><b>למה זה שגוי:</b> ${esc(w.flaw)}</p>` : `<p><b>ההבדל:</b> ${esc(w.flaw)}</p>`}</li>`; }).join('');
-  return `<details class="opts" ${open ? 'open' : ''}><summary>${ic('list-checks')}<span><b>כל האפשרויות, אחת-אחת</b><small>מה מפתה בכל תשובה שגויה, ואיפה היא נשברת</small></span>${ic('chevron-left', 'chev')}</summary>
-    <ol class="opt-list"><li class="opt-why right"><div class="opt-a">${ic('check')}<span>${esc(q.a[q.c])}</span></div>${logicFor(q.id)?.right ? `<p><b>למה זה נכון:</b> ${esc(logicFor(q.id).right)}</p>` : q.k[0] && C[q.k[0]] ? `<p><b>למה זה נכון:</b> ${esc(C[q.k[0]].rule)}</p>` : ''}</li>${rows}</ol></details>`;
+  return `<ol class="opt-list"><li class="opt-why right"><div class="opt-a">${ic('check')}<span>${esc(q.a[q.c])}</span></div>${logicFor(q.id)?.right ? `<p><b>למה זה נכון:</b> ${esc(logicFor(q.id).right)}</p>` : q.k[0] && C[q.k[0]] ? `<p><b>למה זה נכון:</b> ${esc(C[q.k[0]].rule)}</p>` : ''}</li>${rows}</ol>`;
 }
 
 // "הקרא את ההסבר": תוצאה ← הכלל לזכור ← למה פיתה ← הסברים ← כל אפשרות (לפי סדר הסלקטורים, בתוך המשוב)
@@ -584,18 +775,22 @@ function ruleHTML(q) {
 function feedbackHTML(q, chosen, conf, ok, forReview = false, noRecord = false) {
   const cs = q.k.map(k => C[k]).filter(Boolean);
   const G = logicFor(q.id), keyRule = ruleHTML(q);
-  const concepts = cs.length ? cs.map((c, i) => conceptCard(c, i === 0)).join('') : `<div class="block"><div class="facet">${ic('lightbulb')}<span>${GENERIC[q.t]}</span></div></div>`;
+  // שכבות הבצל: 1 גלוי (תשובה + הכלל לזכור) · 2 "להעמיק" (כל אפשרות) · 3 הכלל המלא (חלון) · 4 נסה בכלי (עם פס חזרה)
+  const concepts = cs.length ? '' : `<div class="block"><div class="facet">${ic('lightbulb')}<span>${GENERIC[q.t]}</span></div></div>`;
+  const lay = layersHTML(q, forReview);
   const next = forReview ? '' : `<button class="btn wide" id="nextq" style="min-height:52px;margin-top:6px">המשך ${ic('chevron-left')}</button>`;
   // מבנה אחיד ופשוט: מה קרה → למה (ההיגיון) → הכלל לזכור → להעמיק (מקופל)
-  const more = (inner, open = false) => `<details class="opts deeper" ${open ? 'open' : ''}><summary>${ic('book-open')}<span><b>להעמיק</b><small>כל האפשרויות והכלל המלא</small></span>${ic('chevron-left', 'chev')}</summary>${inner}</details>`;
+  // בסקירת מבחן המשוב כבר בתוך פריט מקופל: שכבה 2 שטוחה (בלי אקורדיון בתוך אקורדיון)
+  const more = inner => forReview ? `<section class="opts deeper flat"><h3>${ic('book-open')} להעמיק: כל אפשרות</h3>${inner}</section>`
+    : `<details class="opts deeper"><summary>${ic('book-open')}<span><b>להעמיק</b><small>למה כל אפשרות נכונה או שגויה</small></span>${ic('chevron-left', 'chev')}</summary>${inner}</details>`;
   const selfx = forReview ? '' : `<section class="block" data-read-skip><h3>${ic('pencil-line')} הסבר לעצמך</h3><p class="hint">במשפט אחד: למה התשובה הנכונה נכונה? (לא חובה)</p><textarea id="selfx" rows="2" placeholder="כי…" aria-label="הסבר עצמי"></textarea></section>`;
   if (ok) {
     const head = conf === 0 ? `<div class="verdict warn">${ic('dices')}<div>צדקת, אבל ניחשת.<br><span>השאלה תחזור בקרוב כדי לוודא שהבנת.</span></div></div>`
       : `<div class="verdict ok">${ic('check')}<div>${conf === 2 ? 'נכון, ובביטחון.' : 'נכון.'}</div></div>`;
     const rule = G ? keyRule : cs[0] ? `<section class="block keyrule"><h3>${ic('lightbulb')} הכלל לזכור</h3><p class="rule">${esc(cs[0].rule)}</p></section>` : '';
-    return head + rule + more(optionsHTML(q, null, true) + concepts) + next;
+    return head + rule + more(optionsHTML(q, null) + concepts) + lay + next;
   }
-  if (chosen == null) return `<div class="verdict bad">${ic('x')}<div>לא נענתה.<br><span>התשובה הנכונה: ${esc(q.a[q.c])}</span></div></div>${keyRule}${more(optionsHTML(q, null, true) + concepts)}`;
+  if (chosen == null) return `<div class="verdict bad">${ic('x')}<div>לא נענתה.<br><span>התשובה הנכונה: ${esc(q.a[q.c])}</span></div></div>${keyRule}${more(optionsHTML(q, null) + concepts)}${lay}`;
   const chT = q.a[chosen], coT = q.a[q.c];
   const dx = diagnose(q.q, chT, coT), mis = findMisconceptions(q.q, chT, coT);
   if (!forReview && !noRecord) { dx.forEach(d => recordMis('dx:' + d.type, null)); mis.forEach(m => recordMis(m.id, m.concept)); }
@@ -609,7 +804,7 @@ function feedbackHTML(q, chosen, conf, ok, forReview = false, noRecord = false) 
   const dxBlock = !G && (mis.length || dx.length) ? `<section class="block"><h3>${ic('microscope')} איפה החשיבה נשברה?</h3>
       ${mis.map(m => `<div class="dx">${sg('tri', 'target')}<div><b>${esc(m.statement)}</b><p>${esc(m.fix)}</p></div></div>`).join('')}
       ${dx.map(d => `<div class="dx">${sg('amber', DX_IC[d.type] || 'brain')}<div><b>${d.title}</b><p>${d.text}</p></div></div>`).join('')}</section>` : '';
-  return `${head}${logic}${keyRule}${more(optionsHTML(q, chosen, true) + dxBlock + concepts + selfx)}${next}`;
+  return `${head}${logic}${keyRule}${more(optionsHTML(q, chosen) + dxBlock + concepts + selfx)}${lay}${next}`;
 }
 
 function summary(res, opt) {
@@ -811,6 +1006,7 @@ function concept(id) {
   bindFocusNav(m);
   if (c.sim) SIMS[c.sim].render(m.querySelector('#simhost'), lic().group);
   const ex = shuffle(qs)[0];
+  flowRet = { href: `#concept/${id}`, label: 'חזרה לכלל' };
   if (ex) ask(m.querySelector('#ex'), ex, { mode: 'practice', onDone: () => concept(id) });
   else m.querySelector('#ex').innerHTML = '<p class="hint">אין שאלות לכלל הזה בתת-המאגר של הרישיון שלך.</p>';
   setCleanup(() => { document.onkeydown = null; });
@@ -1054,8 +1250,15 @@ function warmupQs(n) {
     .sort((a, b) => retrievability(a, now) - retrievability(b, now)).slice(0, 8).map(qById).filter(Boolean);
 }
 function station(arg) {
-  const j = journey(), n = parseInt(arg, 10), st = j.stations[n - 1];
+  const j = journey(), n = parseInt(arg, 10), st = j.stations[n - 1], sub = String(arg ?? '').split('/')[1];
   if (!st) return map();
+  // חזרה מכלי: /go – ממשיכים את הזרימה בדיוק מאיפה שעצרה; /break – חזרה למסך סוף החלק
+  if (sub === 'go' || sub === 'break') {
+    history.replaceState(null, '', `#station/${n}`);
+    const s0 = stStat(st);
+    if (sub === 'break' && s0.phase === 'learn' && s0.answered % PART === 0) return partDone(n, null, s0.part - 1, s0.parts);
+    if (sub === 'go' && !s0.done) return s0.phase === 'fix' ? fixRound(n) : stationRun(n);
+  }
   const s = stStat(st), cs = st.concepts.map(k => C[k]).filter(Boolean);
   const prev = j.stations.slice(0, n - 1).find(x => !stStat(x).done);
   const due = s.done ? 0 : warmupQs(n).length, nx = j.stations[n];
@@ -1113,14 +1316,14 @@ function stationRun(n) {
   if (!(warmed[n] > Date.now() - 3600e3)) {
     warmed[n] = Date.now();
     const wq = warmupQs(n);
-    if (wq.length) return runSession(wq, { mode: 'practice', title: 'חימום · חזרות מתחנות קודמות', back, noTransfer: true, onEnd: () => stationRun(n) });
+    if (wq.length) return runSession(wq, { mode: 'practice', title: 'חימום · חזרות מתחנות קודמות', back, noTransfer: true, ret: { href: `#station/${n}/go`, label: `חזרה לתחנה ${n}` }, onEnd: () => stationRun(n) });
   }
   // (ג) סבב לימוד בחלקים של כ-15 (+ שאלות העברה אחרי טעות)
   if (s.answered < s.total) {
     // רק מה שנשאר בחלק הנוכחי, והמונה ממשיך מאיפה שעצרת (7/15 אחרי הפסקה)
     const pi = partInfo(s), a = new Set(stRec(n)?.a || []), part = st.ids.filter(id => !a.has(id)).slice(0, pi.rem || PART).map(qById).filter(Boolean);
     const k = s.part, K = s.parts;
-    return runSession(part, { mode: 'practice', write: !!state.settings.writeMode, title: `תחנה ${n} · חלק ${k}/${K}`, back, base: pi.rem ? pi.done : 0, onAnswer: r => stMark(n, r, false), onEnd: res => partDone(n, res, k, K) });
+    return runSession(part, { mode: 'practice', write: !!state.settings.writeMode, title: `תחנה ${n} · חלק ${k}/${K}`, back, ret: { href: `#station/${n}/go`, label: `חזרה לתחנה ${n} · חלק ${k}` }, base: pi.rem ? pi.done : 0, onAnswer: r => stMark(n, r, false), onEnd: res => partDone(n, res, k, K) });
   }
   return fixIntro(n);
 }
@@ -1129,13 +1332,15 @@ function partDone(n, res, k, K) {
   if (s.answered >= s.total) return s.wrong ? fixIntro(n) : stationSummary(n, true);
   // תוצאת החלק כולו (גם מה שנענה לפני הפסקה), לפי סדר המענה בתחנה – לא רק הישיבה האחרונה
   const rec = stRec(n) || { a: [], m: [] }, ids = rec.a.filter(id => st.ids.includes(id)).slice((k - 1) * PART, k * PART);
-  const mine = ids, ok = ids.filter(id => !rec.m.includes(id)).length;
+  const mine = ids, ok = ids.filter(id => !(rec.m || []).includes(id)).length;
   sfx('done');
   const m = view(`<div class="center jr-break">${sg('green', 'check', 'lg')}<h1>חלק ${k} מתוך ${K} הושלם</h1>
       <p class="lede" style="margin-inline:auto">בחלק הזה: <bdi>${ok}/${mine.length}</bdi> נכון בניסיון הראשון.</p></div>
     <section class="panel"><span class="meter"><i style="width:${pct(s.progress)}"></i></span><p class="hint">בתחנה הזו נשארו ${plural(s.total - s.answered, 'שאלה אחת', 'שאלות')}${s.wrong ? ` + ${s.wrong} לתיקון` : ''}. אפשר לעצור עכשיו ולהמשיך בדיוק מכאן.</p></section>
+    ${breakCard(n, k)}
     <button class="plate" id="go" type="button">${ic('play')}<span><b>לחלק ${s.part}</b><small>${plural(partInfo(s).rem, 'שאלה אחת', 'שאלות')}</small></span>${ic('chevron-left')}</button>
-    <div class="duo"><a class="btn ghost" href="#map">${ic('coffee')} הפסקה: למפה</a><a class="btn ghost" href="#home">${ic('house')} לבית</a></div>`);
+    <div class="duo"><a class="btn ghost" href="#map">${ic('map')} למפה</a><a class="btn ghost" href="#home">${ic('house')} לבית</a></div>`);
+  bindBreak(m);
   m.querySelector('#go').onclick = () => stationRun(n);
 }
 // (ד) סבב תיקון: כל טעות חוזרת עד שנענית נכון פעם אחת
@@ -1151,12 +1356,17 @@ function fixIntro(n) {
 function fixRound(n) {
   const rec = stRec(n, true), qs = shuffle(rec.w.concat(rec.x || []).map(qById).filter(Boolean));
   if (!qs.length) { rec.w = []; rec.x = []; save(); return stationSummary(n, true); }
-  runSession(qs, { mode: 'practice', title: `תחנה ${n} · סבב תיקון`, back: `#station/${n}`, noTransfer: true, onAnswer: r => stMark(n, r, true),
+  runSession(qs, { mode: 'practice', title: `תחנה ${n} · סבב תיקון`, back: `#station/${n}`, noTransfer: true, ret: { href: `#station/${n}/go`, label: `חזרה לתחנה ${n} · סבב תיקון` }, onAnswer: r => stMark(n, r, true),
     onEnd: () => (stStat(journey().stations[n - 1]).wrong ? fixIntro(n) : stationSummary(n, true)) });
 }
 // (ה) סיכום: מה שולט (≥80% בניסיון הראשון), מה עוד חלש, והתחנה הבאה
-function stationSummary(n, fresh) {
+function stationSummary(n, fresh, played) {
   const j = journey(), st = j.stations[n - 1], s = stStat(st), miss = new Set(stRec(n)?.m || []), nx = j.stations[n];
+  // רגע לפני הסיכום: משחק כללים של 30 שניות על כללי מסלול הכללים שבתחנה (פעם אחת, אפשר לדלג)
+  if (fresh && s.done && !played) {
+    const key = `${state.license}:${n}:0`, rs = stationRules(st);
+    if (rs.length && !wst().br[key]) { const items = gameItems(spacedOrder(rs, wst().rq), 3); if (items.length) return rulesIntro(n, rs, items, key); }
+  }
   const by = {};
   st.ids.forEach(id => { const k = qById(id)?.k.find(x => C[x]); if (!k) return; const a = by[k] ||= [0, 0]; a[1]++; if (!miss.has(id)) a[0]++; });
   const rows = Object.entries(by).filter(([, [, t]]) => t >= 2).map(([k, [ok, t]]) => [k, ok / t, t]);
@@ -1174,6 +1384,19 @@ function stationSummary(n, fresh) {
       : nx ? `<a class="plate" href="#station/${n + 1}">${ic('milestone')}<span><b>התחנה הבאה: ${esc(nx.title)}</b><small>תחנה ${n + 1} מתוך ${j.S}</small></span>${ic('chevron-left')}</a>`
       : `<a class="plate green" href="#exammap">${ic('flag')}<span><b>למבחנים</b><small>סיימת את כל התחנות</small></span>${ic('chevron-left')}</a>`}
     <div class="duo"><a class="btn ghost" href="#map">${ic('map')} המסלול</a><a class="btn ghost" href="#home">${ic('house')} לבית</a></div>`);
+}
+
+function rulesIntro(n, rs, items, key) {
+  const done = v => { wst().br[key] = v; save(); };
+  const m = view(`<div class="center jr-break">${sg('amber', 'dices', 'lg')}<h1>רגע לפני הסיכום</h1>
+      <p class="lede" style="margin-inline:auto">משחק כללים קצר, כ-30 שניות: ${plural(items.length, 'שאלה אחת', 'שאלות')} על ${rs.length === 1 ? 'הכלל' : 'הכללים'} של התחנה.</p></div>
+    <ul class="rg-rules">${rs.map(c => `<li>${topicSg(c.topic)}<span>${esc(c.title)}</span></li>`).join('')}</ul>
+    <button class="plate" id="rg-go" type="button">${ic('dices')}<span><b>לשחק</b><small>נכון ברצף = בונוס</small></span>${ic('chevron-left')}</button>
+    <button class="btn quiet wide" id="rg-skip" type="button" style="margin-top:8px">דלג לסיכום</button>`);
+  m.querySelector('#rg-skip').onclick = () => { done('rules-'); stationSummary(n, true, true); };
+  m.querySelector('#rg-go').onclick = () => { done('rules+'); playGame(items, { title: `כללי תחנה ${n}`, back: `#station/${n}`, onEnd: r => {
+    toast(`${r.ok}/${r.n} במשחק הכללים · ${r.pts} נקודות`, r.ok >= Math.ceil(r.n / 2) ? 'ok' : 'info', 2600);
+    stationSummary(n, true, true); } }); };
 }
 
 // ---------- מפת המבחנים (#exammap, #exammap/wN)
@@ -1415,7 +1638,8 @@ function more() {
   view(`<h1>עוד</h1><p class="sub">כל הכלים במקום אחד</p>
     ${sec('h-learn', 'ללמוד', [
       row('#practice', 'circle', 'play', 'תרגול חופשי', due ? `<span class="badge">${due}</span>` : ''),
-      f.rows.length ? row('#focus', 'circle', 'route', `הכללים הכי חשובים ל${GROUP_NAMES[L.group]}`, `<bdi>${f.done}/${f.rows.length}</bdi>`) : '',
+      f.rows.length ? row('#focus', 'circle', 'route', 'מסלול הכללים', `<bdi>${f.done}/${f.rows.length}</bdi>`) : '',
+      f.rows.length ? row('#rulegame', 'amber', 'dices', 'משחק הכללים') : '',
       row('#learn', 'circle', 'lightbulb', 'כל הכללים, בהסבר פשוט'),
       row('#lab', 'amber', 'microscope', 'הטעויות שלי', bad || ''),
       row('#enrich', 'circle', 'sparkles', 'להבין יותר לעומק'),

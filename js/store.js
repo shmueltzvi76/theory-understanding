@@ -3,9 +3,9 @@ const KEY = 'teoria-understand.v1';
 const DAY = 86400000;
 const BOX_DAYS = [0, 0.02, 1, 3, 7, 16, 35]; // מודל Leitner הישן – רק להמרת נתונים קיימים
 
-const blank = () => ({ license: null, items: {}, mis: {}, log: [], beh: [], exams: [], hz: [], pretrip: {}, journal: { lessons: [], prior: 0, hasB: false, skills: {}, next: null, reflect: '' }, settings: { thinkFirst: false, confidence: true }, streak: { day: null, n: 0 }, journey: { by: {} }, learned: [], ui: {}, tracks: { ex: {}, en: {} } });
+const blank = () => ({ license: null, items: {}, mis: {}, log: [], beh: [], exams: [], hz: [], pretrip: {}, journal: { lessons: [], prior: 0, hasB: false, skills: {}, next: null, reflect: '' }, settings: { thinkFirst: false, confidence: true }, streak: { day: null, n: 0 }, journey: { by: {} }, learned: [], ui: {}, tracks: { ex: {}, en: {} }, weave: { used: [], seen: [], br: {}, rq: {} } });
 // השדות העליונים היחידים שהאפליקציה מכירה. כל מפתח אחר בגיבוי (כולל __proto__) לא מועתק
-const TOP = ['license', 'items', 'mis', 'log', 'beh', 'exams', 'hz', 'pretrip', 'journal', 'settings', 'streak', 'profile', 'plan', 'journey', 'learned', 'ui', 'tracks'];
+const TOP = ['license', 'items', 'mis', 'log', 'beh', 'exams', 'hz', 'pretrip', 'journal', 'settings', 'streak', 'profile', 'plan', 'journey', 'learned', 'ui', 'tracks', 'weave'];
 // הגנה מפני נתונים חלקיים/ישנים/מיובאים: כל שדה במבנה הנכון
 function normalize(raw) {
   const src = plainObj(raw) ? raw : {}, o = blank();
@@ -89,6 +89,16 @@ function sanitizeTyped(o) {
   for (const [eid, r] of ents(T0.en).filter(([k, r]) => ID.test(k) && plainObj(r)).slice(0, 60)) {
     const e = pick(r, { d: x => fin(x), q: x => int(x, undefined, 0, 3) });
     if (Object.keys(e).length) o.tracks.en[eid] = e;
+  }
+  // שזירה (js/weave.js): כלים שנוסו/הוצגו בהפסקה פעילה, החלטות הפסקה לכל גבול חלק, ותרגול משחק הכללים. מזהים ומספרים בלבד
+  const W0 = o.weave, TK = /^[a-z]+(:[\w-]{1,24})?$/;
+  const keys = v => Array.isArray(v) ? [...new Set(v.filter(x => typeof x === 'string' && TK.test(x)))].slice(0, 60) : [];
+  o.weave = { used: keys(W0.used), seen: keys(W0.seen), br: {}, rq: {} };
+  if (int(W0.best, 0, 0, 1e6) > 0) o.weave.best = W0.best;
+  for (const [k, v] of ents(W0.br).filter(([k]) => /^[\w-]{1,24}:\d{1,2}:\d{1,2}$/.test(k)).slice(-300)) if (typeof v === 'string' && /^[a-z]+(:[\w-]{1,24})?[+-]$/.test(v)) o.weave.br[k] = v;
+  for (const [k, v] of ents(W0.rq).filter(([k, v]) => /^[\w-]{1,40}$/.test(k) && plainObj(v)).slice(0, 200)) {
+    const e = pick(v, { n: x => int(x, undefined, 0, 1e6), ok: x => int(x, undefined, 0, 1e6), m: x => fin(x), g: x => fin(x), t: x => fin(x) });
+    if ('n' in e) o.weave.rq[k] = { ok: 0, ...e, ok: Math.min(e.n, e.ok ?? 0) };
   }
   o.exams = o.exams.filter(plainObj).map(e => pick(e, { t: x => fin(x), s: x => int(x, undefined, 0, 30), audio: x => x === 1 ? 1 : undefined, lic: x => str(x, 24, ID) })).filter(e => 't' in e && 's' in e).slice(-500);
   o.hz = o.hz.filter(plainObj).map(h => pick(h, { id: x => str(x, 24, ID), score: x => fin(x, undefined, 0, 5), t: x => fin(x) })).filter(h => h.id && 'score' in h).slice(-200);
@@ -228,7 +238,7 @@ export function save() {
 // איפוס התקדמות: מוחק את הלמידה, הרצף והמבחנים; תאריך המבחן ורשימת ההכנה נשמרים (הם לא "התקדמות")
 export function reset() {
   const keep = pick(S.plan, { date: v => str(v, 10, DATE), check: v => plainObj(v) ? v : undefined });
-  S.items = {}; S.mis = {}; S.log = []; S.beh = []; S.exams = []; S.hz = []; S.plan = keep; S.streak = { day: null, n: 0 }; S.learned = []; S.journey = { by: {}, ...(S.journey?.intro ? { intro: S.journey.intro } : {}) }; S.tracks = { ex: {}, en: {} };
+  S.items = {}; S.mis = {}; S.log = []; S.beh = []; S.exams = []; S.hz = []; S.plan = keep; S.streak = { day: null, n: 0 }; S.learned = []; S.journey = { by: {}, ...(S.journey?.intro ? { intro: S.journey.intro } : {}) }; S.tracks = { ex: {}, en: {} }; S.weave = { used: [], seen: [], br: {}, rq: {} };
   clearExamDraft(); save();
 }
 const yesterday = (now = Date.now()) => { const d = new Date(now); d.setDate(d.getDate() - 1); return d.toDateString(); };

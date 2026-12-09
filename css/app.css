@@ -1185,3 +1185,58 @@ details.steps-d > summary { color: var(--ink); font-size: 1rem; min-height: 52px
 .jr-how.short b { font-size: 1.08rem; }
 .jr-how.short { clear: both; }
 .hcard .meter.hc-bar i { background: #fff; }
+
+/* ---------------------------------------------------------------- שזירה: פס חזרה, הפסקה פעילה, שכבות המשוב, משחק הכללים */
+.retbar { position: sticky; top: calc(6px + env(safe-area-inset-top)); z-index: 5; display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 10px 14px; border-radius: 14px;
+  background: var(--blue); color: var(--blue-ink); font-weight: 700; text-decoration: none; box-shadow: var(--sh-2, 0 8px 20px -10px rgba(0,0,0,.4)); }
+.retbar .ic { width: 20px; height: 20px; flex: none; }
+.toolwhat { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--sunk); color: var(--ink2); font-size: .95rem; line-height: 1.5; }
+.toolwhat > .ic { width: 18px; height: 18px; flex: none; margin-top: 2px; color: var(--blue); }
+details.toolwhat { display: block; }
+.brk { box-shadow: var(--sh-1), inset 0 0 0 1.5px var(--line); }
+.brk-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.brk-top h2 { margin: 0; display: flex; gap: 8px; align-items: center; }
+.brk-min { color: var(--mute); font-weight: 700; font-size: .9rem; }
+.brk-t { display: flex; align-items: center; gap: 10px; margin: 10px 0 6px; font-size: 1.05rem; }
+.brk-l { margin: 4px 0; color: var(--ink2); line-height: 1.5; }
+.brk-how { display: flex; gap: 6px; align-items: flex-start; } .brk-how .ic { width: 16px; height: 16px; margin-top: 4px; color: var(--blue); flex: none; }
+.brk-first { margin: 6px 0 0; }
+.brk-act { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
+.brk-act .btn { text-decoration: none; }
+.brk-done { display: flex; gap: 8px; align-items: center; color: var(--green); font-weight: 700; margin: 10px 0; }
+/* שכבות המשוב: 1 גלוי · 2 "להעמיק" (רקע שקוע) · 3–4 שורת קישורים רגועה */
+.opts.deeper { background: var(--sunk); box-shadow: none; }
+.opts.deeper .opt-list { margin-top: 2px; }
+.opts.flat { padding: 10px 16px 12px; } .opts.flat h3 { display: flex; gap: 8px; align-items: center; margin: 4px 0 6px; font-size: 1rem; }
+.layers { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 10px 0 4px; }
+.lay { display: flex; gap: 10px; align-items: center; text-align: start; min-height: 52px; padding: 8px 12px; border: 0; border-radius: 12px; background: transparent; color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--line); font: 700 .95rem/1.3 var(--body); text-decoration: none; cursor: pointer; }
+.lay small { display: block; color: var(--mute); font-weight: 400; font-size: .8rem; }
+.lay > .ic { width: 20px; height: 20px; flex: none; color: var(--blue); }
+.lay4 > .ic { color: var(--green); }
+.rs-kick { display: flex; gap: 6px; align-items: center; color: var(--mute); font-weight: 700; margin: 0; }
+#rsheet h2 { margin: 2px 40px 8px 0; }
+/* משחק הכללים */
+.rg-card { background: var(--surface); border-radius: var(--r); padding: 18px; box-shadow: var(--sh-1); }
+.rg-kind { display: flex; gap: 8px; align-items: center; color: var(--blue); font-weight: 700; margin-bottom: 10px; }
+.rg-kind .ic { width: 18px; height: 18px; }
+.rg-streak { margin-inline-start: auto; display: inline-flex; gap: 4px; align-items: center; color: var(--amber-ink); background: var(--amber-soft); border-radius: 99px; padding: 2px 10px; font-size: .85rem; }
+.rg-ctx { color: var(--mute); font-size: .9rem; margin: 0 0 4px; }
+.rg-stem { font-size: 1.05rem; line-height: 1.55; margin: 0 0 8px; }
+.rg-text { font: 700 1.12rem/1.55 var(--body); margin: 0 0 6px; }
+.rg-blank { display: inline-block; min-width: 3ch; border-bottom: 2.5px solid var(--blue); color: var(--blue); }
+.rg-opts { display: grid; gap: 8px; margin-top: 14px; } .rg-opts.tf { grid-template-columns: 1fr 1fr; }
+.rg-o { min-height: 52px; padding: 10px 14px; border: 0; border-radius: 12px; background: var(--sunk); color: var(--ink); font: 700 1rem/1.35 var(--body); cursor: pointer; box-shadow: inset 0 0 0 1.5px var(--line); }
+.rg-o.right { background: var(--green-soft); box-shadow: inset 0 0 0 2px var(--green); }
+.rg-o.wrong { background: var(--red-soft); box-shadow: inset 0 0 0 2px var(--red); }
+.rg-o[disabled] { cursor: default; } .rg-o[disabled]:not(.right):not(.wrong) { opacity: .55; }
+.rg-fb:empty { display: none; } .rg-fb { margin-top: 14px; }
+.rg-v { margin: 0 0 6px; }
+.rg-why { display: flex; gap: 8px; color: var(--ink2); line-height: 1.55; background: var(--sunk); border-radius: 12px; padding: 10px 12px; margin: 0 0 12px; }
+.rg-why .ic { width: 18px; height: 18px; flex: none; margin-top: 3px; color: var(--amber-ink); }
+.rg-pts { font-weight: 700; color: var(--blue); min-width: 2ch; text-align: center; }
+.rg-kinds, .rg-rules { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 8px; }
+.rg-kinds li, .rg-rules li { display: flex; gap: 10px; align-items: center; background: var(--surface); border-radius: 12px; padding: 10px 14px; box-shadow: var(--sh-1); }
+.rg-kinds .ic { width: 18px; height: 18px; color: var(--blue); flex: none; }
+.rg-step { margin: 4px 0 8px; }
+.back[hidden], [hidden].rowi { display: none !important; }
