@@ -140,7 +140,7 @@ const rich = (s, used) => fxs(annotate(X.esc(s), used));
 const plain = s => fxs(X.esc(s));
 
 function enrich(arg) {
-  if (arg && ENRICH[arg]) return enStation(arg);
+  if (arg && Object.hasOwn(ENRICH, arg)) return enStation(arg);
   const ids = enrichOrder(group()), done = ids.filter(id => enRec(id)?.d).length;
   let k = 0, curSet = false;
   const nodes = ids.map((id, i) => {

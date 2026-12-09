@@ -1240,3 +1240,93 @@ details.toolwhat { display: block; }
 .rg-kinds .ic { width: 18px; height: 18px; color: var(--blue); flex: none; }
 .rg-step { margin: 4px 0 8px; }
 .back[hidden], [hidden].rowi { display: none !important; }
+
+/* ===================================================================== QA: נגישות, מסכים נמוכים, מקלדת פתוחה, ריחוף, הדפסה */
+/* קישור דילוג לתוכן (הלשוניות באות אחרי main ב-DOM, ובמחשב הן בצד) */
+.skip { position: absolute; z-index: 50; inset-inline-start: 12px; top: -60px; padding: 10px 16px; border-radius: 12px; background: var(--blue); color: var(--blue-ink); font-weight: 700; text-decoration: none; }
+.skip:focus { top: calc(8px + env(safe-area-inset-top)); }
+main:focus { outline: none; }
+/* גלילה לשדה: לא מתחת לפס הלשוניות */
+html { scroll-padding-bottom: 110px; }
+/* מקלדת פתוחה: פס הלשוניות מסתיר את השדה – מוסתר כל עוד שדה בפוקוס (וגיבוי JS: body.kb) */
+body:has(:is(input[type=text], input[type=search], input[type=password], input[type=number], input:not([type]), textarea):focus) .tabs, body.kb .tabs { display: none; }
+/* המשוב נגלל לראש המסך – מתחת לפס העליון הדביק, לא מאחוריו */
+.fb { scroll-margin-top: 72px; }
+
+/* חלון הסרטון בטלפון לרוחב: לא גבוה מהמסך, והרוחב נגזר מהגובה (16:9) – כפתור הסגירה תמיד גלוי */
+dialog.vmodal { max-height: 100dvh; width: min(960px, 100%, calc((100dvh - 110px) * 16 / 9)); overflow: auto; }
+.vframe { max-height: calc(100dvh - 110px); }
+@media (max-height: 500px) { .vm-bar { min-height: 48px; padding-block: 4px; } .vm-ext { padding: 6px; } }
+
+/* מסך נמוך (טלפון לרוחב, זום 200%) או טקסט גדול: כפתור התחנה לא דביק, בלי שורת המשנה; "המשך" לא דביק */
+@media (max-height: 500px) {
+  .sticky-go { position: static; }
+  .sticky-go small { display: none; }
+  #nextq { position: static; }
+  .sbar { padding-top: calc(4px + env(safe-area-inset-top)); padding-bottom: 6px; }
+  .tabs a { padding: 4px 0 3px; }
+}
+html.bigtext .sticky-go { position: static; }
+html.bigtext .sticky-go small { display: none; }
+
+/* זום 1.3 ברוחב צר: בלי גלישה לרוחב */
+.jr-head { flex-wrap: wrap; min-width: 0; } .jr-head > div { flex: 1 1 12ch; min-width: 0; } .jr-head h1 { overflow-wrap: anywhere; }
+.me-top { flex-wrap: wrap; min-width: 0; } .me-top h1 { min-width: 0; overflow-wrap: anywhere; }
+.ob-groups { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 640px) { .ob-groups { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.ob-lic, .ob-lic .t { min-width: 0; } .ob-lic small { overflow-wrap: anywhere; }
+
+/* ריחוף (רק במכשירים עם עכבר) */
+@media (hover: hover) {
+  .btn:not([disabled]):hover { filter: brightness(1.07); box-shadow: var(--sh-2); }
+  .btn.ghost:not([disabled]):hover, .btn.quiet:hover { filter: none; background: var(--sunk); }
+  .plate:hover, .hcard:hover { filter: brightness(1.06); box-shadow: var(--sh-2); }
+  .rowi:hover, a.jr-st:hover .jr-lbl { background: var(--sunk); }
+  a.jr-st:hover .jr-n { transform: scale(1.06); }
+  .ans:not(.locked):not(.gated) button[data-k]:not(.sel):hover { box-shadow: var(--sh-1), inset 0 0 0 2px var(--blue); }
+  .lay:hover { background: var(--sunk); box-shadow: inset 0 0 0 1.5px var(--blue); }
+  #nextq:hover { filter: brightness(1.07); }
+  summary:hover { color: var(--blue); }
+  .rg-o:not([disabled]):hover { box-shadow: inset 0 0 0 2px var(--blue); }
+}
+
+/* איור לא גבוה מהמסך (1024×768): "זיהיתי סכנה", כפתורי החנייה ותוצאת ההמחשה נשארים גלויים */
+.hz-svg { max-height: min(62vh, calc(100dvh - 190px)); }
+.pk-svg { max-height: max(240px, calc(100dvh - 420px)); }
+.simcard .viz:not(.sq) { max-height: calc(100dvh - 300px); }
+
+/* מטרות מגע 44px: האזור הלחיץ מורחב בלי לשנות את המראה */
+.finei, .qrep, .fnav-pos, .fp-mark, .cchips button, .rdt, .pk-dots button { position: relative; }
+.finei::after, .qrep::after, .fnav-pos::after, .fp-mark::after, .cchips button::after, .rdt::after, .pk-dots button::before { content: ''; position: absolute; inset: 50% auto auto 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+.cchips button { min-height: 44px; }
+.pk-dots button { width: 32px; height: 44px; } .pk-dots button::after { inset: 18px 12px; } .pk-dots button.on::after { inset: 15px 9px; }
+.fp-st:not(.cur) .fp-mark { width: 44px; height: 44px; }
+
+/* "רמקול" צף בכותרת ממורכזת / בכרטיס הכלל: לא חורג אל הפאנל שמתחתיו */
+.center > .rdc { float: none; display: flex; justify-content: center; margin: 6px auto 0; }
+.concept.static, .center { display: flow-root; }
+
+/* מילון: מונח שנפתח מקישור ישיר */
+.gl-row.hl { background: var(--blue-soft); border-radius: 12px; box-shadow: inset 0 0 0 2px var(--blue); scroll-margin: 90px 0; }
+.gl-row:focus { outline: none; }
+
+/* מסכים רחבים מאוד: הטקסט גדל מעט */
+@media (min-width: 1600px) { html { font-size: clamp(100%, 0.4vw + 94%, 115%); } }
+
+/* הדפסה: בלי ניווט וכפתורים */
+@media print {
+  .tabs, .skip, .sbar, .retbar, .btn, .plate, button, .foot, #toasts, .rdc, .layers, .sticky-go { display: none !important; }
+  #app:has(> nav.tabs) { padding: 0 !important; }
+  main { max-width: none; padding: 0; }
+  details > :not(summary) { display: block; }
+  body { background: #fff; color: #000; }
+}
+/* המחשה: הציור מיד אחרי "איך זה עובד?", התוצאה מתחתיו, והבקרים אחריהם (sims.js מסדר בקרים קודם) */
+#host.simcard:has(> .viz) { display: flex; flex-direction: column; }
+#host.simcard:has(> .viz) > * { order: 3; }
+#host.simcard:has(> .viz) > .howto { order: 0; }
+#host.simcard:has(> .viz) > .howto + p { order: 1; }
+#host.simcard:has(> .viz) > .viz { order: 1; margin-top: 4px; }
+#host.simcard:has(> .viz) > .out { order: 2; }
+#host.simcard:has(> .viz) > button { order: 4; align-self: flex-start; }
+.nobr { white-space: nowrap; }

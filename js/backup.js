@@ -28,6 +28,8 @@ export async function exportBackup(stateObj, pass) {
 export async function readBackup(text, pass) {
   let j;
   try { j = JSON.parse(text); } catch { throw new Error('הקובץ פגום או שאינו קובץ גיבוי של האפליקציה.'); }
+  // "null", מספר או מערך: JSON תקין אבל לא גיבוי
+  if (!j || typeof j !== 'object' || Array.isArray(j)) throw new Error('זה לא קובץ גיבוי של "תאוריה בהבנה".');
   if (j.app !== 'teoria-understanding') throw new Error('זה לא קובץ גיבוי של "תאוריה בהבנה".');
   if (j.enc) {
     if (!pass) throw new Error('הגיבוי מוצפן. הזן את הסיסמה שבחרת בזמן הייצוא.');
@@ -35,6 +37,7 @@ export async function readBackup(text, pass) {
       const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(j.iv) }, await key(pass, unb64(j.salt)), unb64(j.data));
       j = JSON.parse(dec.decode(pt));
     } catch { throw new Error('הסיסמה שגויה, או שהקובץ שונה.'); }
+    if (!j || typeof j !== 'object' || Array.isArray(j)) throw new Error('בקובץ אין נתוני התקדמות תקינים.');
   }
   const s = j.state;
   if (!s || typeof s !== 'object' || typeof s.items !== 'object') throw new Error('בקובץ אין נתוני התקדמות תקינים.');

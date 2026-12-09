@@ -262,3 +262,6 @@ export function annotate(html, used = new Set()) {
   }
   return out.replace(/\u0001(\d+)\u0002/g, (_, i) => slots[+i]);
 }
+
+// מונחי המילון שמופיעים בטקסט (לפי סדר המילון): לקישור ישיר למונח (#glossary/מונח)
+export const termsIn = text => PATTERNS.filter(([, re]) => re.test(String(text))).map(([t]) => t);

@@ -217,9 +217,9 @@ export function numItem(c, all, F, rnd) {
 }
 // איזה כלל חל כאן? מצב קצר מתוך שאלת מאגר של הכלל, ושלוש כותרות כללים
 export function whichItem(c, qs, others, rnd) {
-  // רק שאלה שהכלל הוא הראשי שלה; עדיפות לשאלה שמזכירה מילת מפתח של הכלל
-  const prim = qs.filter(x => x.k[0] === c.id), kw = prim.filter(x => (c.kw || []).some(w => x.q.includes(w)));
-  const q = pickOne(kw.length ? kw : prim, rnd); if (!q) return null;
+  // רק שאלה שהכלל הוא הראשי שלה ושגם מזכירה מילת מפתח שלו בגוף השאלה (תיוג "חזק", לא רק דרך התשובה).
+  // שאלה שנגמרת בנקודתיים ("נהג יורד במורד:") היא חצי משפט – בלי התשובה אין ממנה "מצב" לזהות בו כלל
+  const q = pickOne(qs.filter(x => x.k[0] === c.id && !/[:׃]\s*$/.test(x.q) && (c.kw || []).some(w => x.q.includes(w))), rnd); if (!q) return null;
   const bad = shuf(others.filter(o => o.id !== c.id && !q.k.includes(o.id)), rnd).slice(0, 2);
   if (bad.length < 2) return null;
   return { type: 'which', c: c.id, stem: q.q, opts: shuf([c, ...bad], rnd).map(o => ({ id: o.id, t: o.title })), ans: c.id, why: c.rule, qn: q.n };

@@ -100,6 +100,8 @@ function signUnit(q) {
   return 'sign:info';
 }
 export function unitOf(q) {
+  // u: שיבוץ קבוע במסלול (שאלה שהתיוג שלה תוקן – ההתקדמות השמורה בתחנות לא זזה)
+  if (typeof q.u === 'string' && q.u) return q.u;
   const k = q.k[0];
   if (k === 'sign-logic') return signUnit(q);
   if (k && META[k]) return k;
@@ -175,7 +177,8 @@ export function buildJourney(pool, concepts = []) {
     // כרטיסי כללים: הכללים הנפוצים בתחנה (k[0], ואם חסר – גם k[1])
     // כרטיסים: קודם הכללים הראשיים (k[0]); רק אם יש פחות משניים – גם כלל משני נפוץ
     const c0 = {}, c1 = {};
-    for (const u of us) for (const q of u.qs) q.k.forEach((k, r) => { if (CT[k]) (r === 0 ? c0 : c1)[k] = ((r === 0 ? c0 : c1)[k] || 0) + 1; });
+    // שאלה עם שיבוץ קבוע (u, תיוג שתוקן) לא קובעת את כרטיסי התחנה: שאלה בודדת לא מכניסה כלל זר לתחנה
+    for (const u of us) for (const q of u.qs) if (!q.u) q.k.forEach((k, r) => { if (CT[k]) (r === 0 ? c0 : c1)[k] = ((r === 0 ? c0 : c1)[k] || 0) + 1; });
     const rank = o => Object.entries(o).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(x => x[0]);
     const cs = rank(c0).slice(0, 4);
     for (const k of rank(c1)) { if (cs.length >= 2) break; if (!cs.includes(k) && c1[k] >= 3) cs.push(k); }

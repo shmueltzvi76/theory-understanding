@@ -281,4 +281,6 @@ export function mountTtsSettings(host) {
   const off = onVoices(() => { if (!host.isConnected) return off(); render(); });
   // הגעה מ"כל הגדרות ההקראה" בפאנל המהיר: גוללים לסעיף (אחרי הגלילה לראש של הנתב)
   if (/^#settings\/tts/.test(location.hash)) setTimeout(() => (host.closest('details') || host).scrollIntoView({ block: 'start' }), 60);
+  // הקורא חייב לשחרר את המנוי ביציאה מהמסך (אחרת הוא מחזיק את ה-DOM הישן עד אירוע קולות הבא)
+  return off;
 }

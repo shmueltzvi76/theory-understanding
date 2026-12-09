@@ -192,10 +192,24 @@ export function runScenario(el, sc, done) {
     btn.classList.add('hit'); setTimeout(() => btn.classList.remove('hit'), 160);
     navigator.vibrate?.(15);
   };
-  el.querySelector('.hz-tap').addEventListener('pointerdown', e => { e.preventDefault(); tap(); });
-  // מקלדת (Enter/רווח על הכפתור) – click שמקורו במקלדת הוא בעל detail = 0
-  el.querySelector('.hz-tap').addEventListener('click', e => { if (e.detail === 0) tap(); });
+  const tapBtn = el.querySelector('.hz-tap');
+  tapBtn.addEventListener('pointerdown', e => { e.preventDefault(); tap(); });
+  // מקלדת: רווח או Enter בכל מקום במסך בזמן התרחיש (בלי גלילה של הדף). לחיצה ארוכה לא נספרת שוב.
+  // click מהמקלדת (detail = 0) – רק אם לא כבר נספר כאן (קורא מסך / הפעלה בלי keydown)
+  let keyAt = -1e9;
+  const onKey = e => {
+    if (e.key !== ' ' && e.key !== 'Enter' && e.key !== 'Spacebar') return;
+    if (e.target.closest?.('input,textarea,select,a,summary') ) return;
+    if (e.target.closest?.('button') && e.target !== tapBtn) return;
+    e.preventDefault(); keyAt = performance.now();
+    if (!e.repeat) tap();
+  };
+  document.addEventListener('keydown', onKey);
+  tapBtn.addEventListener('click', e => { if (e.detail === 0 && performance.now() - keyAt > 500) tap(); });
   el.querySelector('.hz-svg').addEventListener('pointerdown', tap);
+  // הפוקוס על הכפתור, והכפתור גלוי (במסך נמוך הוא היה מתחת לקו הגלילה)
+  tapBtn.focus({ preventScroll: true });
+  requestAnimationFrame(() => { if (tapBtn.isConnected && tapBtn.getBoundingClientRect().bottom > innerHeight) tapBtn.scrollIntoView({ block: 'end', behavior: 'auto' }); });
   const frame = now => {
     if (t0 == null) t0 = now;
     const t = (now - t0) / 1000;
@@ -207,7 +221,7 @@ export function runScenario(el, sc, done) {
     raf = requestAnimationFrame(frame);
   };
   const finish = () => {
-    if (ended) return; ended = true; cancelAnimationFrame(raf);
+    if (ended) return; ended = true; cancelAnimationFrame(raf); document.removeEventListener('keydown', onKey);
     const [a, b] = sc.win, early = taps.filter(x => x < a).length, hit = taps.find(x => x >= a && x <= b);
     // כל לחיצה לפני חלון הרמז = ניחוש: מורידה נקודה; 3 ומעלה = 0
     let score = 0, why;
@@ -223,5 +237,5 @@ export function runScenario(el, sc, done) {
     done({ score, why, taps, hit });
   };
   raf = requestAnimationFrame(frame);
-  return () => { ended = true; cancelAnimationFrame(raf); };
+  return () => { ended = true; cancelAnimationFrame(raf); document.removeEventListener('keydown', onKey); };
 }

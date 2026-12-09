@@ -27,7 +27,9 @@ const int = (v, d, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi ? v : d;
 const str = (v, max, re) => typeof v === 'string' && v.length <= max && (!re || re.test(v)) ? v : undefined;
 const bool = v => typeof v === 'boolean' ? v : undefined;
 function plainObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
-const DATE = /^\d{4}-\d{2}-\d{2}$/, DTL = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, HM = /^\d{2}:\d{2}$/, ID = /^[\w-]{1,24}$/;
+// תאריך אמיתי בלבד: "2026-99-99" תואם את התבנית אבל אינו תאריך (Invalid Date במסך)
+const realDay = v => { const [y, m, d] = v.slice(0, 10).split('-').map(Number), t = new Date(Date.UTC(y, m - 1, d)); return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d; };
+const DATE = { test: v => /^\d{4}-\d{2}-\d{2}$/.test(v) && realDay(v) }, DTL = { test: v => /^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/.test(v) && realDay(v) }, HM = /^\d{2}:\d{2}$/, ID = /^[\w-]{1,24}$/;
 const QID = /^e?\d{1,6}$/; // מזהה שאלה: מספר במאגר, או e+מספר בשאלון A3
 const SAFE = k => k !== '__proto__' && k !== 'constructor' && k !== 'prototype';
 const SCALES = ['1', '1.12', '1.25'], GOALS = [15, 30, 50, 80, 120];
@@ -219,9 +221,19 @@ export function retrievability(id, now = Date.now()) {
 }
 export const isMastered = id => (S.items[id]?.box || 0) >= 4;
 
-let S;
-try { S = normalize(JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { S = blank(); }
+let S, raw = null;
+// נתונים שמורים פגומים (למשל JSON קטוע): לא מוחקים בשקט. העותק הגולמי נשמר במפתח נפרד לפני שמתחילים מחדש,
+// והאפליקציה מציגה הודעה עם אפשרות לייצא אותו (corruptRaw)
+const CORRUPT_KEY = KEY + '.corrupt';
+try { raw = localStorage.getItem(KEY); S = normalize(JSON.parse(raw || '{}')); }
+catch { S = blank(); try { if (raw && !localStorage.getItem(CORRUPT_KEY)) localStorage.setItem(CORRUPT_KEY, raw); } catch {} }
 export const state = S;
+export function corruptRaw() { try { return localStorage.getItem(CORRUPT_KEY); } catch { return null; } }
+export function dropCorrupt() { try { localStorage.removeItem(CORRUPT_KEY); } catch {} }
+// שתי לשוניות: לשונית אחרת שמרה – טוענים את המצב שלה לכאן (בלי לשמור), כדי שהשמירה הבאה כאן לא תדרוס אותה
+export function syncFromStorage() {
+  try { const n = normalize(JSON.parse(localStorage.getItem(KEY) || '{}')); for (const k of Object.keys(S)) delete S[k]; Object.assign(S, n); return true; } catch { return false; }
+}
 // שמירה. אחסון מלא: מקצצים את היומנים הגדולים (התנהגות, היסטוריית תשובות) ומנסים שוב;
 // אם עדיין נכשל – מודיעים לאפליקציה (אירוע) כדי שתציג אזהרה קבועה ולא תאבד נתונים בשקט.
 let storageWarned = false;
@@ -259,6 +271,8 @@ export function loadExamDraft(now = Date.now()) {
   // מסלול המבחנים (kind 'trk'): עד 60 שאלות ו-80 דקות (מרתון); cp = מזהה התחנה
   const trk = d.kind === 'trk' && typeof d.cp === 'string' && ID.test(d.cp);
   const ids = Array.isArray(d.ids) && d.ids.length >= 1 && d.ids.length <= (trk ? 60 : 30) && d.ids.every(x => typeof x === 'string' && QID.test(x)) ? d.ids : null;
+  // מבחן מושהה של רישיון אחר: לא מוחקים (חזרה לרישיון ההוא תציע להמשיך אותו)
+  if (ids && Number.isFinite(d.end) && d.lic !== S.license && typeof d.lic === 'string') return null;
   if (!ids || d.lic !== S.license || !Number.isFinite(d.end)) { clearExamDraft(); return null; }
   if (d.end <= now || d.end > now + (trk ? 81 : 41) * 60000) { clearExamDraft(); return null; }
   const n = ids.length, arr = (a, f) => Array.from({ length: n }, (_, k) => f(Array.isArray(a) ? a[k] : undefined));

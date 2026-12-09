@@ -4,6 +4,10 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { conceptsFor } from '../js/knowledge.js';
 
+// תיקוני תיוג (k) משנים את ההסבר ואת משחק הכללים – אבל לא את שיבוץ השאלה לתחנה במסלול:
+// התקדמות שמורה בתחנות נשענת על השיבוץ. u = היחידה במסלול לפני התיקון (journey.js: unitOf)
+const UNIT_FREEZE = {"39":"heavy-definitions","194":"road-parts","199":"row-yield-stop","200":"_law","201":"road-parts","202":"road-parts","341":"rollover","389":"pedestrians","789":"road-parts","988":"drivetrain","1039":"drivetrain","1434":"heavy-ladder","1472":"_law:docs","1587":"cyclists","1737":"pedestrians","1748":"pedestrians"};
+
 const TOPIC = { 'חוקי התנועה': 'law', 'תמרורים': 'signs', 'בטיחות': 'safety', 'הכרת הרכב': 'vehicle' };
 const ent = s => s.replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ');
 const strip = s => ent(s.replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
@@ -33,7 +37,8 @@ function parse(file, bankTagOverride) {
     let L = [...desc.matchAll(/«(.*?)»/g)].map(x => x[1].replace('В', 'B').trim());
     if (bankTagOverride) { L = [bankTagOverride]; t = 'ebike'; }
     const k = conceptsFor(q, a[c], t);
-    out.push({ id: (bankTagOverride ? 'e' : '') + num, n: num, q, a, c, img, t, L, k });
+    const id = (bankTagOverride ? 'e' : '') + num;
+    out.push({ id, n: num, q, a, c, img, t, L, k, ...(Object.hasOwn(UNIT_FREEZE, id) ? { u: UNIT_FREEZE[id] } : {}) });
   }
   return out;
 }
