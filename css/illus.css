@@ -8,10 +8,8 @@
 .tl span { font-weight: 700; font-size: .8rem; }
 .tl span.tl-drive, .tl span.tl-break { color: #fff; }
 .tl span.tl-load { color: #15202C; }
-@media (prefers-color-scheme: dark) {
-  .tl span.tl-drive { background: #1C5FC0 !important; color: #fff; }
-  .tl span.tl-break { color: #06210F; }
-}
+:where([data-scheme=dark]) .tl span.tl-drive { background: #1C5FC0 !important; color: #fff; }
+:where([data-scheme=dark]) .tl span.tl-break { color: #06210F; }
 
 /* מפת הסיבוב סביב הרכב (js/pretrip.js walkSVG): קווי מתאר ומסלול שנראים בשני המצבים */
 .pt-map .pt-body { fill: var(--surface); stroke: var(--mute); stroke-width: 2; }
@@ -19,12 +17,10 @@
 .pt-map .pt-glass { fill: var(--sunk); stroke: none; }
 .pt-map .pt-wheel { fill: var(--ink2); }
 .pt-map .pt-route { fill: none; stroke: #B07D00; stroke-width: 3; stroke-dasharray: 2 7; stroke-linecap: round; stroke-linejoin: round; }
-@media (prefers-color-scheme: dark) {
-  .pt-map .pt-body { fill: #222D3A; }
-  .pt-map .pt-cab { fill: #2A3747; }
-  .pt-map .pt-glass { fill: #121A23; }
-  .pt-map .pt-route { stroke: var(--amber); }
-}
+:where([data-scheme=dark]) .pt-map .pt-body { fill: #222D3A; }
+:where([data-scheme=dark]) .pt-map .pt-cab { fill: #2A3747; }
+:where([data-scheme=dark]) .pt-map .pt-glass { fill: #121A23; }
+:where([data-scheme=dark]) .pt-map .pt-route { stroke: var(--amber); }
 .pt-map .pt-st:not(.cur):not(.done) circle { stroke: var(--mute); }
 
 /* "איך זה עובד" – רמז מקופל, אחיד בהמחשות, בתפיסת סיכונים ובחנייה. לא מכסה את האיור (בזרימה, מעליו). */

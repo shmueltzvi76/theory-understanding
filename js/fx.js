@@ -38,6 +38,8 @@ const SOUNDS = {
 const VIB = { ok: 15, guess: [10, 40, 10], bad: [40, 60, 40], warn: [120, 80, 120], breakt: [60, 60, 60], pass: [30, 50, 30, 50, 120], fail: [200], start: 30 };
 
 export function sfx(name) {
+  // מצב לילה (לפני שינה): בלי צלילים ובלי רטט אוטומטיים
+  if (document.documentElement.dataset.theme === 'night') return;
   if (S().sound !== false) { try { SOUNDS[name]?.(); } catch {} }
   // רטט מותר רק אחרי נגיעה של המשתמש בדף (אחרת הדפדפן חוסם ומדווח שגיאה בקונסול, למשל בסשן שנפתח אחרי רענון)
   const touched = navigator.userActivation ? navigator.userActivation.hasBeenActive : true;

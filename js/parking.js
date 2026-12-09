@@ -232,7 +232,7 @@ export function renderManeuver(el, key, openVideo, group) {
       <button class="pk-btn next" data-step="1" aria-label="השלב הבא">${ic('chevron-left')}</button></div>
     <div class="pk-step" aria-live="polite"></div></div>`;
   const veh = el.querySelector('.pk-veh'), trail = el.querySelector('.pk-trail'), ann = el.querySelector('.pk-ann');
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.theme === 'car'; // "בנסיעה": תנועה מופחתת
   const place = p => veh.setAttribute('transform', `translate(${f(px(p.x))} ${f(px(p.y))}) rotate(${f(p.r)})`);
   const draw = (animate = true) => {
     cancelAnimationFrame(raf);

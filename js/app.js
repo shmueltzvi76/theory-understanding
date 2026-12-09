@@ -1,5 +1,5 @@
 import { CONCEPTS, PRINCIPLES, TOPICS, LICENSES, GROUP_NAMES, MISCONCEPTIONS, diagnose, findMisconceptions, wordDiff } from './knowledge.js';
-import { state, save, reset, replaceState, corruptRaw, dropCorrupt, syncFromStorage, record, recordMis, passProbability, masteryOf, logAttempt, retrievability, streakNow, saveExamDraft, loadExamDraft, clearExamDraft, isMastered } from './store.js';
+import { state, save, reset, replaceState, corruptRaw, dropCorrupt, syncFromStorage, record, recordMis, passProbability, masteryOf, logAttempt, retrievability, streakNow, saveExamDraft, loadExamDraft, clearExamDraft, isMastered, THEMES } from './store.js';
 import { GLOSSARY, DEEP, annotate, termsIn } from './deep.js';
 import { analyzeBehavior, MIN_SAMPLE } from './insight.js';
 import { gradeFreeText } from './freetext.js';
@@ -186,7 +186,7 @@ function onboarding() {
 function home() {
   const L = lic(), o = jOverview(), draft = loadExamDraft(), name = state.profile?.name;
   const h = new Date().getHours(), hi = h < 5 ? 'לילה טוב' : h < 12 ? 'בוקר טוב' : h < 17 ? 'צהריים טובים' : 'ערב טוב';
-  const m = view(`<header class="hi"><h1>${hi}${name ? `, ${esc(name)}` : ''}</h1><p class="sub">${ic(GROUP_IC[L.group])} רישיון ${esc(L.name)}</p></header>
+  const m = view(`<header class="hi">${themeBtn()}<h1>${hi}${name ? `, ${esc(name)}` : ''}</h1><p class="sub">${ic(GROUP_IC[L.group])} רישיון ${esc(L.name)}</p></header>
     ${homeCard(o)}
     ${draft ? resumeRow(draft) : examStepRow(o)}
     ${(o.ss.some(x => x.s.done) || (state.ui.opens || 0) >= 3) ? installSlot('home') : ''}`, true, false);
@@ -235,8 +235,8 @@ function resumePlate(d) {
 }
 
 // ---------------------------------------------------------------- "מה שכבר רכשת" (#acquired)
-// מה נחשב "רכשת": מונח שסימנת "הבנתי" (או שנפתח בחלונית ונקרא) · כלל שסימנת / עברת את המשחק שלו / שולט בו 70%+ ·
-// מספר שסימנת או ששאלתו נשלטה · תחנת העשרה שסימנת (או 3/3 בבדיקה העצמית) · כלי שהשתמשת בו · שאלה שנשלטה (FSRS).
+// מה נחשב "רכשת": מונח שסימנת "הבנתי" (או שנפתח בחלונית ונקרא) · כלל שסימנת / עברת את המשחק שלו / אתה כבר יודע 70%+ ממנו ·
+// מספר שסימנת או שאת השאלה שלו אתה כבר יודע · תחנת העשרה שסימנת (או 3/3 בבדיקה העצמית) · כלי שהשתמשת בו · שאלה שאתה כבר יודע (FSRS).
 // בכל רשימה: מה שעוד לא רכשת קודם, ומה שרכשת מקופל בשורה אחת בסוף: "כבר רכשת (N)"
 const acq = () => { const a = state.acq && typeof state.acq === 'object' ? state.acq : (state.acq = {}); a.g ||= []; a.n ||= []; a.t ||= []; return a; };
 const ACQ_TOOL = k => /^(sim|hazard):/.test(k) || k === 'parking' || k === 'pretrip'; // "כלים" במרכז (המילון/המספרים/ההעשרה – קטגוריות משלהם)
@@ -252,7 +252,7 @@ function setAcq(k, id, on) {
   else if (k === 'g' || k === 'n' || k === 't') { const a = acq()[k], i = a.indexOf(id); if (on && i < 0) a.push(id); if (!on && i >= 0) a.splice(i, 1); }
   save();
 }
-// ✓ קטן: מסמן/מבטל. auto = נרכש מעצמו (שליטה בשאלות) – לחיצה רק מסבירה
+// ✓ קטן: מסמן/מבטל. auto = נרכש מעצמו (שאלות שאתה כבר יודע) – לחיצה רק מסבירה
 const togIn = on => `${ic(on ? 'circle-check' : 'circle')}<span>${on ? 'רכשתי' : 'הבנתי'}</span>`;
 const togLbl = (on, name) => on ? `רכשת: ${name}. לחיצה מבטלת` : `סמן שהבנתי: ${name}`;
 const acqTog = (k, id, on, name, auto = false, rr = false) => `<button class="acq-tog" type="button" data-acq="${k}" data-id="${esc(id)}" aria-pressed="${on}"${auto ? ' data-auto="1"' : ''}${rr ? ' data-rr="1"' : ''} aria-label="${esc(togLbl(on, name))}">${togIn(on)}</button>`;
@@ -299,16 +299,16 @@ function acquired() {
   const mq = P.filter(q => isMastered(q.id)), byT = {}; P.forEach(q => { const r = byT[q.t] ||= { n: 0, m: 0 }; r.n++; if (isMastered(q.id)) r.m++; });
   const total = terms.length + rules.length + nums.length + en.length + tools.length;
   view(`<a href="#more" class="back">${ic('chevron-right')} עוד</a><h1>מה שכבר רכשת</h1>
-    <p class="sub">מה שסימנת שהבנת, או שכבר שולט בו. לחיצה על פריט פותחת אותו.</p>
-    <div class="stat3 panel acq-sum"><div><b class="num">${total}</b><small>מונחים, כללים ועוד</small></div><div><b class="num">${mq.length}</b><small>שאלות שנשלטו</small></div><div><b class="num"><bdi>${rules.length}/${focusConcepts().length}</bdi></b><small>כללים</small></div></div>
+    <p class="sub">מה שסימנת שהבנת, או שאתה כבר יודע. לחיצה על פריט פותחת אותו.</p>
+    <div class="stat3 panel acq-sum"><div><b class="num">${total}</b><small>מונחים, כללים ועוד</small></div><div><b class="num">${mq.length}</b><small>שאלות שאתה כבר יודע</small></div><div><b class="num"><bdi>${rules.length}/${focusConcepts().length}</bdi></b><small>כללים</small></div></div>
     ${total || mq.length ? '' : `<div class="panel tint-blue acq-empty">${ic('info')}<p>עוד אין כאן כלום. בכל רשימה (מילון, כללים, מספרים) יש ${ic('circle', 'inl')} ליד כל פריט: מסמנים "הבנתי", והוא עובר לכאן, ולא מפריע ברשימה.</p></div>`}
     ${sec('כללים', rules.length, rules.map(x => item(`#concept/${x.c.id}`, topicSg(x.c.topic), esc(x.c.title), x.marked ? '' : `שליטה ${pct(x.ms)}`, acqTog('c', x.c.id, true, x.c.title, !x.marked, true))))}
     ${sec('מונחים', terms.length, terms.map(t => item(`#glossary/${encodeURIComponent(t)}`, sg('square', 'book-open'), esc(t), '', acqTog('g', t, true, t, false, true))))}
     ${sec('מספרים', nums.length, nums.map(q => item(`#numbers/${q.id}`, sg('square', 'hash'), esc(q.a[q.c]), esc(q.q), acqTog('n', q.id, true, q.a[q.c], !A.n.includes(q.id), true))))}
     ${sec('העשרה', en.length, en.map(id => item(`#enrich/${id}`, sg('circle', 'sparkles'), esc(ENRICH_T(id)), '', acqTog('e', id, true, ENRICH_T(id), false, true))))}
     ${sec('כלים', tools.length, tools.map(k => item(TOOLS[k].href, sg('circle', TOOLS[k].icon), esc(TOOLS[k].t), k.startsWith('hazard:') && best[k.slice(7)] != null ? `הכי טוב: ${nn(best[k.slice(7)])}/5` : '', acqTog('t', k, true, TOOLS[k].t, false, true))))}
-    ${mq.length ? `<h2 class="acq-h">שאלות שנשלטו <small class="mute num">${mq.length}</small></h2><p class="hint">שאלה נשלטת כשענית עליה נכון כמה פעמים, במרווחים של ימים. אין צורך לעבור עליהן שוב, אבל אפשר.</p>
-      <div class="rows">${Object.keys(TOPICS).filter(t => byT[t]?.m).map(t => `<a class="rowi" href="#practice/topic:${t}">${topicSg(t)}<span class="t"><b>${TOPICS[t].title}</b><small><bdi>${byT[t].m}/${byT[t].n}</bdi> נשלטו · לתרגל את הנושא</small><span class="meter green"><i style="width:${pct(byT[t].m / byT[t].n)}"></i></span></span>${ic('chevron-left', 'chev')}</a>`).join('')}</div>` : ''}`);
+    ${mq.length ? `<h2 class="acq-h">שאלות שאתה כבר יודע <small class="mute num">${mq.length}</small></h2><p class="hint">שאלה נחשבת ידועה כשענית עליה נכון כמה פעמים, במרווחים של ימים. אין צורך לעבור עליהן שוב, אבל אפשר.</p>
+      <div class="rows">${Object.keys(TOPICS).filter(t => byT[t]?.m).map(t => `<a class="rowi" href="#practice/topic:${t}">${topicSg(t)}<span class="t"><b>${TOPICS[t].title}</b><small><bdi>${byT[t].m}/${byT[t].n}</bdi> כבר ידועות · לתרגל את הנושא</small><span class="meter green"><i style="width:${pct(byT[t].m / byT[t].n)}"></i></span></span>${ic('chevron-left', 'chev')}</a>`).join('')}</div>` : ''}`);
 }
 const ENRICH_T = id => own(ENRICH, id)?.title || id;
 Object.assign(routes, { acquired });
@@ -683,8 +683,10 @@ function siblingOf(q, avoid) {
 // ---------------------------------------------------------------- question widget
 // restore: { chosen, conf, order } – שאלה שכבר נענתה (חזרה מכלי): מציגים את אותו משוב באותו סדר אפשרויות, בלי לרשום שוב
 // onFinish(r): נקרא ברגע המענה (לפני "המשך") – כך התשובה נרשמת גם אם יוצאים מהמשוב לכלי
-function ask(el, q, { mode, onDone, onFinish, isTransfer, preset, pos, track, write, audio, guardMs = 0, restore }) {
+// notes: הערות מתחת לתמונה במבחן – 'show' / 'first' (עם שורת הסבר) / 'hide'. בתרגול ובתחנות תמיד מוצגות
+function ask(el, q, { mode, onDone, onFinish, isTransfer, preset, pos, track, write, audio, guardMs = 0, restore, notes }) {
   const exam = mode === 'exam';
+  notes = exam && notes ? notes : 'show';
   if (exam || !validRestore(restore)) restore = null;
   const order = restore ? restore.order.slice() : shuffle([0, 1, 2, 3]);
   write = !!write && !exam && !restore;
@@ -696,7 +698,7 @@ function ask(el, q, { mode, onDone, onFinish, isTransfer, preset, pos, track, wr
     ${isTransfer ? `<div class="tag">${ic('refresh-cw')} בדיקת העברה: אותו כלל, שאלה אחרת</div>` : ''}
     <div class="meta"><span>${topicSg(q.t)} ${TOPICS[q.t].title}</span><span class="num ${exam ? 'vh' : ''}">שאלה ${q.n} במאגר</span>${!audio ? sayBtn('הקראת השאלה והתשובות', { target: '.qt, .ans', bcls: 'ttsb' }) : ''}${exam ? '' : reportLink(q)}</div>
     <h2 class="qt" id="qt-${q.id}">${annotate(esc(q.q))}</h2>
-    ${q.img ? `<img class="qimg" src="${q.img}" alt="תמונה לשאלה ${q.n}" loading="eager" decoding="async">${imgRoleHTML(q)}` : ''}
+    ${q.img ? `<img class="qimg" src="${q.img}" alt="תמונה לשאלה ${q.n}" loading="eager" decoding="async">${imgRoleHTML(q, notes)}` : ''}
     ${write ? `<div class="think write"><p>${ic('pencil-line')}<span><b>כתוב את התשובה במילים שלך.</b> משפט קצר מספיק. חשוב לדייק בפרטים שמכריעים: מספרים, ו"מותר" מול "אסור".</span></p>
       <textarea id="wtxt" rows="3" placeholder="התשובה שלי…" aria-label="התשובה שלך"></textarea>
       <div class="duo"><button class="btn" id="wcheck">${ic('check')} בדוק</button><button class="btn ghost" id="reveal">${ic('eye')} הצג אפשרויות</button></div></div>`
@@ -706,7 +708,7 @@ function ask(el, q, { mode, onDone, onFinish, isTransfer, preset, pos, track, wr
     <ol class="ans ${think ? 'hidden' : ''} ${audio ? 'audio' : ''}" aria-labelledby="qt-${q.id}">${order.map((k, j) => `<li><button data-k="${k}"><span class="l" data-read-text="אפשרות ${'אבגד'[j]}.">${'אבגד'[j]}</span><span>${esc(q.a[k])}</span><span class="mk"></span></button>${audio ? `<button class="say" type="button" data-say="${j}" aria-label="הקראת אפשרות ${'אבגד'[j]}">${ic('volume-2')}</button>` : ''}</li>`).join('')}</ol>
     <div class="fb" aria-live="polite" data-read-scope></div></article>`;
   // תפקיד התמונה עוד לא נטען (פעם ראשונה): מוסיפים את ההערה כשהקובץ מגיע, אם השאלה עדיין על המסך
-  if (q.img && !el.querySelector('.imgrole')) prefetchImgRoles().then(() => { const im = el.querySelector('.qimg'); if (im && el.isConnected && el.querySelector(`#qt-${CSS.escape(q.id)}`) && !el.querySelector('.imgrole')) im.insertAdjacentHTML('afterend', imgRoleHTML(q)); });
+  if (q.img && notes !== 'hide' && !el.querySelector('.imgrole')) prefetchImgRoles().then(() => { const im = el.querySelector('.qimg'); if (im && el.isConnected && el.querySelector(`#qt-${CSS.escape(q.id)}`) && !el.querySelector('.imgrole')) im.insertAdjacentHTML('afterend', imgRoleHTML(q, notes)); });
   // תמונה שלא נטענה: מציגים הודעה, והתשובה לא תיספר (בלי התמונה השאלה לא הוגנת)
   let imgBad = false;
   const img = el.querySelector('.qimg');
@@ -838,10 +840,18 @@ const focusFree = () => { const a = document.activeElement; return !a || a === d
 const REPORT_TO = 'shmueltzvi76@gmail.com';
 const reportLink = q => `<a class="qrep" href="${reportHref(q)}">${ic('flag')}<span>דווח על בעיה בשאלה</span></a>`;
 // הערה עדינה מתחת לתמונה (data/imgrole.json): "רקע" – התמונה רק ממחישה; "מרכזית" – התשובה בתמונה. גם במבחן: אותן תמונות במבחן הרשמי
-function imgRoleHTML(q) {
-  const r = q.img && imgRoleFor(q.id); if (!r) return '';
-  return r.r === 'central' ? `<p class="imgrole central">${ic('eye')}<span>התשובה בתמונה – הסתכל היטב</span></p>`
-    : `<p class="imgrole">${ic('info')}<span>${esc(r.note || 'התמונה רק ממחישה את המצב – ענה לפי השאלה')}</span></p>`;
+// במבחן האמיתי אין הערות: ההגדרה "הערות מתחת לתמונות" קובעת אם מוצגות במבחן (examNotes)
+function imgRoleHTML(q, notes = 'show') {
+  const r = notes !== 'hide' && q.img && imgRoleFor(q.id); if (!r) return '';
+  const x = notes === 'first' ? '<small class="imgrole-x">ההערות יופיעו רק במבחנים הראשונים – במבחן האמיתי אין אותן</small>' : '';
+  return r.r === 'central' ? `<p class="imgrole central">${ic('eye')}<span>התשובה בתמונה – הסתכל היטב${x}</span></p>`
+    : `<p class="imgrole">${ic('info')}<span>${esc(r.note || 'התמונה רק ממחישה את המצב – ענה לפי השאלה')}${x}</span></p>`;
+}
+// אוטומטי: ההערות מוצגות רק ב-3 המבחנים המלאים הראשונים של הלומד; מהרביעי – כמו במבחן האמיתי
+const NOTES_FREE_EXAMS = 3;
+function examNotes() {
+  const m = state.settings.imgNotes || 'auto';
+  return m === 'always' ? 'show' : m === 'practice' ? 'hide' : state.exams.length < NOTES_FREE_EXAMS ? 'first' : 'hide';
 }
 function reportHref(q) {
   const body = [`מספר שאלה במאגר: ${q.n}`, `מזהה: ${q.id}`, `רישיון: ${lic()?.name || ''} (${state.license || ''})`, q.img ? `תמונה: ${q.img}` : '', '',
@@ -1039,6 +1049,9 @@ function runExam(qs, opt = {}) {
   const ans = R ? R.ans.slice() : new Array(qs.length).fill(null), flags = R ? R.flags.slice() : new Array(qs.length).fill(false);
   // opt.minutes / opt.kind / opt.cp / opt.onResult / opt.review: בוחן שבועי (מאגר ואורך מותאמים, לא נרשם כמבחן מלא)
   const end = R ? R.end : Date.now() + (opt.minutes || 40) * 60000, kind = opt.kind || (opt.after ? 'eve' : 'exam');
+  const notes = examNotes();
+  // אוטומטי, מהמבחן המלא הרביעי: הודעה חד-פעמית שההערות ירדו
+  if (!R && (state.settings.imgNotes || 'auto') === 'auto' && notes === 'hide' && !state.ui.noteGone) { state.ui.noteGone = 1; save(); toast('מעכשיו המבחנים בלי הערות – כמו במבחן האמיתי', 'info', 5000); }
   // מעקב התנהגות במבחן: זמן מצטבר לשאלה, מספר ביקורים, היסטוריית בחירות (כולל חזרה ושינוי)
   const tr = qs.map(() => ({ ms: 0, visits: 0, picks: [] }));
   let cur = null;
@@ -1078,7 +1091,7 @@ function runExam(qs, opt = {}) {
       <button class="btn wide" id="fin" style="min-height:52px">${ic('flag')} הגשת המבחן</button><p class="hint" id="finmsg"></p>`, false, false);
     enter(i);
     mm.querySelector('.dotsd').addEventListener('toggle', e => { dotsOpen = e.target.open; });
-    ask(mm.querySelector('#qbox'), qs[i], { mode: 'exam', audio: !!opt.audio, preset: ans[i], guardMs: autoAdvanced ? 350 : 0, track: k => tr[i].picks.push(k),
+    ask(mm.querySelector('#qbox'), qs[i], { mode: 'exam', notes, audio: !!opt.audio, preset: ans[i], guardMs: autoAdvanced ? 350 : 0, track: k => tr[i].picks.push(k),
       onDone: r => { ans[i] = r.chosen; let adv = false; if (i < qs.length - 1) { i++; auto = true; adv = true; } persist(); render(adv); } });
     const jump = k => { i = k; persist(); render(); };
     mm.querySelectorAll('.dots button, .flaglist button').forEach(b => b.onclick = () => { dotsOpen = false; jump(+b.dataset.i); });
@@ -1488,7 +1501,7 @@ function station(arg) {
     ${step(!s.started, s.started, 'lightbulb', 'מה לומדים בתחנה', cs.length ? `${plural(cs.length, 'כלל אחד', 'כללים')}, למטה` : 'טיפים לנושא, למטה')}
     ${step(!learnOk, learnOk, 'list-checks', 'סבב לימוד', `נענו <bdi>${s.answered}/${s.total}</bdi> · ${s.parts === 1 ? 'חלק אחד' : `${s.parts} חלקים`} של כ-${PART} שאלות + חזרות`)}
     ${step(s.phase === 'fix', learnOk && !s.wrong, 'refresh-cw', 'סבב תיקון', s.missed ? `${plural(s.missed, 'טעות אחת', 'טעויות')} · ${s.wrong ? `${s.wrong} עוד לתקן` : 'כולן תוקנו'}` : 'כל טעות חוזרת עד שתענה עליה נכון')}
-    ${step(false, s.done, 'trophy', 'סיכום', s.done ? 'התחנה הושלמה' : 'מה שולט ומה עוד חלש')}</ol>`;
+    ${step(false, s.done, 'trophy', 'סיכום', s.done ? 'התחנה הושלמה' : 'מה אתה כבר יודע ומה עוד חלש')}</ol>`;
   const plate = s.done ? (nx ? `<a class="plate" href="#station/${n + 1}">${ic('milestone')}<span><b>התחנה הבאה: ${esc(nx.title)}</b><small>תחנה ${n + 1}</small></span>${ic('chevron-left')}</a>`
       : `<a class="plate green" href="#exammap">${ic('flag')}<span><b>למבחנים</b><small>סיימת את כל התחנות</small></span>${ic('chevron-left')}</a>`)
     : `<button class="plate sticky-go" id="go" type="button">${ic('play')}<span><b>${s.phase === 'new' ? (cs.length ? 'הבנתי, לשאלות' : 'להתחיל את התחנה') : s.phase === 'fix' ? 'לסבב התיקון' : `להמשיך: חלק ${s.part} מתוך ${s.parts}`}</b>
@@ -1595,7 +1608,7 @@ function fixRound(n, p) {
   runSession(qs, { mode: 'practice', title: `תחנה ${n} · סבב תיקון`, back: `#station/${n}`, noTransfer: true, ret: { href: `#station/${n}/go`, label: `חזרה לתחנה ${n} · סבב תיקון` }, pend: 'fix', restore: pq ? p : null, onAnswer: r => stMark(n, r, true),
     onEnd: () => (stStat(journey().stations[n - 1]).wrong ? fixIntro(n) : stationSummary(n, true)) });
 }
-// (ה) סיכום: מה שולט (≥80% בניסיון הראשון), מה עוד חלש, והתחנה הבאה
+// (ה) סיכום: מה אתה כבר יודע (≥80% בניסיון הראשון), מה עוד חלש, והתחנה הבאה
 function stationSummary(n, fresh, played) {
   const j = journey(), st = j.stations[n - 1], s = stStat(st), miss = new Set(stRec(n)?.m || []), nx = j.stations[n];
   // רגע לפני הסיכום: משחק כללים של 30 שניות על כללי מסלול הכללים שבתחנה (פעם אחת, אפשר לדלג)
@@ -1613,7 +1626,7 @@ function stationSummary(n, fresh, played) {
   view(`<a href="#map" class="back">${ic('chevron-right')} המסלול</a>
     <div class="center">${sg(s.done ? 'green' : 'amber', s.done ? 'trophy' : 'clock', 'lg')}<h1>${s.done ? `תחנה ${n} הושלמה` : `תחנה ${n} עוד לא הושלמה`}</h1><p class="lede" style="margin-inline:auto">${esc(st.title)}</p>${sayBtn('הקראת הסיכום', { target: 'main .center h1, main .center .lede, main .stat3, main h2, main .rows .t, main .jr-soft' })}</div>
     <section class="panel"><div class="stat3"><div><b>${pct(s.firstTry)}</b><small>נכון בניסיון הראשון</small></div><div><b>${Math.max(0, s.fixedMain)}</b><small>טעויות שתוקנו</small></div><div><b class="${s.wrong ? 'badt' : ''}">${s.wrong}</b><small>עוד לתקן בתחנה</small></div></div></section>
-    ${good.length ? `<h2>מה כבר שולט</h2><div class="rows">${good.map(r => row(r, false)).join('')}</div>` : ''}
+    ${good.length ? `<h2>מה אתה כבר יודע</h2><div class="rows">${good.map(r => row(r, false)).join('')}</div>` : ''}
     ${weak.length ? `<h2>מה עוד חלש</h2><p class="hint">השאלות האלה יחזרו בחזרות לפי הזמן שנקבע להן בזיכרון (בחימום של תחנה או בתרגול החופשי), לא מיד.</p><div class="rows">${weak.map(r => row(r, true)).join('')}</div>` : ''}
     ${weekEnd ? `<a class="panel tint-amber jr-soft" href="#exammap/w${st.week}">${sg('amber', 'list-checks')}<span><b>סיימת את שבוע ${st.week}</b><br><small>עכשיו: בוחן שבוע ${st.week} קצר, שאלות מתחנות השבוע בתנאי מבחן.</small></span></a>` : ''}
     ${!s.done ? `<a class="plate" href="#station/${n}">${ic('play')}<span><b>להשלים את התחנה</b><small>${s.wrong ? `סבב תיקון: ${plural(s.wrong, 'שאלה אחת', 'שאלות')}` : `נענו ${s.answered}/${s.total}`}</small></span>${ic('chevron-left')}</a>`
@@ -1749,7 +1762,7 @@ const setOpen = new Set(['learn']);
 function settings(arg) {
   // #settings/tts (מחלון ההקראה) או #settings/<קבוצה>: פותחים את הקבוצה הזו
   const want = arg === 'tts' ? 'read' : arg;
-  if (['learn', 'read', 'sound', 'data', 'about'].includes(want)) setOpen.add(want);
+  if (['learn', 'display', 'read', 'sound', 'data', 'about'].includes(want)) setOpen.add(want);
   const st = state.settings;
   const ns = notifState();
   const nsText = { granted: 'פעיל', denied: 'חסום בדפדפן', default: 'לא הופעל', unsupported: 'לא נתמך במכשיר' }[ns];
@@ -1764,7 +1777,11 @@ function settings(arg) {
       ${sw('wm', !!st.writeMode, 'לכתוב את התשובה', 'במקום לבחור, כותבים במילים שלך, והאפליקציה בודקת.')}
       ${sw('rd', !!st.readDelay, 'לקרוא עד הסוף', 'התשובות נפתחות רק אחרי 3 שניות. למי שממהר לענות.')}
       ${sw('ft', st.focusTimer !== false, 'תזכורת הפסקה', 'אחרי 25 דקות ברצף: צליל והודעה לעשות הפסקה.')}
-    </section>`)}
+    </section>
+    <section class="panel"><div class="tog" style="padding-bottom:0"><span><b id="inl">הערות מתחת לתמונות</b><small>במבחן האמיתי אין הערות. באוטומטי: בתרגול תמיד, ובמבחנים רק ב-3 הראשונים.</small></span></div>
+      <div class="seg" role="radiogroup" aria-labelledby="inl">${[['always', 'תמיד'], ['practice', 'רק בתרגול'], ['auto', 'אוטומטי']].map(([v, t]) => { const on = (st.imgNotes || 'auto') === v; return `<button type="button" role="radio" data-imgnotes="${v}" aria-checked="${on}" class="${on ? 'on' : ''}">${t}</button>`; }).join('')}</div></section>`)}
+    ${sec('display', 'sun-moon', 'מצב תצוגה', `<section class="panel"><div class="seg thm-seg" role="radiogroup" aria-label="מצב תצוגה">${Object.entries(THEME_UI).map(([k, [i, t]]) => { const on = themeNow() === k; return `<button type="button" role="radio" data-theme-set="${k}" aria-checked="${on}" class="${on ? 'on' : ''}">${ic(i)}<span>${t}</span></button>`; }).join('')}</div>
+      <p class="hint">${esc(THEME_UI[themeNow()][2])}.${themeNow() === 'car' ? ' רק כנוסע – לא לימוד בזמן נהיגה.' : ''} אפשר להחליף גם מהכפתור ${ic(THEME_UI[themeNow()][0], 'inl')} בראש מסך הבית.</p></section>`)}
     ${sec('read', 'volume-2', 'הקראה בקול', `<section class="panel" id="rdset"></section>`)}
     ${sec('sound', 'bell', 'צלילים ותזכורות', `
     <section class="panel">
@@ -1802,6 +1819,8 @@ function settings(arg) {
   // אילו קבוצות פתוחות: נשמר לאורך הביקור (המסך מצויר מחדש אחרי חלק מהפעולות)
   m.querySelectorAll('details.set-sec').forEach(d => d.addEventListener('toggle', () => { d.open ? setOpen.add(d.dataset.sec) : setOpen.delete(d.dataset.sec); }));
   const bind = (id, fn) => m.querySelector('#' + id)?.addEventListener('change', e => { fn(e.target.checked); save(); });
+  m.querySelectorAll('[data-imgnotes]').forEach(b => b.onclick = () => { st.imgNotes = b.dataset.imgnotes; save(); settings(); app.querySelector(`[data-imgnotes="${b.dataset.imgnotes}"]`)?.focus(); });
+  m.querySelectorAll('[data-theme-set]').forEach(b => b.onclick = () => { setTheme(b.dataset.themeSet); settings(); app.querySelector(`[data-theme-set="${b.dataset.themeSet}"]`)?.focus(); });
   bind('tf', v => st.thinkFirst = v); bind('cf', v => st.confidence = v); bind('ft', v => st.focusTimer = v); bind('rd', v => st.readDelay = v); bind('wm', v => st.writeMode = v);
   bind('snd', v => { st.sound = v; if (v) sfx('ok'); }); bind('vib', v => { st.vibrate = v; if (v) navigator.vibrate?.(30); });
   m.querySelector('#vol').addEventListener('change', e => { st.volume = +e.target.value; save(); sfx('ok'); });
@@ -1838,7 +1857,7 @@ function settings(arg) {
   const resetImport = (msg = '') => { pendingImport = null; bimp.innerHTML = bimpHTML; bimp.style.color = ''; bconf.hidden = true; bconf.innerHTML = ''; bmsg.textContent = msg; };
   bimp.onclick = () => {
     if (!pendingImport) return bfile.click();
-    replaceState(pendingImport); pendingImport = null; applyScale(); toast('ההתקדמות שוחזרה מהגיבוי.'); go('#home');
+    replaceState(pendingImport); pendingImport = null; applyTheme(); toast('ההתקדמות שוחזרה מהגיבוי.'); go('#home');
   };
   bfile.onchange = async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -1878,7 +1897,7 @@ function more() {
   const glN = A.g.filter(t => own(GLOSSARY, t)).length, numP = P.filter(isNumQ), numN = numP.filter(q => numDone(q.id)).length;
   const fc = focusConcepts(), lN = fc.filter(c => cDone(c, P).done).length, en = enrichOrder(L.group), enN = en.filter(id => state.tracks?.en?.[id]?.d).length;
   const acqN = glN + lN + numN + enN + A.t.filter(k => ACQ_TOOL(k) && TOOLS[k] && toolOk(k, ctx)).length;
-  view(`<h1>עוד</h1><p class="sub">כל הכלים במקום אחד</p>
+  view(`${themeBtn()}<h1>עוד</h1><p class="sub">כל הכלים במקום אחד</p>
     ${sec('h-learn', 'ללמוד', [
       row('#practice', 'circle', 'play', 'תרגול חופשי', due ? `<span class="badge">${due}</span>` : ''),
       f.rows.length ? row('#focus', 'circle', 'route', 'מסלול הכללים', `<bdi>${f.done}/${f.rows.length}</bdi>`) : '',
@@ -2129,7 +2148,7 @@ function examday() {
     const ph = [['in', 'שאיפה'], ['hold', 'עצירה'], ['out', 'נשיפה'], ['hold2', 'עצירה']]; let n = 0;
     const step = () => {
       if (n >= 16) { stopBr(); m.querySelector('#brgo').innerHTML = `${ic('wind')} עוד סבב`; sfx('done'); return; }
-      const [cls, t] = ph[n % 4]; m.querySelector('#br').className = 'br-circle ' + cls; m.querySelector('#brt').textContent = t; navigator.vibrate?.(20);
+      const [cls, t] = ph[n % 4]; m.querySelector('#br').className = 'br-circle ' + cls; m.querySelector('#brt').textContent = t; if (document.documentElement.dataset.theme !== 'night') navigator.vibrate?.(20);
       n++; tm = setTimeout(step, 4000);
     };
     step();
@@ -2314,7 +2333,7 @@ function me() {
     <div class="me-top"><h1>ההתקדמות שלי</h1><a class="guide-sign" href="#exammap">${sign}</a></div>
     <div class="road-caption"><span>סיכוי לעבור ${passChance(pp)}${fine('data', '')}</span><span>נראו <b class="num">${S.seen}</b>/${S.P.length}</span><span>רצף <b class="num">${S.streak}</b> ימים</span></div>
     <a class="plate green" href="#share" style="margin-top:14px">${ic('trophy')}<span><b>כרטיס ההתקדמות שלי</b><small>תמונה לשיתוף עם המשפחה</small></span></a>
-    <a class="plate outline" href="#acquired" style="margin-top:10px">${ic('circle-check')}<span><b>מה שכבר רכשת</b><small>מונחים, כללים, מספרים, העשרה, כלים ושאלות שנשלטו</small></span>${ic('chevron-left')}</a>
+    <a class="plate outline" href="#acquired" style="margin-top:10px">${ic('circle-check')}<span><b>מה שכבר רכשת</b><small>מונחים, כללים, מספרים, העשרה, כלים ושאלות שאתה כבר יודע</small></span>${ic('chevron-left')}</a>
     <h2>פרטים</h2>
     <section class="panel">
       <label class="tog"><span><b>שם</b><small>יופיע בבית ובכרטיס ההתקדמות</small></span><input type="text" id="pname" value="${esc(pr.name || '')}" maxlength="24" placeholder="השם שלך" class="field"></label>
@@ -2332,7 +2351,7 @@ function me() {
       <div class="tile"><b class="num">${S.answered}</b><small>תשובות</small></div>
       <div class="tile"><b class="num">${pct(S.acc)}</b><small>דיוק כולל</small></div>
       <div class="tile"><b class="num">${S.acc7 == null ? '—' : pct(S.acc7)}</b><small>דיוק ב-7 ימים</small></div>
-      <div class="tile"><b class="num">${S.mastered}</b><small>שאלות שנשלטו</small></div>
+      <div class="tile"><b class="num">${S.mastered}</b><small>שאלות שאתה כבר יודע</small></div>
       <div class="tile"><b class="num">${S.seen}/${S.P.length}</b><small>כיסוי המאגר</small></div>
       <div class="tile"><b class="num">${S.minutes}</b><small>דקות לימוד</small></div>
       <div class="tile"><b class="num">${S.days}</b><small>ימי לימוד</small></div>
@@ -2364,16 +2383,44 @@ function me() {
   m.querySelector('#tsize').addEventListener('change', e => { pr.scale = e.target.value; save(); applyScale(); });
 }
 // רק הגדלים שבתפריט (ערך משובש מגיבוי לא יכול להגדיל את הטקסט עד מסך ריק)
+// מצב "בנסיעה": כל הטקסט פי 1.15 (מעל גודל הטקסט שנבחר)
 function applyScale() {
-  const v = +state.profile?.scale, h = document.documentElement; h.style.fontSize = ([1, 1.12, 1.25].includes(v) ? v * 100 : 100) + '%';
+  const v = +state.profile?.scale, h = document.documentElement, car = h.dataset.theme === 'car' ? 1.15 : 1;
+  h.style.fontSize = Math.round(([1, 1.12, 1.25].includes(v) ? v * 100 : 100) * car) + '%';
   // טקסט גדול (מההגדרות או מהדפדפן): כפתורים דביקים תופסים חלק גדול מדי מהמסך – מבוטלים (css: html.bigtext)
   h.classList.toggle('bigtext', parseFloat(getComputedStyle(h).fontSize) > 18);
 }
 
+// ---------------------------------------------------------------- מצב תצוגה
+// js/theme.js מחיל את המצב השמור כבר ב-<head> (לפני הציור הראשון); כאן – בחירה, שמירה וכפתור מהיר בכותרת
+const THEME_UI = { auto: ['sun-moon', 'אוטומטי', 'לפי הטלפון: בהיר ביום, כהה בלילה'], day: ['sun', 'יום', 'בהיר'], dark: ['moon', 'כהה', 'לחדר חשוך או לעיניים עייפות'], night: ['bed', 'לילה – לפני שינה', 'חם ועמום, בלי אור כחול ובלי צלילים'], car: ['car-front', 'בנסיעה', 'כנוסע: טקסט וכפתורים גדולים, בלי אנימציות'] };
+const themeNow = () => THEMES.includes(state.settings.theme) ? state.settings.theme : 'auto';
+function applyTheme() { window.tuTheme?.apply(themeNow()); applyScale(); }
+function setTheme(t) {
+  if (!THEMES.includes(t)) return;
+  state.settings.theme = t; save(); applyTheme();
+  if (t === 'car' && !state.ui.carTip) { state.ui.carTip = 1; save(); toast('רק כנוסע – לא לימוד בזמן נהיגה', 'warn', 6000); }
+}
+const themeBtn = () => { const [i, t] = THEME_UI[themeNow()]; return `<div class="thm"><button type="button" class="thm-b" data-thm aria-haspopup="menu" aria-expanded="false" aria-label="מצב תצוגה: ${t}">${ic(i)}</button></div>`; };
+const themeMenuClose = () => { document.querySelectorAll('.thm-menu').forEach(x => x.remove()); document.querySelectorAll('[data-thm]').forEach(b => b.setAttribute('aria-expanded', 'false')); };
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('[data-thm]'), t = e.target.closest?.('.thm-menu [data-t]');
+  if (t) { setTheme(t.dataset.t); const host = t.closest('.thm'); themeMenuClose(); if (host) { host.outerHTML = themeBtn(); document.querySelector('[data-thm]')?.focus(); } return; }
+  if (b) {
+    const open = b.getAttribute('aria-expanded') === 'true'; themeMenuClose(); if (open) return;
+    b.setAttribute('aria-expanded', 'true');
+    b.insertAdjacentHTML('afterend', `<div class="thm-menu" role="menu" aria-label="מצב תצוגה">${Object.entries(THEME_UI).map(([k, [i, n, d]]) => `<button type="button" role="menuitemradio" aria-checked="${k === themeNow()}" data-t="${k}">${ic(i)}<span><b>${n}</b><small>${d}</small></span></button>`).join('')}</div>`);
+    b.nextElementSibling.querySelector('[aria-checked=true]')?.focus();
+    return;
+  }
+  if (!e.target.closest?.('.thm-menu')) themeMenuClose();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.thm-menu')) { themeMenuClose(); document.querySelector('[data-thm]')?.focus(); } });
+
 // ---------------------------------------------------------------- כרטיס התקדמות לשיתוף
 function share() {
   const S = stats(), L = lic(), name = state.profile?.name || '';
-  // "כללים חזקים" = כללים עם דיוק 80%+; בלעדיהם – הנושאים שהכי התקדמו בהם. לא לבלבל עם "שאלות שנשלטו" (יציבות בחזרה המרווחת)
+  // "כללים חזקים" = כללים עם דיוק 80%+; בלעדיהם – הנושאים שהכי התקדמו בהם. לא לבלבל עם "שאלות שאתה כבר יודע" (יציבות בחזרה המרווחת)
   const strong = S.strong.length ? S.strong.map(x => C[x.k].title) : S.topics.filter(t => t.ms > 0).sort((a, b) => b.ms - a.ms).slice(0, 2).map(t => TOPICS[t.t].title);
   const strongTitle = S.strong.length ? 'כללים חזקים' : strong.length ? 'הנושאים שהכי התקדמו' : 'הדרך התחילה';
   const growing = S.growing.map(x => C[x.k].title);
@@ -2435,12 +2482,12 @@ async function drawCard(cv, d, fitted = false) {
   // קו הפרדה לבן מקווקו; הרכב נוסע שמאלה ולכן בנתיב העליון (נסיעה בימין הדרך), הטקסט בנתיב התחתון
   x.fillStyle = '#E9EDF2'; for (let i = 0; i < 18; i++) x.fillRect(80 + i * 54, ry + 57, 30, 6);
   x.fillStyle = '#fff'; x.font = '700 30px Assistant'; x.fillText(`כוסו ${Math.round(p * 100)}% מהמאגר`, R - 30, ry + 102);
-  const vs = 54, vx = Math.max(40 + 12 + vs / 2, Math.min(W - 40 - 12 - vs / 2, W - 80 - p * (W - 160)));
+  const vs = 44, vx = Math.max(40 + 20 + vs / 2, Math.min(W - 40 - 20 - vs / 2, W - 80 - p * (W - 160))); // ממורכז בנתיב העליון (ry..ry+57), לא נוגע בקו ובשוליים
   const v2 = await svgImg(GROUP_IC[d.group] || 'car-front', '#ffffff', vs, 2.2);
-  if (v2) { x.save(); x.translate(vx + vs / 2, ry + 3); x.scale(-1, 1); x.drawImage(v2, 0, 0); x.restore(); }
+  if (v2) { x.save(); x.translate(vx + vs / 2, ry + (57 - vs) / 2); x.scale(-1, 1); x.drawImage(v2, 0, 0); x.restore(); }
   // ארבעה נתונים
   // מסגור מחזק: דיוק מוצג רק כשהוא כבר הישג (60%+); אחרת – מספר השאלות שתרגל
-  const tiles = [[String(d.answered), 'שאלות שענה'], d.acc >= 0.6 ? [Math.round(d.acc * 100) + '%', 'דיוק'] : [String(d.seen), 'שאלות שונות שתרגל'], [String(d.mastered), 'שאלות שנשלטו'], [d.bestExam != null ? `${d.bestExam}/30` : String(d.streak), d.bestExam != null ? 'מבחן הכי טוב' : 'ימי לימוד ברצף']];
+  const tiles = [[String(d.answered), 'שאלות שענה'], d.acc >= 0.6 ? [Math.round(d.acc * 100) + '%', 'דיוק'] : [String(d.seen), 'שאלות שונות שתרגל'], [String(d.mastered), 'שאלות שכבר יודע'], [d.bestExam != null ? `${d.bestExam}/30` : String(d.streak), d.bestExam != null ? 'מבחן הכי טוב' : 'ימי לימוד ברצף']];
   tiles.forEach(([v, l], i) => {
     const tw = (W - 80 - 3 * 20) / 4, tx = W - 40 - (i + 1) * tw - i * 20, ty = 570;
     x.fillStyle = '#fff'; rr(tx, ty, tw, 170, 26); x.fill();
@@ -2548,7 +2595,7 @@ function termPopover(btn) {
     app.querySelector('#retry').addEventListener('click', () => location.reload());
     return;
   }
-  applyScale();
+  applyTheme();
   window.addEventListener('hashchange', () => {
     // מבחן פעיל: "חזרה" או קישור חיצוני דורשים אישור; ביטול מחזיר את הכתובת בלי לנתב מחדש
     if (navGuard && location.hash !== navGuard.hash) {
@@ -2562,6 +2609,7 @@ function termPopover(btn) {
     if (e.storageArea !== localStorage || (e.key && e.key !== 'teoria-understand.v1')) return;
     const lic0 = state.license;
     if (!syncFromStorage()) return;
+    applyTheme();
     if (!navGuard && !document.querySelector('.sbar, .hz-tap, dialog[open], input:focus, textarea:focus')) { if (state.license !== lic0) JR.clear(); route(); }
     toast('ההתקדמות עודכנה מלשונית אחרת של האפליקציה.', 'info', 3500);
   });

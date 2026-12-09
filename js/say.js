@@ -98,7 +98,7 @@ function light(seg) {
   if (r) CSS.highlights.set('rd', new Highlight(r));
   else { lit = seg.el; lit.classList.add('rd-on'); }
   const box = (r || seg.el).getBoundingClientRect();
-  if (box.height && (box.top < 64 || box.bottom > innerHeight - 90)) seg.el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  if (box.height && (box.top < 64 || box.bottom > innerHeight - 90)) seg.el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.theme === 'car' ? 'auto' : 'smooth' });
 }
 
 // ---------------------------------------------------------------- הפעלה / עצירה
@@ -197,7 +197,7 @@ if (typeof document !== 'undefined') {
     if (pop && !e.target.closest?.('.rdpop, [data-rdt]')) closeTune();
     if (!b) return;
     clearTimeout(press?.t);
-    press = { b, t: setTimeout(() => { suppress = b; navigator.vibrate?.(15); openTune(b); }, 520) };
+    press = { b, t: setTimeout(() => { suppress = b; if (document.documentElement.dataset.theme !== 'night') navigator.vibrate?.(15); openTune(b); }, 520) };
   });
   const cancel = () => { clearTimeout(press?.t); press = null; };
   ['pointerup', 'pointercancel', 'pointerleave', 'scroll'].forEach(ev => document.addEventListener(ev, cancel, { passive: true, capture: ev === 'scroll' }));

@@ -33,6 +33,7 @@ const DATE = { test: v => /^\d{4}-\d{2}-\d{2}$/.test(v) && realDay(v) }, DTL = {
 const QID = /^e?\d{1,6}$/; // מזהה שאלה: מספר במאגר, או e+מספר בשאלון A3
 const SAFE = k => k !== '__proto__' && k !== 'constructor' && k !== 'prototype';
 const SCALES = ['1', '1.12', '1.25'], GOALS = [15, 30, 50, 80, 120];
+export const NOTE_MODES = ['always', 'practice', 'auto'], THEMES = ['auto', 'day', 'dark', 'night', 'car'];
 const ents = v => plainObj(v) ? Object.entries(v).filter(([k]) => SAFE(k)) : [];
 function pick(src, spec) { const out = {}; for (const [k, f] of Object.entries(spec)) { const v = f(plainObj(src) && Object.hasOwn(src, k) ? src[k] : undefined); if (v !== undefined) out[k] = v; } return out; }
 function sanitizeTyped(o) {
@@ -44,7 +45,9 @@ function sanitizeTyped(o) {
     // הקראה: קול (שם מהדפדפן), גובה, עוצמה, הקראה אוטומטית של אפשרויות/הסבר, הדגשת המשפט המוקרא
     ttsVoice: v => str(v, 100), ttsPitch: v => fin(v, undefined, 0.5, 2), ttsVol: v => fin(v, undefined, 0, 1),
     readOpts: bool, readFb: bool, ttsHi: bool,
-    volume: v => fin(v, undefined, 0, 1), remindAt: v => str(v, 5, HM) });
+    volume: v => fin(v, undefined, 0, 1), remindAt: v => str(v, 5, HM),
+    // הערות מתחת לתמונות (always / practice / auto) ומצב תצוגה (auto / day / dark / night / car): רק ערכים מהרשימה
+    imgNotes: v => NOTE_MODES.includes(v) ? v : undefined, theme: v => THEMES.includes(v) ? v : undefined });
   // "חשוב קודם": כבוי למשתמש חדש (פחות נגיעות לשאלה). מי ששמר הגדרה – נשארת כפי שהיא
   if (o.settings.thinkFirst === undefined) o.settings.thinkFirst = false;
   if (o.settings.confidence === undefined) o.settings.confidence = true;
@@ -131,7 +134,8 @@ function sanitizeTyped(o) {
   const A0 = o.acq, KT = /^[a-z]+(:[\w-]{1,24})?$/;
   const terms = v => Array.isArray(v) ? [...new Set(v.filter(x => typeof x === 'string' && x.length <= 40 && x.trim() && SAFE(x) && !/[<>&"'\u0000-\u001f]/.test(x)))].slice(0, 400) : [];
   o.acq = { g: terms(A0.g), n: ids(A0.n), t: Array.isArray(A0.t) ? [...new Set(A0.t.filter(x => typeof x === 'string' && KT.test(x)))].slice(0, 80) : [] };
-  o.ui = pick(o.ui, { instOff: v => fin(v), opens: v => int(v, undefined, 0, 1e6) });
+  // noteGone: ההודעה "מעכשיו המבחנים בלי הערות" כבר הוצגה; carTip: תזכורת "רק כנוסע" כבר הוצגה
+  o.ui = pick(o.ui, { instOff: v => fin(v), opens: v => int(v, undefined, 0, 1e6), noteGone: v => v === 1 ? 1 : undefined, carTip: v => v === 1 ? 1 : undefined });
   if (o.license != null && !ID.test(o.license)) o.license = null;
 }
 

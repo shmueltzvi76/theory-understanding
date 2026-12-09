@@ -171,7 +171,8 @@ function ground(sc, t) {
 // "איך זה עובד" לתפיסת סיכונים – מוצג מקופל מעל התרחיש (אפשר לשלב גם במסך הפתיחה: import { HAZARD_HOWTO })
 export const HAZARD_HOWTO = howto('לחץ "זיהיתי סכנה" (או רווח) ברגע שאתה רואה רמז.', 'אתה ברכב הכחול. מוקדם אחרי הרמז = יותר נקודות; לפני רמז = ניחוש.');
 export function runScenario(el, sc, done) {
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // מצב "בנסיעה" (data-theme=car) = תנועה מופחתת, כמו העדפת המערכת
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.theme === 'car';
   el.innerHTML = `<div class="hz">${HAZARD_HOWTO}
     <svg viewBox="0 0 ${W} ${H}" class="hz-svg" role="img" aria-label="${sc.title}"><title>${sc.title}: אתה ברכב הכחול. חפש רמז לסכנה.</title>
       <rect width="${W}" height="${H}" fill="${sc.env === 'rural' ? '#6F8A5E' : '#A3ADB9'}"/><rect x="${ROAD.left}" width="${ROAD.right - ROAD.left}" height="${H}" fill="var(--asphalt)"/>
@@ -190,7 +191,7 @@ export function runScenario(el, sc, done) {
     const f = el.querySelector('.hz-flash'), btn = el.querySelector('.hz-tap');
     if (!reduce) { f.setAttribute('opacity', '1'); setTimeout(() => f.setAttribute('opacity', '0'), 120); }
     btn.classList.add('hit'); setTimeout(() => btn.classList.remove('hit'), 160);
-    navigator.vibrate?.(15);
+    if (document.documentElement.dataset.theme !== 'night') navigator.vibrate?.(15); // מצב לילה: בלי רטט
   };
   const tapBtn = el.querySelector('.hz-tap');
   tapBtn.addEventListener('pointerdown', e => { e.preventDefault(); tap(); });

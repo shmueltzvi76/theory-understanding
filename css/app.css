@@ -30,18 +30,16 @@
 }
 /* כינויים לשימוש בהמחשות */
 :root { --acc: var(--blue); --warn: var(--amber); --bad: var(--red); --ok: var(--green); --card: var(--surface); --card2: var(--sunk); --fg: var(--ink); --bg: var(--paper); }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #0F151C; --surface: #18212B; --sunk: #121A23; --line: #2A3644;
-    --ink: #E8EEF5; --ink2: #C3CDD9; --mute: #94A3B5;
-    --blue: #4B8EF0; --blue-ink: #06172E; --blue-soft: #13233F;
-    --green: #3CC08A; --green-soft: #0F2E22; --guide: #12704A;
-    --red: #FF6B7F; --red-soft: #3A1620;
-    --amber: #F7C531; --amber-soft: #3A2E08; --amber-ink: #FFE08A;
-    --asphalt: #222B35; --asphalt2: #2E3843;
-    --sh-1: 0 1px 2px rgba(0, 0, 0, .4); --sh-2: 0 10px 24px -10px rgba(0, 0, 0, .7);
-    color-scheme: dark;
-  }
+:root[data-scheme=dark] {
+  --paper: #0F151C; --surface: #18212B; --sunk: #121A23; --line: #2A3644;
+  --ink: #E8EEF5; --ink2: #C3CDD9; --mute: #94A3B5;
+  --blue: #4B8EF0; --blue-ink: #06172E; --blue-soft: #13233F;
+  --green: #3CC08A; --green-soft: #0F2E22; --guide: #12704A;
+  --red: #FF6B7F; --red-soft: #3A1620;
+  --amber: #F7C531; --amber-soft: #3A2E08; --amber-ink: #FFE08A;
+  --asphalt: #222B35; --asphalt2: #2E3843;
+  --sh-1: 0 1px 2px rgba(0, 0, 0, .4); --sh-2: 0 10px 24px -10px rgba(0, 0, 0, .7);
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -92,7 +90,7 @@ small { font-size: .86rem; }
 .plate small { opacity: .9; }
 .plate .count { margin-inline-start: auto; background: #fff; color: var(--blue); font: 800 .95rem var(--body); border-radius: 99px; padding: 2px 10px; }
 .plate.green { background: var(--guide); } .plate.green .count { color: var(--guide); }
-@media (prefers-color-scheme: dark) { .plate { color: #fff; background: #1C5FC0; } .plate .count { color: #1C5FC0; } }
+:where([data-scheme=dark]) .plate { color: #fff; background: #1C5FC0; } :where([data-scheme=dark]) .plate .count { color: #1C5FC0; }
 /* פעולה משנית: אותה צורה, בלי מילוי – כדי שיהיה רק כפתור ראשי אחד במסך */
 .plate.outline { background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); padding: 14px 18px; }
 .plate.outline::after { display: none; }
@@ -184,7 +182,7 @@ small { font-size: .86rem; }
 .clock.low { background: var(--red); color: #fff; }
 
 .q .meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--mute); font-size: .88rem; }
-.q .meta span { display: inline-flex; gap: 6px; align-items: center; }
+.q .meta > span:not(.sg) { display: inline-flex; gap: 6px; align-items: center; min-width: 0; }
 .qt { font: 700 1.22rem/1.5 var(--body); margin: 10px 0 12px; max-width: 62ch; }
 .qimg { display: block; max-width: 100%; max-height: 240px; margin: 6px auto 12px; border-radius: 12px; background: #fff; padding: 6px; box-shadow: var(--sh-1); }
 .qimg.broken { display: none; }
@@ -404,7 +402,7 @@ input[type=date], input[type=time], select { background: var(--sunk); color: var
 .ob-sign h1 { font-size: clamp(2.6rem, 13vw, 3.6rem); line-height: .98; margin: 14px 0 0; letter-spacing: -.01em; }
 .ob-mark { display: inline-grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: #fff; color: var(--blue); }
 .ob-mark .ic { width: 26px; height: 26px; }
-@media (prefers-color-scheme: dark) { .ob-sign { background: #1C5FC0; } .ob-mark { color: #1C5FC0; } }
+:where([data-scheme=dark]) .ob-sign { background: #1C5FC0; } :where([data-scheme=dark]) .ob-mark { color: #1C5FC0; }
 .ob-lede { font-size: 1.12rem; line-height: 1.55; color: var(--ink); margin: 18px 2px 10px; max-width: 34ch; font-weight: 600; }
 .ob-how { list-style: none; padding: 0; margin: 0 0 6px; display: grid; gap: 8px; }
 .ob-how li { display: flex; gap: 10px; align-items: flex-start; color: var(--ink2); font-size: .97rem; line-height: 1.45; }
@@ -668,12 +666,10 @@ h1, h2, h3, .plate b, .rowi .t b { text-wrap: balance; }
 .lede, .hint, .note, p { text-wrap: pretty; }
 .audiobar .astat { flex: 1 1 auto; min-height: 0; }
 /* מצב כהה: טקסט/אייקון לבן על ירוק/אדום בהירים נכשל בניגודיות – עוברים לדיו כהה */
-@media (prefers-color-scheme: dark) {
-  .ans button.right .l, .milestone.done, .skill.lv2 .dot { color: #06210F; }
-  .ans button.wrong .l, .clock.low { color: #2A0710; }
-  .sg.oct { color: #2A0710; }
-  .av { background: #1C5FC0; box-shadow: inset 0 0 0 2.5px #1C5FC0, inset 0 0 0 4.5px #fff; }
-}
+:where([data-scheme=dark]) .ans button.right .l, :where([data-scheme=dark]) .milestone.done, :where([data-scheme=dark]) .skill.lv2 .dot { color: #06210F; }
+:where([data-scheme=dark]) .ans button.wrong .l, :where([data-scheme=dark]) .clock.low { color: #2A0710; }
+:where([data-scheme=dark]) .sg.oct { color: #2A0710; }
+:where([data-scheme=dark]) .av { background: #1C5FC0; box-shadow: inset 0 0 0 2.5px #1C5FC0, inset 0 0 0 4.5px #fff; }
 .empty { text-align: center; padding: 22px 16px; color: var(--mute); background: var(--surface); border-radius: var(--r); box-shadow: var(--sh-1); }
 .empty .ic { width: 28px; height: 28px; display: block; margin: 0 auto 6px; color: var(--mute); }
 
@@ -706,7 +702,7 @@ h2 .rdc, h3 .rdc { margin-block: -8px -4px; }
 /* הדגשת המשפט המוקרא: בלי לשנות פריסה (Highlight API), וקו מתאר כגיבוי */
 ::highlight(rd) { background-color: rgba(242, 183, 5, .42); color: inherit; }
 .rd-on { outline: 2px solid var(--amber); outline-offset: 3px; border-radius: 6px; }
-@media (prefers-color-scheme: dark) { ::highlight(rd) { background-color: rgba(247, 197, 49, .32); } }
+:where([data-scheme=dark]) ::highlight(rd) { background-color: rgba(247, 197, 49, .32); }
 
 /* פאנל קול מהיר */
 .rdpop { position: absolute; z-index: 70; background: var(--surface); color: var(--ink); border-radius: 16px; padding: 10px 14px 12px; box-shadow: var(--sh-2), 0 0 0 1px var(--line); animation: tin .2s var(--ease); }
@@ -776,7 +772,7 @@ h2 .rdc, h3 .rdc { margin-block: -8px -4px; }
 .jr-edge { stroke: #E9EDF2; stroke-width: 30; }
 .jr-asph { stroke: var(--asphalt); stroke-width: 25; }
 .jr-dash { stroke: #E9EDF2; stroke-width: 2.5; stroke-dasharray: 10 9; opacity: .85; }
-@media (prefers-color-scheme: dark) { .jr-edge { stroke: #4A5665; } .jr-asph { stroke: #2A3440; } .jr-dash { stroke: #A9B6C4; } }
+:where([data-scheme=dark]) .jr-edge { stroke: #4A5665; } :where([data-scheme=dark]) .jr-asph { stroke: #2A3440; } :where([data-scheme=dark]) .jr-dash { stroke: #A9B6C4; }
 .jr-week { position: relative; }
 .jr-wk { position: relative; z-index: 1; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; font-size: 1.2rem; margin: 20px 0 6px; padding-inline-start: calc(var(--col) + 12px); }
 .jr-wk small { font: 700 .86rem var(--body); color: var(--mute); }
@@ -795,7 +791,7 @@ h2 .rdc, h3 .rdc { margin-block: -8px -4px; }
 .jr-st.done .jr-lbl { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line); }
 .jr-st.later .jr-lbl { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line); }
 .jr-st.later .jr-lbl b { color: var(--ink2); }
-.jr-exams .jr-st.later .jr-n { opacity: .55; }
+.jr-exams .jr-st.later .sg.jr-n { opacity: 1; filter: saturate(.35); } /* מעומעם אבל אטום: הכביש לא "עובר מעל" הסמל */
 .jr-num { border-radius: 10px; background: var(--asphalt2); color: #DDE5EE; box-shadow: inset 0 0 0 2px #4A5665, 0 0 0 4px var(--paper); }
 .jr-num b { font: 400 1.2rem/1 var(--display); }
 .jr-num.cur { background: var(--amber); color: #15202C; box-shadow: 0 0 0 4px var(--paper), 0 0 0 8px rgba(242, 183, 5, .35); }
@@ -817,7 +813,7 @@ h2 .rdc, h3 .rdc { margin-block: -8px -4px; }
 .jr-head small { color: var(--mute); font-weight: 700; }
 .jr-plate-n { position: relative; flex: none; display: grid; place-items: center; width: 58px; height: 58px; border-radius: 12px; background: var(--blue); color: #fff; font: 400 1.75rem/1 var(--display); box-shadow: var(--sh-2); }
 .jr-plate-n::after { content: ''; position: absolute; inset: 4px; border: 2px solid rgba(255, 255, 255, .9); border-radius: 9px; pointer-events: none; }
-@media (prefers-color-scheme: dark) { .jr-plate-n { background: #1C5FC0; } }
+:where([data-scheme=dark]) .jr-plate-n { background: #1C5FC0; }
 .jr-can { display: flex; gap: 8px; align-items: flex-start; color: var(--ink2); margin: 8px 0 12px; max-width: 60ch; }
 .jr-can .ic { width: 20px; height: 20px; flex: none; margin-top: 3px; color: var(--green); }
 .jr-soft { display: flex; gap: 10px; align-items: center; color: var(--ink); text-decoration: none; }
@@ -919,7 +915,7 @@ h2 .rdc, h3 .rdc { margin-block: -8px -4px; }
 .g-car .ob-art { width: 132px; height: 52px; }
 @media (max-width: 360px) { .ob-art { width: 96px; height: 37px; } .g-car .ob-art { width: 108px; height: 42px; } }
 @media (min-width: 720px) { .ob-groups { grid-template-columns: 1fr 1fr; align-items: start; gap: 18px 16px; } }
-@media (prefers-color-scheme: dark) { .ob-asph { fill: #232D38; } .ob-lic.on { background: #13233F; } }
+:where([data-scheme=dark]) .ob-asph { fill: #232D38; } :where([data-scheme=dark]) .ob-lic.on { background: #13233F; }
 @media (prefers-reduced-motion: reduce) { .ob-veh { transition: none; } }
 
 /* ---------- "על הנתונים": כפתור i קטן שפותח חלון ---------- */
@@ -1084,6 +1080,7 @@ h2 .rdc, h3 .rdc { margin-block: -8px -4px; }
 /* כותרת משנה: שורה אחת בשפה פשוטה מתחת לכותרת */
 .sub { color: var(--ink2); font-size: 1.02rem; margin: -.15em 0 1em; max-width: 60ch; line-height: 1.45; }
 h1 + .sub { margin-top: -.2em; }
+:where(div:has(> .sg)) + .sub { margin-top: 6px; } /* כותרת עם סמל: בלי משיכה שלילית לתוך הסמל */
 
 /* בית */
 .hi { margin: 6px 0 14px; }
@@ -1105,7 +1102,7 @@ h1 + .sub { margin-top: -.2em; }
 .hcard .hc-go { align-self: stretch; justify-content: center; min-height: 52px; background: #fff; color: var(--blue); font-size: 1.08rem; box-shadow: none; position: relative; z-index: 1; }
 .hcard.done .hc-go { color: var(--guide); }
 .hcard .hc-go .ic { width: 20px; height: 20px; }
-@media (prefers-color-scheme: dark) { .hcard:not(.done) { background: #1C5FC0; } .hcard:not(.done) .hc-go { color: #1C5FC0; } }
+:where([data-scheme=dark]) .hcard:not(.done) { background: #1C5FC0; } :where([data-scheme=dark]) .hcard:not(.done) .hc-go { color: #1C5FC0; }
 .hstep { margin-top: 14px; }
 .hstep .rowi .t small:first-child { display: block; font-size: .8rem; font-weight: 700; color: var(--mute); }
 .hcard:focus-visible { outline-color: var(--ink); }
@@ -1385,3 +1382,118 @@ details.acq-fold[open] > summary .chev { transform: rotate(-90deg); }
 .qimg + .imgrole { margin-top: -6px; margin-bottom: 10px; }
 /* במרכז: כותרת/פירוט ארוכים (שאלת מספר) – עד 2 שורות */
 .acq-r .rowi .t b, .acq-r .rowi .t small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* =====================================================================
+   מצבי תצוגה (js/theme.js): data-theme = המצב שנבחר, data-scheme = בסיס בהיר/כהה בפועל.
+   auto → לפי המערכת · day → בהיר · dark → כהה עשיר · night → לפני שינה · car → בנסיעה (כנוסע).
+   כללי כהה בסיסיים (טוקנים + תיקוני רכיבים) נמצאים למעלה תחת [data-scheme=dark]; כאן – שכבות, לילה, נסיעה.
+   ===================================================================== */
+
+/* ---------- כפתור מהיר בכותרת (#home, #more) ---------- */
+.thm { position: relative; float: left; z-index: 6; margin: 4px 0 0 0; }
+.thm-b { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; border: 0; background: var(--surface); color: var(--ink2); box-shadow: var(--sh-1); cursor: pointer; }
+.thm-b .ic { width: 22px; height: 22px; }
+.thm-b[aria-expanded=true] { color: var(--blue); box-shadow: var(--sh-1), inset 0 0 0 2px var(--blue); }
+.thm-menu { position: absolute; top: calc(100% + 8px); left: 0; width: min(300px, calc(100vw - 36px)); display: grid; gap: 2px; padding: 6px; border-radius: 18px; background: var(--surface); box-shadow: var(--sh-2), 0 0 0 1px var(--line); animation: tin .2s var(--ease); }
+.thm-menu button { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 12px; border: 0; border-radius: 12px; background: none; color: var(--ink); font: inherit; text-align: right; cursor: pointer; }
+.thm-menu button .ic { width: 22px; height: 22px; color: var(--mute); }
+.thm-menu button b { display: block; font-weight: 700; line-height: 1.25; }
+.thm-menu button small { display: block; color: var(--mute); font-size: .8rem; line-height: 1.35; }
+.thm-menu button[aria-checked=true] { background: var(--blue-soft); }
+.thm-menu button[aria-checked=true] .ic { color: var(--blue); }
+/* בהגדרות: 5 מצבים, אייקון מעל שם */
+.thm-seg button { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 1 1 28%; min-height: 64px; line-height: 1.2; }
+.thm-seg button .ic { width: 22px; height: 22px; }
+.seg button[role=radio][aria-checked=true] { background: var(--blue); color: var(--blue-ink); }
+/* הערה מתחת לתמונה במבחנים הראשונים: שורת הסבר קטנה */
+.imgrole-x { display: block; margin-top: 2px; font-size: .78rem; font-weight: 400; color: var(--mute); }
+
+/* ---------- כהה: שכבות משטח עם הגבהה עדינה, צללים וקווים בגוון כחול (לא אפור) ---------- */
+:root[data-scheme=dark] {
+  --paper: #0B1118; --surface: #141D28; --sunk: #0E151D; --line: #253246; --raise: #1B2634;
+  --ink: #EAF0F7; --ink2: #C6D1DE; --mute: #9AABBF;
+  --blue: #5A9AF5; --blue-ink: #04132A; --blue-soft: #142A4A;
+  --green: #45C98F; --green-soft: #0E2C22; --guide: #13704A;
+  --red: #FF7386; --red-soft: #3A1621;
+  --amber: #F7C531; --amber-soft: #332908; --amber-ink: #FFE08A;
+  --asphalt: #1F2833; --asphalt2: #2B3541;
+  --sh-1: 0 0 0 1px rgba(110, 150, 215, .10), 0 1px 0 rgba(190, 215, 255, .05) inset, 0 10px 22px -14px rgba(0, 6, 20, .95);
+  --sh-2: 0 0 0 1px rgba(110, 160, 235, .14), 0 16px 34px -16px rgba(18, 70, 170, .65);
+}
+:where([data-scheme=dark]) body { background:
+  radial-gradient(110% 55% at 100% -5%, rgba(74, 140, 240, .10), transparent 60%),
+  radial-gradient(90% 45% at -5% 105%, rgba(60, 200, 140, .05), transparent 65%) fixed, var(--paper); }
+/* משטחים: הבהרה עדינה בראש הכרטיס (שכבת background-image בלבד – צבע הבסיס של כל רכיב נשמר) */
+:where([data-scheme=dark]) :is(.panel, .rows, .block, .set-sec, .vcard, .ans button, .hcard.done, .thm-b, .thm-menu, .sbar .x) { background-image: linear-gradient(180deg, rgba(160, 195, 245, .045), rgba(160, 195, 245, 0) 70%); }
+:where([data-scheme=dark]) .plate:not(.outline) { background-image: linear-gradient(160deg, rgba(255, 255, 255, .12), rgba(0, 0, 0, .14)); }
+:where([data-scheme=dark]) .tabs { background: color-mix(in srgb, #0F1721 90%, transparent); box-shadow: 0 -1px 0 rgba(110, 150, 215, .16), 0 -12px 28px -18px rgba(0, 6, 20, .9); }
+:where([data-scheme=dark]) .tabs a.on .ic { filter: drop-shadow(0 0 6px rgba(90, 154, 245, .45)); }
+:where([data-scheme=dark]) .qimg { background: #E9EEF4; }
+:where([data-scheme=dark]) .toast { background: #E3EAF3; color: #0B1118; }
+
+/* ---------- לילה – לפני שינה: חום כהה, טקסט ענברי, בלי לבן טהור ובלי כחול חזק ---------- */
+:root[data-theme=night] {
+  --paper: #140E09; --surface: #1F1710; --sunk: #110C08; --line: #3A2D20; --raise: #271D14;
+  --ink: #EBCFA6; --ink2: #D9B88E; --mute: #B99A74;
+  --blue: #8299B6; --blue-ink: #140E09; --blue-soft: #252930;
+  --green: #8DBE8A; --green-soft: #1C2516; --guide: #3E5E3A;
+  --red: #E8907E; --red-soft: #33190F;
+  --amber: #D9A441; --amber-soft: #2E2108; --amber-ink: #E8C27A;
+  --asphalt: #221A13; --asphalt2: #2C2219;
+  --sh-1: 0 0 0 1px rgba(200, 150, 90, .08), 0 8px 18px -12px rgba(0, 0, 0, .9);
+  --sh-2: 0 0 0 1px rgba(200, 150, 90, .12), 0 14px 30px -16px rgba(0, 0, 0, .9);
+}
+:where([data-theme=night]) body { background: radial-gradient(100% 50% at 100% -5%, rgba(217, 164, 65, .06), transparent 60%) fixed, var(--paper); }
+:where([data-theme=night]) :is(.panel, .rows, .block, .set-sec, .vcard, .ans button, .thm-b, .thm-menu, .sbar .x) { background-image: none; }
+/* הפעולה הראשית: שלט שקט, קו פנימי בגוון קרם (לא לבן) */
+:where([data-theme=night]) .plate { background: #3A4A60; color: #F0DDBE; box-shadow: var(--sh-2); }
+:where([data-theme=night]) .plate:not(.outline) { background-image: none; }
+:where([data-theme=night]) .plate::after { border-color: rgba(240, 221, 190, .7); }
+:where([data-theme=night]) .plate .count { background: #F0DDBE; color: #3A4A60; }
+:where([data-theme=night]) .plate.green { background: var(--guide); } :where([data-theme=night]) .plate.green .count { color: var(--guide); }
+:where([data-theme=night]) .plate.outline { background: var(--surface); color: var(--ink); }
+:where([data-theme=night]) :is(.hcard:not(.done), .jr-plate-n, .ob-sign, .av) { background-color: #3A4A60; }
+:where([data-theme=night]) .hcard:not(.done) .hc-go { color: #3A4A60; background: #F0DDBE; }
+:where([data-theme=night]) .tabs { background: color-mix(in srgb, #1A130D 92%, transparent); box-shadow: 0 -1px 0 var(--line); }
+:where([data-theme=night]) .tabs a.on .ic { filter: none; }
+:where([data-theme=night]) .toast { background: #EBCFA6; color: #140E09; }
+:where([data-theme=night]) .ans button.right .l, :where([data-theme=night]) .ans button.wrong .l { color: #140E09; }
+:where([data-theme=night]) .sg { color: #F0DDBE; }
+:where([data-theme=night]) .sg.ring { background: #EBD9BC; color: #2A1F15; }
+:where([data-theme=night]) .sg.tri { color: #2A1F15; }
+/* תמונות והמחשות: עמומות וחמות (גם הלבן שבתוך האיורים) */
+:where([data-theme=night]) img, :where([data-theme=night]) :is(svg.viz, .hz-svg, .pk-host svg, .illus svg, .ob-lic svg, .jr-home svg, .road-hero svg) { filter: brightness(.8) sepia(.2); }
+:where([data-theme=night]) .qimg { background: #D8C7AA; }
+:where([data-theme=night]) ::selection { background: #D9A441; color: #140E09; }
+
+/* ---------- בנסיעה (כנוסע): טקסט פי 1.15 (applyScale), יעדי מגע גדולים, ניגודיות גבוהה, בלי תנועה ---------- */
+:root[data-theme=car] {
+  --paper: #F3F5F8; --surface: #FFFFFF; --sunk: #E6EBF1; --line: #8794A5;
+  --ink: #050B14; --ink2: #1B2635; --mute: #354152;
+  --blue: #0046A6; --blue-soft: #D4E4FA; --green: #00643F; --red: #B0122B; --amber-ink: #4A3600;
+  --sh-1: 0 0 0 1.5px #8794A5; --sh-2: 0 0 0 2px #050B14;
+}
+:root[data-theme=car][data-scheme=dark] {
+  --paper: #000000; --surface: #0E141B; --sunk: #070B10; --line: #6B7D93;
+  --ink: #FFFFFF; --ink2: #EEF2F6; --mute: #CBD5E1;
+  --blue: #7DB2FF; --blue-ink: #001233; --blue-soft: #0E2648; --green: #5BE0A6; --red: #FF8A99; --amber-ink: #FFE7A3;
+  --sh-1: 0 0 0 1.5px #6B7D93; --sh-2: 0 0 0 2px #FFFFFF;
+}
+:where([data-theme=car]) body { background: var(--paper); }
+:where([data-theme=car]) :is(.panel, .rows, .block, .set-sec, .vcard, .ans button, .thm-b, .thm-menu, .sbar .x) { background-image: none; }
+:where([data-theme=car]) .mute, :where([data-theme=car]) .hint, :where([data-theme=car]) .rowi .t small { color: var(--ink2); }
+:where([data-theme=car]) .btn { min-height: 54px; font-size: 1.05rem; }
+:where([data-theme=car]) .btn.sm { min-height: 46px; }
+:where([data-theme=car]) .ans { gap: 14px; }
+:where([data-theme=car]) .ans button { min-height: 68px; padding: 18px 16px; align-items: center; font-weight: 600; box-shadow: inset 0 0 0 2px var(--line); }
+:where([data-theme=car]) .ans .l { width: 38px; height: 38px; font-size: 1rem; }
+:where([data-theme=car]) .ans button.sel { box-shadow: inset 0 0 0 3.5px var(--blue); }
+:where([data-theme=car]) .ans button.right { box-shadow: inset 0 0 0 3.5px var(--green); }
+:where([data-theme=car]) .ans button.wrong { box-shadow: inset 0 0 0 3.5px var(--red); }
+:where([data-theme=car]) .rowi { min-height: 68px; }
+:where([data-theme=car]) .tabs a { padding: 11px 0 10px; font-size: .82rem; }
+:where([data-theme=car]) .tabs a .ic { width: 28px; height: 28px; }
+:where([data-theme=car]) .seg button, :where([data-theme=car]) .seg a { min-height: 52px; }
+:where([data-theme=car]) .thm-b { width: 52px; height: 52px; }
+:where([data-theme=car]) :focus-visible { outline-width: 4px; }
+:where([data-theme=car]) *, :where([data-theme=car]) *::before, :where([data-theme=car]) *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
