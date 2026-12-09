@@ -11,11 +11,11 @@ import { annotate } from './deep.js';
 import { sayBtn } from './say.js';
 import { ENRICH, CALC, CALCS, SVG, enrichOrder } from './enrich.js';
 
-let X = null; // { routes, TAB_OF, view, runExam, buildExam, pool, deltaPool, lic, myExams, drawRoad, resumePlate, resumeExam, sg, topicSg, esc, plural, pct, shuffle }
+let X = null; // { routes, TAB_OF, view, how, runExam, buildExam, pool, deltaPool, lic, myExams, drawRoad, resumePlate, resumeExam, sg, topicSg, esc, plural, pct, shuffle }
 export function mountTracks(ctx) {
   X = ctx;
   Object.assign(ctx.routes, { examtrack, enrich });
-  Object.assign(ctx.TAB_OF, { examtrack: 'map', enrich: 'learn' });
+  Object.assign(ctx.TAB_OF, { examtrack: 'exammap' });
 }
 const WAVE = [0, 1, 2, 1];
 const tracks = () => { if (!state.tracks || typeof state.tracks !== 'object') state.tracks = { ex: {}, en: {} }; state.tracks.ex ||= {}; state.tracks.en ||= {}; return state.tracks; };
@@ -55,7 +55,7 @@ function defs() {
     pick: (src, n) => { const now = Date.now(); return X.shuffle(src.slice().sort((a, b) => retrievability(a.id, now) - retrievability(b.id, now)).slice(0, n)); } });
   D.push({ id: 'speed', shape: 'circle', icon: 'zap', t: 'סבב מהיר', d: 'החלטה מהירה בלי להתעכב', n: 10, min: 5, src: () => P });
   sec('full', 'מבחנים מלאים');
-  D.push({ id: 'mock', shape: 'oct', icon: 'flag', t: 'מבחן מלא בתנאי אמת', d: 'עוברים ב-26. נספר לשער המוכנות ולסיכוי לעבור', n: 30, min: 40, mock: true, src: () => P });
+  D.push({ id: 'mock', shape: 'oct', icon: 'flag', t: 'מבחן מלא בתנאי אמת', d: 'עוברים ב-26. נספר בסיכוי לעבור', n: 30, min: 40, mock: true, src: () => P });
   if (P.length >= 60) D.push({ id: 'marathon', shape: 'green', icon: 'trophy', t: 'מרתון: שני מבחנים ברצף', d: 'בלי הפסקה: סיבולת וריכוז', n: 60, min: 80, src: () => P,
     pick: src => { const a = X.buildExam(src), ids = new Set(a.map(q => q.id)), rest = src.filter(q => !ids.has(q.id)); return a.concat(X.buildExam(rest.length >= 30 ? rest : src)); } });
   return D;
@@ -102,13 +102,12 @@ function examtrack(arg) {
   // סקציות: כותרת + התחנות שאחריה
   const secs = []; for (const x of all) { if (x.sec) secs.push({ ...x, items: [] }); else secs[secs.length - 1].items.push(x); }
   const road = secs.filter(s => s.items.length).map(s => `<section class="jr-week" aria-label="${X.esc(s.title)}"><h2 class="jr-wk"><span>${X.esc(s.title)}</span></h2>${s.items.map(node).join('')}</section>`).join('');
-  const m = X.view(`<a href="#exammap" class="back">${ic('chevron-right')} מפת המבחנים</a>
-    <h1>מסלול תרגול מבחנים</h1>
-    <p class="tr-how">${ic('info')}<span>איך זה עובד: בוחרים תחנה, עונים בתנאי מבחן ובלי משוב עד ההגשה, ואז ניתוח של כל טעות. היעד בכל תחנה: 26 מ-30 (או אותו יחס). השיא נשמר.</span></p>
+  const m = X.view(`<a href="#exammap" class="back">${ic('chevron-right')} מבחנים</a>
+    <h1>מבחני תרגול</h1><p class="sub">בוחרים סוג מבחן ומתאמנים. השיא נשמר.</p>
     <section class="panel"><div class="stat3"><div><b class="num"><bdi>${passed}/${sts.length}</bdi></b><small>תחנות שעברת</small></div><div><b class="num">${tries}</b><small>מבחנים בתרגול</small></div><div><b class="num">${X.myExams().length}</b><small>מבחנים מלאים</small></div></div></section>
     ${draft ? X.resumePlate(draft) : ''}
     <div class="jr-map jr-exams" id="trmap"><svg class="jr-svg" aria-hidden="true"></svg>${road}</div>
-    <p class="note">רק "מבחן מלא בתנאי אמת" נרשם בהיסטוריית המבחנים, בשער המוכנות ובסיכוי לעבור. שאר התחנות הן תרגול: התשובות נכנסות לחזרות, הציון נשמר רק כאן.</p>`);
+    ${X.how('<p>בוחרים תחנה ועונים כמו במבחן: עם שעון, ובלי לראות אם צדקת עד ההגשה. אחר כך רואים הסבר לכל טעות. היעד: 26 מתוך 30 (או אותו יחס).</p><p>רק "מבחן מלא בתנאי אמת" נספר בסיכוי לעבור ובמבחנים ברצף. השאר הם תרגול: התשובות נכנסות לחזרות, והציון נשמר רק כאן.</p>')}`);
   X.drawRoad(m.querySelector('#trmap'));
   m.querySelector('#resume')?.addEventListener('click', () => X.resumeExam());
 }
@@ -118,16 +117,16 @@ function exStation(id) {
   if (!d) return examtrack();
   const r = recOf(d), src = d.src(), n = Math.min(d.n, src.length), mins = d.min || minOf(n), draft = loadExamDraft();
   const sign = d.topic ? X.topicSg(d.topic, 'lg') : X.sg(d.shape, d.icon, 'lg');
-  const m = X.view(`<a href="#examtrack" class="back">${ic('chevron-right')} מסלול תרגול מבחנים</a>
+  const m = X.view(`<a href="#examtrack" class="back">${ic('chevron-right')} מבחני תרגול</a>
     <div class="tr-head">${sign}<h1>${X.esc(d.t)}</h1></div>
-    <p class="lede">${X.esc(d.d)}. כמו מבחן אמיתי: שעון, סימון לחזרה, בלי משוב עד ההגשה, ואז ניתוח מלא.</p>
+    <p class="sub">${X.esc(d.d)}.</p>
     <section class="panel"><div class="stat3"><div><b class="num">${n}</b><small>שאלות</small></div><div><b class="num">${mins}</b><small>דקות</small></div><div><b class="num">${needOf(n)}</b><small>יעד נכונות</small></div></div></section>
     ${r ? `<section class="panel"><div class="stat3"><div><b class="num"><bdi>${r.s}/${r.n}</bdi></b><small>בפעם האחרונה</small></div><div><b class="num">${r.bp}%</b><small>השיא</small></div><div><b class="num">${r.a}</b><small>ניסיונות</small></div></div></section>` : ''}
     ${draft ? X.resumePlate(draft) : ''}
-    ${d.lock ? `<div class="verdict warn">${ic('lock')}<div>התחנה עוד סגורה.<br><span>${X.esc(d.lock)}</span></div></div><a class="btn wide" href="#practice">${ic('play')} לתרגול חופשי</a>`
+    ${d.lock ? `<div class="verdict warn">${ic('lock')}<div>התחנה עוד סגורה.<br><span>${X.esc(d.lock)}</span></div></div><a class="btn wide ghost" href="#practice">${ic('play')} לתרגול חופשי</a>`
       : d.mock ? `<a class="plate green" href="#exam">${ic('flag')}<span><b>למבחן המלא</b><small>אותו מבחן כמו במסך "מבחן מלא", כולל מבחן בשמע</small></span>${ic('chevron-left')}</a>`
       : `<button class="plate green" id="go" type="button">${ic('flag')}<span><b>${r ? 'עוד ניסיון' : 'התחל'}</b><small>השעון מתחיל ברגע הלחיצה. שאלות אחרות בכל פעם</small></span>${ic('chevron-left')}</button>`}
-    ${d.id === 'marathon' ? `<p class="hint">${ic('coffee')} מרתון ארוך: שתה מים לפני, וכבה התראות. אפשר לצאת באמצע, והמבחן נשמר כל עוד הזמן לא נגמר.</p>` : ''}`);
+    ${X.how(`<p>כמו מבחן אמיתי: שעון, אפשר לסמן שאלה ולחזור אליה, ואין משוב עד ההגשה. אחרי ההגשה: הסבר לכל טעות.</p>${d.id === 'marathon' ? '<p>מרתון ארוך: שתה מים לפני, וכבה התראות. אפשר לצאת באמצע, והמבחן נשמר כל עוד הזמן לא נגמר.</p>' : ''}`)}`);
   m.querySelector('#go')?.addEventListener('click', () => startEx(d));
   m.querySelector('#resume')?.addEventListener('click', () => X.resumeExam());
 }
@@ -149,12 +148,11 @@ function enrich(arg) {
     const mark = r?.d ? X.sg('green', 'check', 'jr-n') : `<span class="sg jr-n jr-num ${cls}"><b class="num">${i + 1}</b></span>`;
     return `<a class="jr-st ${cls}" href="#enrich/${id}" style="--o:${WAVE[k++ % 4]}">${mark}<span class="jr-lbl">${cls === 'cur' ? '<em>הבא בתור</em>' : ''}<b>${X.esc(e.title)}</b><small>${X.esc(e.for)} · ${e.cards.length} כרטיסים</small>${r && 'q' in r ? `<small class="jr-res">בדיקה עצמית <bdi>${r.q}/3</bdi></small>` : ''}</span></a>`;
   }).join('');
-  const m = X.view(`<h1>מסלול העשרה</h1>
-    <p class="tr-how">${ic('info')}<span>איך זה עובד: בכל תחנה כמה כרטיסים קצרים, מחשבון או איור, ו-3 שאלות בדיקה עצמית. מעבר למבחן, להבנה אמיתית של הדרך.</span></p>
+  const m = X.view(`<a href="#more" class="back">${ic('chevron-right')} עוד</a><h1>להבין יותר לעומק</h1><p class="sub">מעבר למבחן: למה הכללים עובדים ככה.</p>
     <section class="panel jr-pacep"><div class="jr-top"><b>${done}/${ids.length} תחנות</b><span class="mute">מסודר לפי ${X.esc(X.lic()?.name || '')}</span></div>
       <span class="meter green"><i style="width:${X.pct(done / ids.length)}"></i></span></section>
     <div class="jr-map" id="enmap"><svg class="jr-svg" aria-hidden="true"></svg>${nodes}</div>
-    <p class="note">שאלות הבדיקה העצמית נכתבו לאפליקציה ואינן מהמאגר הרשמי. העובדות: מבסיס הידע של האפליקציה, לשון החוק המצוטטת ופיזיקה בסיסית. המספרים במחשבונים הם המחשה מקורבת.</p>`);
+    ${X.how('<p>בכל תחנה: כמה כרטיסים קצרים, מחשבון או איור, ו-3 שאלות לבדוק את עצמך.</p><p>שאלות הבדיקה נכתבו לאפליקציה, הן לא מהמאגר הרשמי. המספרים במחשבונים הם הערכה בקירוב.</p>')}`);
   X.drawRoad(m.querySelector('#enmap'));
 }
 
@@ -170,14 +168,14 @@ function enStation(id) {
   const quiz = e.quiz.map((q, j) => `<div class="en-q" data-q="${j}"><p class="en-qt"><b class="num">${j + 1}.</b> ${X.esc(q.q)}</p>
       <div class="en-opts">${q.a.map((a, k) => `<button type="button" class="en-opt" data-k="${k}">${X.esc(a)}</button>`).join('')}</div><p class="en-why" hidden></p></div>`).join('');
   const r = enRec(id);
-  const m = X.view(`<a href="#enrich" class="back">${ic('chevron-right')} מסלול העשרה</a>
+  const m = X.view(`<a href="#enrich" class="back">${ic('chevron-right')} להבין לעומק</a>
     <header class="jr-head"><span class="jr-plate-n num" aria-hidden="true">${i + 1}</span><div><small>העשרה · תחנה ${i + 1} מתוך ${ids.length}</small><h1>${X.esc(e.title)}</h1><small class="jr-est">${ic('lightbulb')} ${X.esc(e.for)}</small></div>${sayBtn('הקראת התחנה', { target: '.en-card' })}</header>
     ${e.cards.map(card).join('')}
-    <h2>בדיקה עצמית</h2><p class="hint">3 שאלות שנכתבו לאפליקציה, לא מהמאגר הרשמי. ההסבר נפתח אחרי הבחירה.</p>
+    <h2>בדוק את עצמך</h2><p class="hint">3 שאלות קצרות. ההסבר נפתח אחרי שבוחרים.</p>
     <section class="panel en-quiz">${quiz}<p class="en-score" id="enscore" aria-live="polite">${r && 'q' in r ? `בפעם הקודמת: <bdi>${r.q}/3</bdi>` : ''}</p></section>
     <button class="btn wide ${r?.d ? 'ghost' : ''}" id="endone" type="button" aria-pressed="${!!r?.d}">${ic(r?.d ? 'check' : 'badge-check')} ${r?.d ? 'התחנה הושלמה (לחיצה מבטלת)' : 'סימון: סיימתי את התחנה'}</button>
-    ${nx ? `<a class="plate" href="#enrich/${nx}" style="margin-top:12px">${ic('milestone')}<span><b>התחנה הבאה: ${X.esc(ENRICH[nx].title)}</b><small>${X.esc(ENRICH[nx].for)}</small></span>${ic('chevron-left')}</a>`
-      : `<a class="plate green" href="#enrich" style="margin-top:12px">${ic('map')}<span><b>למפת ההעשרה</b><small>זו התחנה האחרונה במסלול</small></span>${ic('chevron-left')}</a>`}
+    ${nx ? `<a class="plate ${r?.d ? '' : 'outline'}" href="#enrich/${nx}" style="margin-top:12px">${ic('milestone')}<span><b>התחנה הבאה: ${X.esc(ENRICH[nx].title)}</b><small>${X.esc(ENRICH[nx].for)}</small></span>${ic('chevron-left')}</a>`
+      : `<a class="plate ${r?.d ? 'green' : 'outline'}" href="#enrich" style="margin-top:12px">${ic('map')}<span><b>למפת ההעשרה</b><small>זו התחנה האחרונה במסלול</small></span>${ic('chevron-left')}</a>`}
     <p class="note">מקורות: ${X.esc(e.src)}</p>`);
   m.querySelectorAll('.en-calc').forEach(wireCalc);
   // בדיקה עצמית: בחירה אחת לשאלה, משוב מיידי; אחרי 3 – נשמר הציון

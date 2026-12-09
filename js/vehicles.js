@@ -45,13 +45,15 @@ export const AXLES = { car: [.3, -.3], van: [.3, -.29], truck: [.37, -.22], bus:
 export const axles = (kind, len) => { const a = AXLES[kind] || AXLES.car; return { front: a[0] * len, rear: a[1] * len }; };
 
 // ---------------------------------------------------------------- רכב פרטי
-export function car({ len = 45, w = 18, color = '#5B6879', lights = {}, mirrors = true, shadow = true } = {}) {
+// steer: זווית הגלגלים הקדמיים במעלות (חיובי = ימינה, ‎+y; שלילי = שמאלה). הגלגלים מציצים מהמרכב ולכן נראים מלמעלה.
+export function car({ len = 45, w = 18, color = '#5B6879', lights = {}, mirrors = true, shadow = true, steer = 0 } = {}) {
   const hx = len / 2, hy = w / 2, rx = Math.min(w * .32, len * .14), s = Math.max(1.6, w / 9);
   const wl = len * .16, ww = w * .17, xf = axles('car', len).front, xr = axles('car', len).rear;
   const o = [];
   if (shadow) o.push(R(-hx + 1, -hy + 1.6, len, w, rx, '#000', 'opacity=".24"'));
   // גלגלים – מציצים מעט מקצה המרכב
-  for (const x of [xf, xr]) for (const sy of [-1, 1]) o.push(T(x - wl / 2, sy * (hy - ww * .2) - ww / 2, wl, ww));
+  // גלגל קדמי מוסט (steer) בולט מעט מהמרכב כדי שהזווית תיראה מלמעלה
+  for (const x of [xf, xr]) for (const sy of [-1, 1]) { const st = x === xf && steer, wy = sy * (hy - ww * (st ? -.25 : .2)), t = T(x - wl / 2, wy - ww / 2, wl, ww); o.push(st ? `<g transform="rotate(${n2(steer)} ${n2(x)} ${n2(wy)})">${t}</g>` : t); }
   o.push(R(-hx, -hy, len, w, rx, color, OUTLINE));
   // הצללה: צדדים כהים, גב מרכזי בהיר – נותן נפח
   o.push(R(-hx + rx * .6, -hy + .4, len - rx * 1.2, w * .14, w * .07, '#000', 'opacity=".16"'), R(-hx + rx * .6, hy - .4 - w * .14, len - rx * 1.2, w * .14, w * .07, '#000', 'opacity=".16"'));
@@ -146,13 +148,13 @@ export function truck({ len = 90, w = 25, color = '#0A58B5', cargo = 'box', carg
 
 // ---------------------------------------------------------------- אוטובוס
 // דלתות בצד ימין (+y). מראות "אוזני ארנב" קדימה.
-export function bus({ len = 120, w = 25, color = '#0B7F55', lights = {}, mirrors = true, shadow = true } = {}) {
+export function bus({ len = 120, w = 25, color = '#0B7F55', roof = '#E9EDF2', lights = {}, mirrors = true, shadow = true } = {}) {
   const hx = len / 2, hy = w / 2, s = Math.max(1.8, w / 11), { front: xf, rear: xr } = axles('bus', len);
   const wl = Math.min(len * .08, w * .42), ww = w * .16, o = [];
   if (shadow) o.push(R(-hx + 1.2, -hy + 2, len, w, w * .2, '#000', 'opacity=".26"'));
   for (const sy of [-1, 1]) o.push(T(xf - wl / 2, sy * (hy - ww * .15) - ww / 2, wl, ww), T(xr - wl / 2, sy * (hy - ww * .15) - ww / 2, wl, ww));
   o.push(R(-hx, -hy, len, w, w * .2, color, OUTLINE));
-  o.push(R(-hx + 2, -hy + 1.2, len - 4, w - 2.4, w * .16, '#E9EDF2'));                                  // גג לבן
+  o.push(R(-hx + 2, -hy + 1.2, len - 4, w - 2.4, w * .16, roof));                                        // גג (לבן כברירת מחדל)
   o.push(R(-hx + 2, -hy + 1.2, len - 4, w * .14, w * .07, '#000', 'opacity=".1"'));
   o.push(R(-hx + len * .12, -w * .27, len * .22, w * .54, 2, '#B9C2CC', OUTLINE));                   // מזגן
   for (let x = -hx + len * .15; x < -hx + len * .32; x += len * .035) o.push(`<line x1="${n2(x)}" y1="${n2(-w * .2)}" x2="${n2(x)}" y2="${n2(w * .2)}" stroke="#7D8894" stroke-width=".6"/>`);

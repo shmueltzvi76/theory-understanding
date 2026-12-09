@@ -14,9 +14,9 @@ const YOU = '#1463CC';
 // R = רדיוס הסיבוב המינימלי של הסרן האחורי (מ')
 const VEH = {
   car:   { L: 4.5, W: 1.8, R: 4.6, label: 'רכב פרטי', draw: lt => carV({ len: 45, w: 18, color: YOU, lights: lt }) },
-  truck: { L: 9,   W: 2.5, R: 8,   label: 'משאית', draw: lt => truckV({ len: 90, w: 25, color: YOU, cargoColor: '#DCE6F3', lights: lt }) },
+  truck: { L: 9,   W: 2.5, R: 8,   label: 'משאית', draw: lt => truckV({ len: 90, w: 25, color: YOU, cargoColor: '#8DB6EC', lights: lt }) },
   // אוטובוס (מידיבוס 9 מ'): אותן מידות וקינמטיקה כמו המשאית בתרגולים – רק הציור שונה, ללומדי D/D1
-  bus:   { L: 9,   W: 2.5, R: 8,   label: 'אוטובוס', draw: lt => busV({ len: 90, w: 25, color: YOU, lights: lt }) },
+  bus:   { L: 9,   W: 2.5, R: 8,   label: 'אוטובוס', draw: lt => busV({ len: 90, w: 25, color: YOU, roof: '#8DB6EC', lights: lt }) },
   moto:  { L: 2.1, W: 0.8, R: 2.2, label: 'אופנוע', draw: lt => motoV({ len: 21, w: 8, color: YOU, lights: lt }) },
 };
 
@@ -52,7 +52,7 @@ export const MANEUVERS = {
       { go: [], gear: 'D', t: 'גישה', d: 'נסע לאט במקביל לשורת החניות, כ-1–1.5 מ\' מקצה המפרצים. המפרץ הפנוי מימינך.', w: 'זהה מפרץ פנוי, ובדוק שאין הולכי רגל מאחוריו.' },
       { go: [[0, 5.73]], lt: { indR: 1, brake: 1 }, t: 'עצירה בנקודת הייחוס', d: 'עצור כשהכתף שלך מגיעה בערך לקו השני אחרי המפרץ הרצוי. אותת ימינה, הילוך אחורי.', w: 'מבט מעבר לכתף – רכב יכול לעבור מאחוריך.' },
       { go: [[1, -3.6]], lt: { indR: 1 }, t: 'הגה ימינה עד הסוף', d: 'סע לאחור לאט עם הגה ימינה עד הסוף. החלק האחורי פונה אל המפרץ, והחזית מתנדנדת החוצה לשביל.', w: 'במראה הימנית: הקו הקרוב מתקרב לרכב. ומבט קדימה – החזית מתנדנדת לכיוון רכבים בשביל.' },
-      { go: [[1, -3.626]], lt: { indR: 1 }, t: 'יישור במפרץ', d: 'כששתי המראות מראות מרחק שווה בין הרכב לקווים – יישר את ההגה.', w: 'זה הרגע הקריטי: יישור מוקדם מדי = עקום; מאוחר מדי = עלייה על קו.' },
+      { go: [[1, -3.626], [0, 0]], lt: { indR: 1 }, t: 'יישור במפרץ', d: 'כששתי המראות מראות מרחק שווה בין הרכב לקווים – יישר את ההגה.', w: 'זה הרגע הקריטי: יישור מוקדם מדי = עקום; מאוחר מדי = עלייה על קו.' },
       { go: [[0, -1.8]], lt: { brake: 1 }, t: 'נסיעה ישרה לאחור', d: 'המשך לאחור ישר עד שכל הרכב בתוך המפרץ. עצור, בלם יד.', w: 'השתמש בקו האחורי או בעצירה על המדרכה – אל תסמוך על "הרגשה".' },
     ],
     exit: ['ביציאה מחנייה בניצב (קדימה): התקדם לאט עד שהמראות בקו עם הרכבים שלידך, ורק אז סובב.', 'אם חנית קדימה ויוצא לאחור: הכי מסוכן – אתה לא רואה רכבים שמגיעים. לאט מאוד, מראות וכתפיים.'],
@@ -71,8 +71,8 @@ export const MANEUVERS = {
       { go: [], lt: { hazard: 1, brake: 1 }, t: 'ירד והסתכל', d: 'לפני הכול: הלכת סביב הרכב? מכשולים, בורות, קווי חשמל נמוכים, ילדים. הפעל צופר רוורס / אורות מצוקה.', w: 'בדוק את הגובה מעליך – גגונים וכבלים.' },
       { go: [[0, -4]], lt: { hazard: 1 }, t: 'נסיעה איטית, מבט בשתי המראות', d: 'קצב הליכה. מסתכלים לסירוגין בשתי המראות: הרווח מהשוליים צריך להיות שווה בשני הצדדים.', w: 'עמוד בהילוך הנמוך ביותר, ושליטה במצמד/בלם.' },
       { go: [[0.07, -5]], lt: { hazard: 1 }, t: 'סטייה קטנה', d: 'החלק האחורי התחיל לסטות ימינה, לכיוון שורת הקונוסים הימנית: במראה הימנית הרווח קטן, בשמאלית הוא גדל.', w: 'כאן מתקנים – כשהסטייה עוד קטנה.' },
-      { go: [[-0.15, -4.5]], lt: { hazard: 1 }, t: 'תיקון קטן', d: 'ברכב קשיח: סובב את ראש ההגה מעט שמאלה – לכיוון שאליו אתה רוצה שהחלק האחורי ילך – ומיד החזר למרכז כשהוא מתחיל לזוז. שים לב: החזית זזה לצד ההפוך (ימינה).', w: 'סיבוב של רבע סיבוב הגה, לא יותר. חכה לתגובה.' },
-      { go: [[0.08, -4]], lt: { hazard: 1, brake: 1 }, t: 'יישור ועצירה', d: 'תיקון-נגד קטן כדי ליישר את הרכב, ועצור במרחק בטוח. בלם חנייה. במקרה של ספק – ירד שוב והסתכל.', w: 'מותר לעצור ולבדוק כמה פעמים שצריך – זה לא כישלון.' },
+      { go: [[-0.15, -4.5], [0, 0]], lt: { hazard: 1 }, t: 'תיקון קטן', d: 'ברכב קשיח: סובב את ראש ההגה מעט שמאלה – לכיוון שאליו אתה רוצה שהחלק האחורי ילך – ומיד החזר למרכז כשהוא מתחיל לזוז. שים לב: החזית זזה לצד ההפוך (ימינה).', w: 'סיבוב של רבע סיבוב הגה, לא יותר. חכה לתגובה.' },
+      { go: [[0.08, -4], [0, 0]], lt: { hazard: 1, brake: 1 }, t: 'יישור ועצירה', d: 'תיקון-נגד קטן כדי ליישר את הרכב, ועצור במרחק בטוח. בלם חנייה. במקרה של ספק – ירד שוב והסתכל.', w: 'מותר לעצור ולבדוק כמה פעמים שצריך – זה לא כישלון.' },
     ],
     exit: ['ביציאה מחנייה עם רכב ארוך: השלוחה האחורית "מתנדנדת" לצד ההפוך מהפנייה. בדוק במראה שהיא לא פוגעת ברכב, בעמוד או באדם.', 'בפנייה ימינה ביציאה: היכנס עמוק לפני שאתה מסובב – הגלגלים האחוריים חותכים פנימה.'],
     videos: [
@@ -90,7 +90,7 @@ export const MANEUVERS = {
       { go: [], gear: 'D', t: 'גישה', d: 'נסע לאט לאורך הרחבה, כשהמפרץ משמאלך (צד הנהג). השאר מרחק של כמה מטרים מהמפרץ.', w: 'בדוק שהרחבה מימין פנויה – החזית תתנדנד לשם.' },
       { go: [[0, 19.83]], lt: { hazard: 1, brake: 1 }, t: 'עבור את המפרץ', d: 'המשך קדימה עד שהגלגלים האחוריים עברו את המפרץ בכמה מטרים – משאית צריכה מקום לקשת. עצור, הפעל אורות מצוקה.', w: 'ירד והסתכל אם צריך. וודא שהכוון במקום.' },
       { go: [[-1, -6.28]], lt: { hazard: 1 }, t: 'הגה שמאלה, לאחור', d: 'סובב שמאלה עד הסוף ונסע לאט לאחור: החלק האחורי פונה שמאלה, לתוך המפרץ.', w: 'עקוב במראה השמאלית (וישירות מהחלון) אחרי הפינה האחורית מול קצה המפרץ.' },
-      { go: [[-1, -6.286]], lt: { hazard: 1 }, t: 'התיישרות', d: 'כשהרכב כמעט במקביל לקווי המפרץ – יישר את ההגה, ואם צריך תקן מעט.', w: 'השלוחה הקדמית מתנדנדת ימינה – שים עין גם עליה.' },
+      { go: [[-1, -6.286], [0, 0]], lt: { hazard: 1 }, t: 'התיישרות', d: 'כשהרכב כמעט במקביל לקווי המפרץ – יישר את ההגה, ואם צריך תקן מעט.', w: 'השלוחה הקדמית מתנדנדת ימינה – שים עין גם עליה.' },
       { go: [[0, -3.28]], lt: { brake: 1 }, t: 'עד הרמפה', d: 'נסע לאחור ישר עד הרמפה, באיטיות מקסימלית. עצור, בלם חנייה, כבה מנוע.', w: 'נעלי ביטחון (רכב מעל 5,000 ק"ג).' },
     ],
     exit: ['ביציאה מהרמפה: נסע ישר קדימה עד שכל הרכב מחוץ למפרץ, ורק אז פנה.', 'שלוחה אחורית: בפנייה החלק האחורי זז החוצה לצד ההפוך. מראה!'],
@@ -101,14 +101,14 @@ export const MANEUVERS = {
   },
   'moto-park': {
     group: ['moto', 'ebike'], title: 'חניית אופנוע: אלכסון, אחור לשפה', v: 'moto',
-    scene: { curb: 20.5, centre: 14.2, parked: [{ x: 22, y: 19.3, c: '#5B6879' }] }, start: { x: 13, y: 18.9, r: 0 },
+    scene: { curb: 20.5, centre: 14.2, parked: [{ x: 22, y: 19.3, c: '#5B6879' }] }, view: [70, 126, 180, 120], hud: [73, 134], start: { x: 13, y: 18.9, r: 0 },
     rules: ['מחנים עם הגלגל האחורי לכיוון המדרכה בזווית – כך יוצאים קדימה, רואים את התנועה, ולא צריך לגרור את האופנוע לאחור במורד.', 'בשיפוע: השאר הילוך ראשון משולב, והחנה כך שהאופנוע נשען בבטחה על הרגלית ולא "רוצה" להתגלגל ממנה.', 'משטח רך (חול, אספלט חם): לוחית מתחת לרגלית – אחרת היא שוקעת והאופנוע נופל.', 'אל תחסום מעבר הולכי רגל, רמפות או יציאות.'],
     mistakes: ['חנייה עם החזית לשפה במורד – אי אפשר להוציא.', 'רגלית על משטח רך.', 'השארת הכידון ישר – האופנוע פחות יציב. מסובבים את הכידון לצד הרגלית.'],
     steps: [
       { go: [], gear: 'D', lt: { indR: 1 }, t: 'בחירת מקום', d: 'עבור לאט, ובחר מקום עם משטח יציב. אותת ימינה.', w: 'בדוק שיפוע ומשטח לפני שעוצרים.' },
       { go: [[-1, 1.73]], lt: { brake: 1 }, t: 'עצירה בזווית', d: 'פנה שמאלה, הרחק מהשפה, ועצור כשהאופנוע בזווית של כ-45° לשפה, החזית לכיוון הכביש. דום מנוע.', w: 'רגליים על הקרקע, ידיים על הכידון.' },
       { go: [[0, -2.1]], t: 'דחיפה לאחור', d: 'דחוף בעזרת הרגליים לאחור עד שהגלגל האחורי קרוב לשפה.', w: 'בשיפוע במורד לשפה – בלם קדמי לחוץ קלות.' },
-      { go: [], t: 'רגלית והילוך', d: 'הורד רגלית, סובב כידון לצד הרגלית, השאר בהילוך ראשון. נעל.', w: 'בדוק שהאופנוע יציב לפני שאתה מתרחק.' },
+      { go: [], steerShow: -1, t: 'רגלית והילוך', d: 'הורד רגלית, סובב כידון לצד הרגלית, השאר בהילוך ראשון. נעל.', w: 'בדוק שהאופנוע יציב לפני שאתה מתרחק.' },
     ],
     exit: ['ביציאה: מראות ומבט לאחור, אותת, וצא בקו ישר עד שאתה בתוך הנתיב – לא באלכסון לתוך התנועה.'],
     videos: [
@@ -133,11 +133,15 @@ function simulate(m) {
       const n = Math.max(1, Math.ceil(Math.abs(ds) / 0.1));
       for (let j = 0; j < n; j++) { const d = ds / n; ax += d * Math.cos(th); ay += d * Math.sin(th); th += d * k / V.R; path.push(pose()); }
     }
-    const last = st.go[st.go.length - 1];
+    const last = [...st.go].reverse().find(g => g[1] !== 0); // הקטע האחרון שבו הרכב זז (קובע הילוך)
     st.s = pose(); st.path = path;
     // gear מפורש בשלב = תצוגה בלבד (למשל "גישה": נוסעים לאט, אבל אין תזוזה מחושבת בשקופית)
     st.gear = st.gear || (last ? (last[1] < 0 ? 'R' : 'D') : 'P');
-    st.steer = last ? last[0] : 0;
+    // רצף ההיגוי לאורך השלב (למשל "ימינה עד הסוף ← ישר"); steerShow = היגוי בעמידה (בלי תזוזה)
+    st.steers = st.steerShow != null ? [st.steerShow] : st.go.map(g => g[0]).filter((k, j, a) => j === 0 || k !== a[j - 1]);
+    if (!st.steers.length) st.steers = [0];
+    st.steer = st.steers[st.steers.length - 1];
+    st.moved = path.length > 1 && st.go.some(g => g[1] !== 0);
   });
 }
 Object.values(MANEUVERS).forEach(simulate);
@@ -160,14 +164,14 @@ function sceneSVG(m) {
     out.push(sidewalk(px(sc.curb), 240 - px(sc.curb)));
     // קו מרכז בכביש דו-סטרי בישראל: לבן מקווקו (צהוב שמור לשפה/תחבורה ציבורית/איסור עצירה)
     if (sc.centre != null) out.push(`<line x1="0" x2="360" y1="${px(sc.centre)}" y2="${px(sc.centre)}" stroke="#F4F6F8" stroke-width="2" stroke-dasharray="20 14" opacity=".9"/>`,
-      `<text x="8" y="${px(sc.centre) - 7}" direction="rtl" font-size="9" fill="#C9D1DA" opacity=".85" text-anchor="end">← תנועה נגדית</text><text x="8" y="${px(sc.centre) + 15}" direction="rtl" font-size="9" fill="#C9D1DA" opacity=".85" text-anchor="end">הנתיב שלך →</text>`,
+      `<text x="8" y="${px(sc.centre) - 7}" direction="rtl" font-size="12.5" fill="#C9D1DA" opacity=".9" text-anchor="end">← תנועה נגדית</text><text x="8" y="${px(sc.centre) + 15}" direction="rtl" font-size="12.5" fill="#C9D1DA" opacity=".9" text-anchor="end">הנתיב שלך →</text>`,
       sidewalk(0, px(sc.centre - 5.8)).replace(/y1="(\d+)"/g, (a, v) => `y1="${+v - 4}"`).replace(`y="0" width="360" height="4" fill="#E2E7EC"`, `y="${px(sc.centre - 5.8) - 4}" width="360" height="4" fill="#E2E7EC"`),
       at(px(17), px(sc.centre - 1.9), 180, carV({ len: 45, w: 18, color: '#9AA5B1' })));
   }
   if (sc.bays) {
     const b = sc.bays;
     out.push(sidewalk(px(b.y0 + b.depth), 240 - px(b.y0 + b.depth)));
-    out.push(`<rect x="${px(b.x0 + b.target * b.w) + 2}" y="${px(b.y0) + 2}" width="${px(b.w) - 4}" height="${px(b.depth) - 4}" fill="#F2B705" opacity=".14"/><text x="${px(b.x0 + (b.target + .5) * b.w)}" y="${px(b.y0 + b.depth) - 8}" font-size="11" font-weight="800" fill="#F2B705" text-anchor="middle" opacity=".7">P</text>`);
+    out.push(`<rect x="${px(b.x0 + b.target * b.w) + 2}" y="${px(b.y0) + 2}" width="${px(b.w) - 4}" height="${px(b.depth) - 4}" fill="#F2B705" opacity=".14"/><text x="${px(b.x0 + (b.target + .5) * b.w)}" y="${px(b.y0 + b.depth) - 8}" font-size="13" font-weight="800" fill="#F2B705" text-anchor="middle" opacity=".7">P</text>`);
     for (let i = 0; i <= b.n; i++) out.push(`<line x1="${px(b.x0 + i * b.w)}" x2="${px(b.x0 + i * b.w)}" y1="${px(b.y0)}" y2="${px(b.y0 + b.depth)}" stroke="#F4F6F8" stroke-width="2"/>`);
     out.push(`<line x1="${px(b.x0)}" x2="${px(b.x0 + b.n * b.w)}" y1="${px(b.y0 + b.depth) - 1}" y2="${px(b.y0 + b.depth) - 1}" stroke="#F4F6F8" stroke-width="2"/>`);
     const cols = ['#5B6879', '#8A5A3C', null, '#6E7F8F', '#9AA5B1'];
@@ -177,40 +181,40 @@ function sceneSVG(m) {
     const a = sc.alley;
     out.push(`<rect x="0" y="0" width="360" height="240" fill="#000" opacity=".06"/>`);
     for (let x = a.x0; x <= a.x1; x += 3.1) out.push(cone(px(x), px(a.y)), cone(px(x), px(a.y + a.w)));
-    out.push(`<text x="${px(a.x1) - 2}" y="${px(a.y) - 10}" direction="rtl" font-size="9" fill="#C9D1DA" text-anchor="start">מסלול קונוסים ברוחב ${a.w} מ'</text>`);
+    out.push(`<text x="${px(a.x1) - 2}" y="${px(a.y) - 10}" direction="rtl" font-size="12.5" fill="#C9D1DA" text-anchor="start">מסלול קונוסים ברוחב ${a.w} מ'</text>`);
   }
   if (sc.dock) {
     const d = sc.dock, x0 = px(d.x), x1 = px(d.x + d.w), yb = px(d.y0 + d.depth);
     out.push(`<rect x="0" y="0" width="360" height="${px(d.y0)}" fill="#6B7684"/><rect x="0" y="${px(d.y0) - 3}" width="360" height="3" fill="#4A5563"/>`);
-    out.push(`<text x="60" y="${px(d.y0) - 9}" font-size="10" fill="#fff" text-anchor="middle">מחסן</text>`);
+    out.push(`<text x="60" y="${px(d.y0) - 9}" font-size="12.5" fill="#fff" text-anchor="middle">מחסן</text>`);
     out.push(`<rect x="${x0}" y="${px(d.y0)}" width="${x1 - x0}" height="${yb - px(d.y0)}" fill="#323C48"/>`);
     out.push(`<rect x="${x0 - 30}" y="${px(d.y0)}" width="30" height="${yb - px(d.y0)}" fill="#8995A3"/><rect x="${x1}" y="${px(d.y0)}" width="30" height="${yb - px(d.y0)}" fill="#8995A3"/>`);
     for (let y = px(d.y0) + 6; y < yb; y += 10) out.push(`<line x1="${x0 - 30}" x2="${x0}" y1="${y}" y2="${y}" stroke="#76818F"/><line x1="${x1}" x2="${x1 + 30}" y1="${y}" y2="${y}" stroke="#76818F"/>`);
     out.push(`<rect x="${x0 + 3}" y="${px(d.y0)}" width="${x1 - x0 - 6}" height="3" fill="#F2B705"/><rect x="${x0 + 4}" y="${px(d.y0) + 3}" width="6" height="4" fill="#1E242B"/><rect x="${x1 - 10}" y="${px(d.y0) + 3}" width="6" height="4" fill="#1E242B"/>`);
-    out.push(`<text x="${(x0 + x1) / 2}" y="${px(d.y0) - 9}" font-size="10" fill="#fff" text-anchor="middle">רמפה</text>`);
+    out.push(`<text x="${(x0 + x1) / 2}" y="${px(d.y0) - 9}" font-size="12.5" fill="#fff" text-anchor="middle">רמפה</text>`);
   }
   (sc.parked || []).forEach(p => out.push(parkedCar(p.x, p.y, 0, p.c)));
   return out.join('');
 }
-// חץ כיוון נסיעה ליד הקצה המוביל של הרכב (ברוורס – מאחור, מצביע אחורה). קצר (≈1.8 מ'), כדי לא להיכנס לרכבים ולקירות.
-// בשלב של עצירה/בלימה אין חץ: הרכב עומד בסוף השלב, והדרך שנעשתה מסומנת בעקבות.
-function dirArrow(v, gear, stopped) {
-  if (gear === 'P' || stopped) return '';
-  const L = px(VEH[v].L), sg = gear === 'R' ? -1 : 1, x0 = sg * (L / 2 + 3), x1 = sg * (L / 2 + 11);
-  return `<g class="pk-dir"><line x1="${x0}" y1="0" x2="${x1}" y2="0" stroke="#0F151C" stroke-width="5" stroke-linecap="round" opacity=".5"/><line x1="${x0}" y1="0" x2="${x1}" y2="0" stroke="#fff" stroke-width="3" stroke-linecap="round"/><polygon points="${x1 + sg * 7},0 ${x1},-5.5 ${x1},5.5" fill="#fff" stroke="#0F151C" stroke-width=".8"/></g>`;
+// חץ כיוון נסיעה על גג הרכב (בתוך קווי המתאר – לא נכנס למדרכה/לרכבים), בכל שלב שבו הרכב זז; ברוורס מצביע אחורה.
+function dirArrow(v, gear, moved) {
+  if (!moved) return '';
+  const L = px(VEH[v].L), sg = gear === 'R' ? -1 : 1, h = Math.max(6, L * .2), x0 = -sg * h, x1 = sg * h, hd = Math.max(5, L * .09);
+  return `<g class="pk-dir"><line x1="${x0}" y1="0" x2="${x1}" y2="0" stroke="#0F151C" stroke-width="5.5" stroke-linecap="round" opacity=".55"/><line x1="${x0}" y1="0" x2="${x1}" y2="0" stroke="#fff" stroke-width="3" stroke-linecap="round"/><polygon points="${x1 + sg * hd},0 ${x1},${-hd * .8} ${x1},${hd * .8}" fill="#fff" stroke="#0F151C" stroke-width=".8"/></g>`;
 }
 function vehicleSVG(v, st, ghost) {
   const lt = ghost ? {} : { ...(st.lt || {}), reverse: st.gear === 'R', blink: true };
-  return VEH[v].draw(lt) + (ghost ? '' : dirArrow(v, st.gear, st.lt && st.lt.brake));
+  return VEH[v].draw(lt) + (ghost ? '' : dirArrow(v, st.gear, st.moved));
 }
-const steerTxt = k => k === 0 ? 'ישר' : Math.abs(k) >= .9 ? (k > 0 ? 'ימינה עד הסוף' : 'שמאלה עד הסוף') : (k > 0 ? 'מעט ימינה' : 'מעט שמאלה');
-function hud(st, v, [hx, hy] = [240, 6]) {
+const steerTxt = k => k === 0 ? 'ישר' : Math.abs(k) >= .9 ? (k > 0 ? 'ימינה מלא' : 'שמאלה מלא') : (k > 0 ? 'מעט ימינה' : 'מעט שמאלה');
+// לוח מצב: הילוך + רצף ההיגוי בשלב (למשל "הגה ימינה מלא ← ישר"). sc = הקטנה כשהסצנה מוגדלת (זום)
+function hud(st, v, [hx, hy] = [182, 6], sc = 1) {
   const g = st.gear, gl = g === 'R' ? (v === 'moto' ? 'לאחור' : 'הילוך אחורי') : g === 'D' ? 'קדימה' : 'עומד';
-  const rot = Math.max(-1, Math.min(1, st.steer)) * 150;
-  return `<g transform="translate(${hx} ${hy})"><rect width="116" height="44" rx="10" fill="#0F151C" opacity=".82"/>
-    <g transform="translate(20 22) rotate(${rot})"><circle r="12" fill="none" stroke="#fff" stroke-width="3"/><circle r="3" fill="#fff"/><path d="M-11 2 L-3 1 M11 2 L3 1 M0 3 L0 11" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cy="-12" r="2.6" fill="#F2B705"/></g>
-    <text x="110" y="18" direction="rtl" font-size="10.5" font-weight="800" fill="${g === 'R' ? '#FF8A9A' : g === 'D' ? '#7FE0B0' : '#C9D1DA'}" text-anchor="start">${gl}</text>
-    <text x="110" y="34" direction="rtl" font-size="10" fill="#fff" text-anchor="start">${v === 'moto' ? 'כידון' : 'הגה'} ${steerTxt(st.steer)}</text></g>`;
+  const rot = Math.max(-1, Math.min(1, st.steer)) * 150, sq = (st.steers || [st.steer]).map(steerTxt).join(' ← ');
+  return `<g transform="translate(${hx} ${hy}) scale(${sc})"><rect width="172" height="50" rx="10" fill="#0F151C" opacity=".85"/>
+    <g transform="translate(22 25) rotate(${rot})"><circle r="13" fill="none" stroke="#fff" stroke-width="3"/><circle r="3" fill="#fff"/><path d="M-12 2 L-3 1 M12 2 L3 1 M0 3 L0 12" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cy="-13" r="2.8" fill="#F2B705"/></g>
+    <text x="166" y="21" direction="rtl" font-size="13" font-weight="800" fill="${g === 'R' ? '#FF8A9A' : g === 'D' ? '#7FE0B0' : '#C9D1DA'}" text-anchor="start">${gl}</text>
+    <text x="166" y="40" direction="rtl" font-size="12.5" fill="#fff" text-anchor="start">${v === 'moto' ? 'כידון' : 'הגה'} ${sq}</text></g>`;
 }
 const pts = path => path.map(p => `${f(px(p.x))},${f(px(p.y))}`).join(' ');
 
@@ -220,8 +224,8 @@ export function renderManeuver(el, key, openVideo, group) {
   // הציור לפי קבוצת הלומד: בתרגולי רכב כבד, לומד D/D1 רואה אוטובוס (אותה גאומטריה), לא משאית
   const grp = group || LICENSES.find(l => l.id === state.license)?.group;
   const dv = m.v === 'truck' && grp === 'bus' ? 'bus' : m.v;
-  el.innerHTML = `<div class="pk">${howto('עבור שלב-שלב בחיצים, בנקודות או בהחלקה על האיור. בכל שלב הרכב נוסע בדיוק את התנועה שבטקסט.', 'מבט-על, 1 מ\' = 10 נק\'. הרכב הכחול = אתה; החץ הלבן = כיוון הנסיעה (קדימה/אחורה); קו צהוב = הדרך בשלב הנוכחי; צלליות = השלבים הקודמים; בפינה – הילוך ומצב ההגה.')}
-    <svg viewBox="0 0 360 240" class="pk-svg illus" role="img"><title class="pk-title">${m.title}</title>${sceneSVG(m)}
+  el.innerHTML = `<div class="pk">${howto('עבור בין השלבים בחיצים או בהחלקה.', 'כחול = אתה; חץ = כיוון הנסיעה; קו צהוב = הדרך בשלב.')}
+    <svg viewBox="${(m.view || [0, 0, 360, 240]).join(' ')}" class="pk-svg illus" role="img"><title class="pk-title">${m.title}</title>${sceneSVG(m)}
       <g class="pk-trail"></g><g class="pk-veh"></g><g class="pk-ann"></g></svg>
     <div class="pk-nav"><button class="pk-btn" data-step="-1" aria-label="השלב הקודם">${ic('chevron-right')}</button>
       <div class="pk-dots">${m.steps.map((_, k) => `<button data-k="${k}" aria-label="שלב ${k + 1}"></button>`).join('')}</div>
@@ -238,8 +242,8 @@ export function renderManeuver(el, key, openVideo, group) {
     trail.innerHTML = m.steps.slice(0, i).map(p => at(px(p.s.x), px(p.s.y), p.s.r, vehicleSVG(dv, p, true), 'opacity=".16"')).join('')
       + m.steps.slice(1, i).map(p => `<polyline points="${pts(p.path)}" fill="none" stroke="#fff" stroke-width="1.4" stroke-dasharray="3 4" opacity=".5"/>`).join('')
       + (st.path.length > 1 ? `<polyline points="${pts(st.path)}" fill="none" stroke="#F2B705" stroke-width="2.2" stroke-dasharray="5 4" opacity=".95"/>` : '');
-    ann.innerHTML = hud(st, m.v, m.hud);
-    el.querySelector('.pk-title').textContent = `${m.title} – שלב ${i + 1}: ${st.t}. ${st.gear === 'R' ? 'נסיעה לאחור' : st.gear === 'D' ? 'נסיעה קדימה' : 'עומד'}, ${VEH[m.v] && m.v === 'moto' ? 'כידון' : 'הגה'} ${steerTxt(st.steer)}.`;
+    ann.innerHTML = hud(st, m.v, m.hud, m.view ? m.view[2] / 360 : 1);
+    el.querySelector('.pk-title').textContent = `${m.title} – שלב ${i + 1}: ${st.t}. ${st.gear === 'R' ? 'נסיעה לאחור' : st.gear === 'D' ? 'נסיעה קדימה' : 'עומד'}, ${m.v === 'moto' ? 'כידון' : 'הגה'} ${(st.steers || [st.steer]).map(steerTxt).join(' ואז ')}.`;
     el.querySelectorAll('.pk-dots button').forEach((d, k) => d.className = k === i ? 'on' : k < i ? 'done' : '');
     el.querySelector('.pk-step').innerHTML = `<div class="pk-n">שלב ${i + 1} מתוך ${m.steps.length}</div><h3>${st.t}</h3><p>${st.d}</p><p class="pk-watch">${ic('eye')}<span><b>שים לב:</b> ${st.w}</span></p>`;
     el.querySelector('[data-step="-1"]').disabled = i === 0;

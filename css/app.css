@@ -1079,3 +1079,83 @@ h2 .rdc, h3 .rdc { margin-block: -8px -4px; }
 .en-score:empty { display: none; }
 #endone.pulse { box-shadow: 0 0 0 4px color-mix(in srgb, var(--green) 35%, transparent); background: var(--guide); }
 .fx { unicode-bidi: isolate; direction: ltr; white-space: nowrap; }
+
+/* ===================================================================== פישוט: בית אחד ברור, "עוד", הסברים מקופלים */
+/* כותרת משנה: שורה אחת בשפה פשוטה מתחת לכותרת */
+.sub { color: var(--ink2); font-size: 1.02rem; margin: -.15em 0 1em; max-width: 60ch; line-height: 1.45; }
+h1 + .sub { margin-top: -.2em; }
+
+/* בית */
+.hi { margin: 6px 0 14px; }
+.hi h1 { margin: 0 0 2px; }
+.hi .sub { display: flex; align-items: center; gap: 6px; margin: 0; }
+.hi .sub .ic { width: 18px; height: 18px; color: var(--blue); }
+.jr-home.road-hero { margin: 0; padding: 0; }
+.hcard { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 22px 22px 20px; border-radius: var(--r-lg);
+  background: var(--blue); color: #fff; text-decoration: none; box-shadow: var(--sh-2); transition: transform .18s var(--ease); }
+.hcard::after { content: ''; position: absolute; inset: 6px; border: 2px solid rgba(255, 255, 255, .9); border-radius: 17px; pointer-events: none; }
+.hcard:active { transform: scale(.985); }
+.hcard.done { background: var(--guide); }
+.hc-kick { display: inline-flex; align-items: center; gap: 6px; font-size: .92rem; font-weight: 700; opacity: .95; }
+.hc-kick .ic { width: 18px; height: 18px; }
+.hcard b.hc-t { font: 400 1.75rem/1.2 var(--display); margin: 2px 0 0; }
+.hc-n { font-size: .98rem; opacity: .92; }
+.hc-bar { align-self: stretch; height: 8px; margin: 6px 0 8px; background: rgba(255, 255, 255, .25); }
+.hc-bar i { background: #fff; }
+.hcard .hc-go { align-self: stretch; justify-content: center; min-height: 52px; background: #fff; color: var(--blue); font-size: 1.08rem; box-shadow: none; position: relative; z-index: 1; }
+.hcard.done .hc-go { color: var(--guide); }
+.hcard .hc-go .ic { width: 20px; height: 20px; }
+@media (prefers-color-scheme: dark) { .hcard:not(.done) { background: #1C5FC0; } .hcard:not(.done) .hc-go { color: #1C5FC0; } }
+.hstep { margin-top: 14px; }
+.hstep .rowi .t small:first-child { display: block; font-size: .8rem; font-weight: 700; color: var(--mute); }
+.hcard:focus-visible { outline-color: var(--ink); }
+
+/* "איך זה עובד?" ותת-מקטעים מקופלים */
+details.how { margin: 10px 0; border-radius: 12px; background: var(--sunk); }
+details.how > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; cursor: pointer; list-style: none; color: var(--ink2); font-weight: 700; font-size: .95rem; }
+details.how > summary::-webkit-details-marker { display: none; }
+details.how > summary > span { flex: 1; }
+details.how > summary .ic { width: 18px; height: 18px; color: var(--blue); flex: none; }
+details.how > summary .chev { color: var(--mute); transition: transform .2s; }
+details.how[open] > summary .chev { transform: rotate(-90deg); }
+.how-in { padding: 0 14px 12px; color: var(--ink2); font-size: .95rem; line-height: 1.55; }
+.how-in > p:first-child { margin-top: 0; }
+.how-in .steps, .how-in .jr-flow { margin-top: 6px; }
+.how-in h3 { font-size: 1.05rem; margin: 14px 0 6px; color: var(--ink); }
+.panel details.how { background: var(--paper); margin-bottom: 0; }
+details.steps-d { background: var(--surface); box-shadow: var(--sh-1); margin-top: 16px; }
+details.steps-d > summary { color: var(--ink); font-size: 1rem; min-height: 52px; }
+
+/* מרכז "עוד": שורה אחת לכל פריט */
+.rows.hub .rowi { min-height: 54px; padding-block: 8px; }
+.rows.hub .rowi .sg { width: 34px; height: 34px; }
+.rows.hub .rowi .sg .ic { width: 18px; height: 18px; }
+.rows.hub .rowi .t b { font-weight: 700; }
+.rows.hub button.rowi + .rowi, .rows.hub .rowi + button.rowi { border-top: 1px solid var(--line); }
+.badge { display: inline-block; min-width: 24px; padding: 1px 8px; border-radius: 99px; background: var(--blue); color: var(--blue-ink); font: 800 .85rem/1.5 var(--body); text-align: center; }
+
+/* הגדרות בקבוצות מקופלות */
+.set-sec { margin: 12px 0; border-radius: var(--r); background: var(--surface); box-shadow: var(--sh-1); }
+.set-sec > summary { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 16px; cursor: pointer; list-style: none; font: 400 1.15rem/1.2 var(--display); }
+.set-sec > summary::-webkit-details-marker { display: none; }
+.set-sec > summary > span { flex: 1; }
+.set-sec > summary > .ic:first-child { width: 22px; height: 22px; color: var(--blue); }
+.set-sec > summary .chev { color: var(--mute); transition: transform .2s; }
+.set-sec[open] > summary .chev { transform: rotate(-90deg); }
+.set-in { padding: 0 12px 4px; }
+.set-in > .panel { box-shadow: none; background: var(--paper); margin: 0 0 10px; }
+
+/* דיווח על בעיה בשאלה */
+.q .meta { flex-wrap: wrap; row-gap: 2px; }
+.q .meta::after { content: ''; order: 8; flex-basis: 100%; }
+.qrep { order: 9; display: inline-flex; align-items: center; gap: 5px; min-height: 28px; color: var(--mute); font-size: .8rem; text-decoration: none; }
+.qrep .ic { width: 14px; height: 14px; }
+.qrep span { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.qrep:hover { color: var(--blue); }
+
+/* ההתקדמות שלי: הנתונים שעברו מהבית */
+.me-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.me-top h1 { margin: .2em 0; }
+.me-top .guide-sign { flex: none; min-width: 104px; }
+.jr-prog .jr-top small { color: var(--ink2); font-weight: 700; }
+#resume + .jr-home { margin-top: 14px; }
