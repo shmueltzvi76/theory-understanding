@@ -143,15 +143,18 @@ function enrich(arg) {
   if (arg && Object.hasOwn(ENRICH, arg)) return enStation(arg);
   const ids = enrichOrder(group()), done = ids.filter(id => enRec(id)?.d).length;
   let k = 0, curSet = false;
-  const nodes = ids.map((id, i) => {
-    const e = ENRICH[id], r = enRec(id), cls = r?.d ? 'done' : !curSet ? (curSet = true, 'cur') : 'next';
+  // תחנה שסיימת: לא על הדרך, אלא מקופלת בסוף ("כבר רכשת"), כדי שמה שעוד לא למדת יהיה למעלה
+  const doneRows = ids.filter(id => enRec(id)?.d).map(id => `<a class="rowi acq-on" href="#enrich/${id}">${X.sg('green', 'check')}<span class="t"><b>${X.esc(ENRICH[id].title)}</b><small>${X.esc(ENRICH[id].for)}${'q' in enRec(id) ? ` · בדיקה עצמית <bdi>${enRec(id).q}/3</bdi>` : ''}</small></span>${ic('chevron-left', 'chev')}</a>`);
+  const nodes = ids.filter(id => !enRec(id)?.d).map(id => {
+    const i = ids.indexOf(id), e = ENRICH[id], r = enRec(id), cls = r?.d ? 'done' : !curSet ? (curSet = true, 'cur') : 'next';
     const mark = r?.d ? X.sg('green', 'check', 'jr-n') : `<span class="sg jr-n jr-num ${cls}"><b class="num">${i + 1}</b></span>`;
     return `<a class="jr-st ${cls}" href="#enrich/${id}" style="--o:${WAVE[k++ % 4]}">${mark}<span class="jr-lbl">${cls === 'cur' ? '<em>הבא בתור</em>' : ''}<b>${X.esc(e.title)}</b><small>${X.esc(e.for)} · ${e.cards.length} כרטיסים</small>${r && 'q' in r ? `<small class="jr-res">בדיקה עצמית <bdi>${r.q}/3</bdi></small>` : ''}</span></a>`;
   }).join('');
   const m = X.view(`<a href="#more" class="back">${ic('chevron-right')} עוד</a><h1>להבין יותר לעומק</h1><p class="sub">מעבר למבחן: למה הכללים עובדים ככה.</p>
     <section class="panel jr-pacep"><div class="jr-top"><b>${done}/${ids.length} תחנות</b><span class="mute">מסודר לפי ${X.esc(X.lic()?.name || '')}</span></div>
       <span class="meter green"><i style="width:${X.pct(done / ids.length)}"></i></span></section>
-    <div class="jr-map" id="enmap"><svg class="jr-svg" aria-hidden="true"></svg>${nodes}</div>
+    ${nodes ? `<div class="jr-map" id="enmap"><svg class="jr-svg" aria-hidden="true"></svg>${nodes}</div>` : `<p class="hint">${ic('trophy')} סיימת את כל תחנות ההעשרה.</p>`}
+    ${doneRows.length ? `<details class="acq-fold"><summary>${ic('circle-check')}<span>כבר רכשת <b class="num">(${doneRows.length})</b></span>${ic('chevron-left', 'chev')}</summary><div class="acq-in"><div class="rows">${doneRows.join('')}</div></div></details>` : ''}
     ${X.how('<p>בכל תחנה: כמה כרטיסים קצרים, מחשבון או איור, ו-3 שאלות לבדוק את עצמך.</p><p>שאלות הבדיקה נכתבו לאפליקציה, הן לא מהמאגר הרשמי. המספרים במחשבונים הם הערכה בקירוב.</p>')}`);
   X.drawRoad(m.querySelector('#enmap'));
 }
@@ -191,8 +194,11 @@ function enStation(id) {
       if (picked.every(x => x != null)) {
         const s = picked.filter((x, jj) => x === e.quiz[jj].c).length, T = tracks();
         T.en[id] = { ...(T.en[id] || {}), q: s }; save();
-        m.querySelector('#enscore').innerHTML = `<b>${s}/3</b> ${s === 3 ? 'מצוין. אפשר לסמן שסיימת.' : s === 2 ? 'כמעט. קרא שוב את הכרטיס שעליו טעית.' : 'כדאי לעבור שוב על הכרטיסים.'}`;
-        if (s >= 2 && !T.en[id].d) m.querySelector('#endone').classList.add('pulse');
+        // 3/3 = עברת את הבדיקה: התחנה מסומנת ✓ מעצמה (אפשר לבטל)
+        const auto = s === 3 && !T.en[id].d;
+        if (auto) { T.en[id].d = Date.now(); save(); const b = m.querySelector('#endone'); b.setAttribute('aria-pressed', 'true'); b.classList.add('ghost'); b.innerHTML = `${ic('check')} התחנה הושלמה (לחיצה מבטלת)`; }
+        m.querySelector('#enscore').innerHTML = `<b>${s}/3</b> ${s === 3 ? (auto ? 'מצוין. התחנה סומנה ✓ ועברה ל"מה שכבר רכשת".' : 'מצוין.') : s === 2 ? 'כמעט. קרא שוב את הכרטיס שעליו טעית.' : 'כדאי לעבור שוב על הכרטיסים.'}`;
+        if (s === 2 && !T.en[id].d) m.querySelector('#endone').classList.add('pulse');
       }
     }));
   });

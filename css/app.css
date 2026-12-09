@@ -1330,3 +1330,58 @@ html.bigtext .sticky-go small { display: none; }
 #host.simcard:has(> .viz) > .out { order: 2; }
 #host.simcard:has(> .viz) > button { order: 4; align-self: flex-start; }
 .nobr { white-space: nowrap; }
+
+/* ---------------- "מה שכבר רכשת": ✓ קטן, שורה מקופלת בסוף רשימה, מרכז #acquired */
+.ic.inl { width: 1.05em; height: 1.05em; vertical-align: -.18em; color: var(--green); }
+.acq-tog { display: inline-flex; align-items: center; gap: 5px; flex: none; min-height: 36px; min-width: 44px; padding: 4px 10px; border: 0; border-radius: 99px; background: none; color: var(--mute); font: 600 .84rem var(--body); cursor: pointer; }
+.acq-tog .ic { width: 19px; height: 19px; }
+.acq-tog:hover { background: var(--sunk); }
+.acq-tog[aria-pressed="true"] { color: var(--green); }
+.acq-tog:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.acq-on { color: var(--ink2); }
+.acq-going { opacity: .45; transition: opacity .45s; }
+/* שורה ברשימה: קישור + ✓ */
+.acq-r { display: flex; align-items: center; }
+.acq-r + .acq-r { border-top: 1px solid var(--line); }
+.acq-r > .rowi { flex: 1; min-width: 0; }
+.acq-r > .acq-tog { margin-inline-end: 8px; }
+.acq-r .acq-tog span, .nrow .acq-tog span { display: none; } /* ברשימות צפופות: רק ה-✓ */
+/* מילון: ה-✓ בסוף השורה, בצד שמאל (כפתור ההקראה למעלה) */
+.gl-row::after { content: ''; display: block; clear: both; }
+.gl-row > .acq-tog { display: flex; width: fit-content; margin: 4px 0 -6px; margin-inline-start: auto; }
+.gl-row.acq-on > b { color: var(--ink2); }
+/* מספרים: הכרטיס + ✓ בשורה */
+.nrow { display: flex; align-items: center; gap: 4px; border-radius: 12px; scroll-margin: 90px 0; }
+.nrow > .flip { flex: 1; min-width: 0; }
+.nrow.hl { background: var(--blue-soft); box-shadow: inset 0 0 0 2px var(--blue); padding-inline-start: 6px; }
+/* השורה המקופלת */
+details.acq-fold { margin: 18px 0 10px; border-radius: var(--r); background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line); }
+details.acq-fold > summary { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 16px; cursor: pointer; list-style: none; color: var(--green); font-weight: 700; }
+details.acq-fold > summary::-webkit-details-marker { display: none; }
+details.acq-fold > summary > span { flex: 1; }
+details.acq-fold > summary .num { font-weight: 700; color: var(--ink2); }
+details.acq-fold > summary .ic { width: 20px; height: 20px; flex: none; }
+details.acq-fold > summary .chev { color: var(--mute); transition: transform .2s; }
+details.acq-fold[open] > summary .chev { transform: rotate(-90deg); }
+.acq-in { padding: 0 10px 10px; }
+.acq-in > .rows { margin: 0; box-shadow: none; background: var(--paper); }
+.acq-in .sim-tile { opacity: .9; }
+.acq-in .fpath { margin-top: 4px; }
+/* עמוד כלל שאינו במסלול הכללים */
+.acq-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 16px 0 0; padding: 8px 10px; border-radius: var(--r); background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line); }
+.acq-bar small { color: var(--mute); }
+/* "עוד": ✓ ליד כלי שהשתמשת בו */
+.acq-ck { color: var(--green); display: inline-flex; }
+/* המרכז */
+.acq-sum { margin-top: 12px; }
+.acq-h { display: flex; align-items: baseline; gap: 8px; }
+.acq-empty { display: flex; gap: 10px; align-items: flex-start; }
+.acq-empty p { margin: 0; }
+.acq-empty > .ic { color: var(--blue); margin-top: 2px; }
+/* תפקיד התמונה בשאלה: שורה עדינה מתחת לתמונה */
+.imgrole { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 6px auto 2px; max-width: 520px; color: var(--mute); font-size: .86rem; line-height: 1.4; text-align: center; }
+.imgrole .ic { width: 15px; height: 15px; flex: none; }
+.imgrole.central { color: var(--blue); font-weight: 700; }
+.qimg + .imgrole { margin-top: -6px; margin-bottom: 10px; }
+/* במרכז: כותרת/פירוט ארוכים (שאלת מספר) – עד 2 שורות */
+.acq-r .rowi .t b, .acq-r .rowi .t small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

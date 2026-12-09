@@ -1,12 +1,12 @@
 import { CONCEPTS, PRINCIPLES, TOPICS, LICENSES, GROUP_NAMES, MISCONCEPTIONS, diagnose, findMisconceptions, wordDiff } from './knowledge.js';
-import { state, save, reset, replaceState, corruptRaw, dropCorrupt, syncFromStorage, record, recordMis, passProbability, masteryOf, logAttempt, retrievability, streakNow, saveExamDraft, loadExamDraft, clearExamDraft } from './store.js';
+import { state, save, reset, replaceState, corruptRaw, dropCorrupt, syncFromStorage, record, recordMis, passProbability, masteryOf, logAttempt, retrievability, streakNow, saveExamDraft, loadExamDraft, clearExamDraft, isMastered } from './store.js';
 import { GLOSSARY, DEEP, annotate, termsIn } from './deep.js';
 import { analyzeBehavior, MIN_SAMPLE } from './insight.js';
 import { gradeFreeText } from './freetext.js';
 import { SIMS, SIM_ORDER } from './sims.js';
 import { ic } from './icons.js';
 import { LURES, NUMBER_FACTS } from './lures.js';
-import { prefetchLogic, logicFor } from './logic.js';
+import { prefetchLogic, logicFor, prefetchImgRoles, imgRoleFor } from './logic.js';
 import { MANEUVERS, maneuversFor, renderManeuver } from './parking.js';
 import { SCENARIOS, runScenario } from './hazard.js';
 import { ttsSupported, hasHebrewVoice, speak, stop as stopSpeech } from './tts.js';
@@ -18,7 +18,7 @@ import { buildJourney, stationStatus, PART } from './journey.js';
 import { mountTracks, trackExamOpts } from './tracks.js';
 import { fine, installSlot, shareAppBtns } from './grow.js';
 import { TOOLS, TOOL_ROUTES, toolOfRoute, toolOk, toolForConcept, stationTools, pickBreak, buildGame, spacedOrder } from './weave.js';
-import { enrichOrder } from './enrich.js';
+import { enrichOrder, ENRICH } from './enrich.js';
 import { car as vCar, van as vVan, truck as vTruck, bus as vBus, moto as vMoto, tractor as vTractor, ebike as vEbike, at as vAt } from './vehicles.js';
 import { sfx, toast, notify, notifState, askNotifications, registerPeriodic, periodicSupported, markStudied, downloadICS, startFocusTimer, stopFocusTimer } from './fx.js';
 
@@ -225,13 +225,100 @@ function examStepRow(o) {
 // מבחן מושהה בבית: שורה קטנה (הכפתור הראשי נשאר התחנה)
 function resumeRow(d) {
   const answered = d.ans.filter(a => a != null).length, mins = Math.max(1, Math.ceil((d.end - Date.now()) / 60000));
-  return `<div class="rows hstep"><button class="rowi" id="resume" type="button">${sg('green', 'flag')}<span class="t"><small>מבחן מושהה${d.kind === 'eve' ? ' · ערב לפני' : d.kind === 'cp' ? ' · בוחן שבועי' : d.kind === 'trk' ? ' · מסלול המבחנים' : ''}</small><b>להמשיך את המבחן</b><small>נענו <bdi>${answered}/${d.ids.length}</bdi> · נותרו ${plural(mins, 'דקה אחת', 'דקות')}</small></span>${ic('chevron-left', 'chev')}</button></div>`;
+  return `<div class="rows hstep"><button class="rowi" id="resume" type="button">${sg('green', 'flag')}<span class="t"><small>מבחן מושהה${d.kind === 'eve' ? ' · ערב לפני' : d.kind === 'cp' ? ' · בוחן שלב' : d.kind === 'trk' ? ' · מסלול המבחנים' : ''}</small><b>להמשיך את המבחן</b><small>נענו <bdi>${answered}/${d.ids.length}</bdi> · נותרו ${plural(mins, 'דקה אחת', 'דקות')}</small></span>${ic('chevron-left', 'chev')}</button></div>`;
 }
 // סיכוי לעבור: רק אחרי מבחן מלא ראשון (לפני כן ההערכה נשענת בעיקר על שאלות שלא נראו ומטעה)
 const passChance = pp => myExams().length ? `<b class="num">${pct(pp.pass || 0)}</b>` : '<small>יוצג אחרי המבחן המלא הראשון</small>';
 function resumePlate(d) {
   const answered = d.ans.filter(a => a != null).length, mins = Math.max(1, Math.ceil((d.end - Date.now()) / 60000));
-  return `<button class="plate green" id="resume" type="button" style="margin-top:18px">${ic('flag')}<span><b>להמשיך את המבחן</b><small>${d.kind === 'eve' ? 'ערב לפני · ' : d.kind === 'cp' ? 'בוחן שבועי · ' : d.kind === 'trk' ? 'מסלול המבחנים · ' : ''}נענו <bdi>${answered}/${d.ids.length}</bdi> · נותרו ${plural(mins, 'דקה אחת', 'דקות')}</small></span>${ic('chevron-left')}</button>`;
+  return `<button class="plate green" id="resume" type="button" style="margin-top:18px">${ic('flag')}<span><b>להמשיך את המבחן</b><small>${d.kind === 'eve' ? 'ערב לפני · ' : d.kind === 'cp' ? 'בוחן שלב · ' : d.kind === 'trk' ? 'מסלול המבחנים · ' : ''}נענו <bdi>${answered}/${d.ids.length}</bdi> · נותרו ${plural(mins, 'דקה אחת', 'דקות')}</small></span>${ic('chevron-left')}</button>`;
+}
+
+// ---------------------------------------------------------------- "מה שכבר רכשת" (#acquired)
+// מה נחשב "רכשת": מונח שסימנת "הבנתי" (או שנפתח בחלונית ונקרא) · כלל שסימנת / עברת את המשחק שלו / שולט בו 70%+ ·
+// מספר שסימנת או ששאלתו נשלטה · תחנת העשרה שסימנת (או 3/3 בבדיקה העצמית) · כלי שהשתמשת בו · שאלה שנשלטה (FSRS).
+// בכל רשימה: מה שעוד לא רכשת קודם, ומה שרכשת מקופל בשורה אחת בסוף: "כבר רכשת (N)"
+const acq = () => { const a = state.acq && typeof state.acq === 'object' ? state.acq : (state.acq = {}); a.g ||= []; a.n ||= []; a.t ||= []; return a; };
+const ACQ_TOOL = k => /^(sim|hazard):/.test(k) || k === 'parking' || k === 'pretrip'; // "כלים" במרכז (המילון/המספרים/ההעשרה – קטגוריות משלהם)
+const isNumQ = q => /\d/.test(q.a[q.c]) && !/^\d{3}$/.test(q.a[q.c].trim()) && !q.img;
+const numDone = id => acq().n.includes(id) || isMastered(id);
+function cDone(c, P = pool()) {
+  const qs = P.filter(q => q.k.includes(c.id)), ms = masteryOf(qs), marked = state.learned.includes(c.id);
+  return { qs, ms, marked, done: marked || (qs.length > 0 && ms >= FOCUS_DONE) };
+}
+function setAcq(k, id, on) {
+  if (k === 'c') { const s = new Set(state.learned); on ? s.add(id) : s.delete(id); state.learned = [...s]; }
+  else if (k === 'e') { const T = (state.tracks ||= { ex: {}, en: {} }).en ||= {}, cur = T[id] || {}; if (on) cur.d ||= Date.now(); else delete cur.d; if (Object.keys(cur).length) T[id] = cur; else delete T[id]; }
+  else if (k === 'g' || k === 'n' || k === 't') { const a = acq()[k], i = a.indexOf(id); if (on && i < 0) a.push(id); if (!on && i >= 0) a.splice(i, 1); }
+  save();
+}
+// ✓ קטן: מסמן/מבטל. auto = נרכש מעצמו (שליטה בשאלות) – לחיצה רק מסבירה
+const togIn = on => `${ic(on ? 'circle-check' : 'circle')}<span>${on ? 'רכשתי' : 'הבנתי'}</span>`;
+const togLbl = (on, name) => on ? `רכשת: ${name}. לחיצה מבטלת` : `סמן שהבנתי: ${name}`;
+const acqTog = (k, id, on, name, auto = false, rr = false) => `<button class="acq-tog" type="button" data-acq="${k}" data-id="${esc(id)}" aria-pressed="${on}"${auto ? ' data-auto="1"' : ''}${rr ? ' data-rr="1"' : ''} aria-label="${esc(togLbl(on, name))}">${togIn(on)}</button>`;
+// השורה המקופלת בסוף רשימה. תמיד קיימת (גם ריקה, מוסתרת), כדי שסימון במקום יעביר אליה שורה
+const acqFold = (n, inner, open = false) => `<details class="acq-fold"${n ? '' : ' hidden'}${open ? ' open' : ''}><summary>${ic('circle-check')}<span>כבר רכשת <b class="num">(${n})</b></span>${ic('chevron-left', 'chev')}</summary><div class="acq-in">${inner}</div></details>`;
+// העברת שורה במקום: לקיפול (נרכש) או חזרה לבית שלה ברשימה (בוטל), לפי הסדר המקורי (data-ord)
+function acqPlace(row, on) {
+  const m = row.closest('main'), fold = m?.querySelector('.acq-fold'); if (!fold) return;
+  const home = on ? (fold.querySelector('.acq-box') || fold.querySelector('.acq-in')) : m.querySelector('#' + CSS.escape(row.dataset.home || ''));
+  if (!home) return;
+  const ord = +row.dataset.ord, after = [...home.children].find(x => x.dataset.ord != null && +x.dataset.ord > ord);
+  home.insertBefore(row, after || null);
+  row.classList.remove('acq-going', 'hl');
+  const n = fold.querySelectorAll('.acq-in [data-ord]').length;
+  fold.hidden = !n; fold.querySelector('summary .num').textContent = `(${n})`;
+  m.querySelectorAll('.acq-sec').forEach(sec => { sec.hidden = !sec.querySelector('[data-ord]'); });
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('[data-acq]'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const was = b.getAttribute('aria-pressed') === 'true', on = !was, k = b.dataset.acq, id = b.dataset.id;
+  if (was && b.dataset.auto) { toast(k === 'c' ? 'אתה כבר עונה נכון על 70% מהשאלות של הכלל, ולכן הוא נחשב נרכש.' : 'ענית נכון על השאלה הזו כמה פעמים, במרווחים, ולכן היא נחשבת נרכשת.', 'info', 3500); return; }
+  setAcq(k, id, on); sfx(on ? 'ok' : 'tap');
+  if (b.dataset.rr) { const y = scrollY, [name, ...rest] = location.hash.slice(1).split('/'); let a = rest.length ? rest.join('/') : undefined; try { if (a) a = decodeURIComponent(a); } catch {} (own(routes, name) || home)(a); scrollTo(0, y); return; }
+  const name = (b.getAttribute('aria-label') || '').replace(/^(רכשת|סמן שהבנתי): /, '').replace(/\. לחיצה מבטלת$/, '');
+  b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', togLbl(on, name)); b.innerHTML = togIn(on);
+  const row = b.closest('[data-ord]'); if (!row) return;
+  row.classList.toggle('acq-on', on);
+  if (on) { row.classList.add('acq-going'); setTimeout(() => { if (row.isConnected) acqPlace(row, true); }, 500); }
+  else acqPlace(row, false);
+}, true);
+
+// המרכז: הכל לפי סוג, כל פריט נפתח בלחיצה, ✓ מבטל
+function acquired() {
+  const P = pool(), A = acq(), g = lic().group;
+  const sec = (t, n, rows, note = '') => n ? `<h2 class="acq-h">${t} <small class="mute num">${n}</small></h2>${note}<div class="rows">${rows.join('')}</div>` : '';
+  const item = (href, sgn, t, small, tog) => `<div class="acq-r"><a class="rowi" href="${href}">${sgn}<span class="t"><b>${t}</b>${small ? `<small>${small}</small>` : ''}</span></a>${tog}</div>`;
+  const terms = A.g.filter(t => own(GLOSSARY, t)).sort((a, b) => a.localeCompare(b, 'he'));
+  const rules = focusConcepts().map(c => ({ c, ...cDone(c, P) })).filter(x => x.done);
+  const nums = P.filter(isNumQ).filter(q => numDone(q.id));
+  const en = enrichOrder(g).filter(id => state.tracks?.en?.[id]?.d);
+  const ctx = wctx(), tools = A.t.filter(k => ACQ_TOOL(k) && TOOLS[k] && toolOk(k, ctx));
+  const best = {}; state.hz.forEach(h => best[h.id] = Math.max(best[h.id] ?? 0, h.score));
+  const mq = P.filter(q => isMastered(q.id)), byT = {}; P.forEach(q => { const r = byT[q.t] ||= { n: 0, m: 0 }; r.n++; if (isMastered(q.id)) r.m++; });
+  const total = terms.length + rules.length + nums.length + en.length + tools.length;
+  view(`<a href="#more" class="back">${ic('chevron-right')} עוד</a><h1>מה שכבר רכשת</h1>
+    <p class="sub">מה שסימנת שהבנת, או שכבר שולט בו. לחיצה על פריט פותחת אותו.</p>
+    <div class="stat3 panel acq-sum"><div><b class="num">${total}</b><small>מונחים, כללים ועוד</small></div><div><b class="num">${mq.length}</b><small>שאלות שנשלטו</small></div><div><b class="num"><bdi>${rules.length}/${focusConcepts().length}</bdi></b><small>כללים</small></div></div>
+    ${total || mq.length ? '' : `<div class="panel tint-blue acq-empty">${ic('info')}<p>עוד אין כאן כלום. בכל רשימה (מילון, כללים, מספרים) יש ${ic('circle', 'inl')} ליד כל פריט: מסמנים "הבנתי", והוא עובר לכאן, ולא מפריע ברשימה.</p></div>`}
+    ${sec('כללים', rules.length, rules.map(x => item(`#concept/${x.c.id}`, topicSg(x.c.topic), esc(x.c.title), x.marked ? '' : `שליטה ${pct(x.ms)}`, acqTog('c', x.c.id, true, x.c.title, !x.marked, true))))}
+    ${sec('מונחים', terms.length, terms.map(t => item(`#glossary/${encodeURIComponent(t)}`, sg('square', 'book-open'), esc(t), '', acqTog('g', t, true, t, false, true))))}
+    ${sec('מספרים', nums.length, nums.map(q => item(`#numbers/${q.id}`, sg('square', 'hash'), esc(q.a[q.c]), esc(q.q), acqTog('n', q.id, true, q.a[q.c], !A.n.includes(q.id), true))))}
+    ${sec('העשרה', en.length, en.map(id => item(`#enrich/${id}`, sg('circle', 'sparkles'), esc(ENRICH_T(id)), '', acqTog('e', id, true, ENRICH_T(id), false, true))))}
+    ${sec('כלים', tools.length, tools.map(k => item(TOOLS[k].href, sg('circle', TOOLS[k].icon), esc(TOOLS[k].t), k.startsWith('hazard:') && best[k.slice(7)] != null ? `הכי טוב: ${nn(best[k.slice(7)])}/5` : '', acqTog('t', k, true, TOOLS[k].t, false, true))))}
+    ${mq.length ? `<h2 class="acq-h">שאלות שנשלטו <small class="mute num">${mq.length}</small></h2><p class="hint">שאלה נשלטת כשענית עליה נכון כמה פעמים, במרווחים של ימים. אין צורך לעבור עליהן שוב, אבל אפשר.</p>
+      <div class="rows">${Object.keys(TOPICS).filter(t => byT[t]?.m).map(t => `<a class="rowi" href="#practice/topic:${t}">${topicSg(t)}<span class="t"><b>${TOPICS[t].title}</b><small><bdi>${byT[t].m}/${byT[t].n}</bdi> נשלטו · לתרגל את הנושא</small><span class="meter green"><i style="width:${pct(byT[t].m / byT[t].n)}"></i></span></span>${ic('chevron-left', 'chev')}</a>`).join('')}</div>` : ''}`);
+}
+const ENRICH_T = id => own(ENRICH, id)?.title || id;
+Object.assign(routes, { acquired });
+// שימוש בכלי: כלי שנשאר פתוח 4 שניות נחשב "השתמשת בו" (לא סתם מעבר)
+let toolTimer = null;
+function markToolSoon(key) {
+  clearTimeout(toolTimer);
+  if (!key || !ACQ_TOOL(key) || acq().t.includes(key)) return;
+  const h = location.hash;
+  toolTimer = setTimeout(() => { if (location.hash === h && document.visibilityState !== 'hidden') setAcq('t', key, true); }, 4000);
 }
 
 // ---------------------------------------------------------------- מסלול הכללים (#focus): כל כלל של הרישיון = תחנה: כרטיס ← משחק קצר ← סומן
@@ -251,21 +338,25 @@ function toggleLearned(id, on) {
   const s = new Set(state.learned); on ? s.add(id) : s.delete(id); state.learned = [...s]; save(); sfx('tap');
 }
 function focus() {
-  const f = focusPath(), G = GROUP_NAMES[lic().group];
+  const f = focusPath(), G = GROUP_NAMES[lic().group], li = focusLi(f);
   const m = view(`<a href="#more" class="back">${ic('chevron-right')} עוד</a>
     <h1>מסלול הכללים</h1><p class="sub">הכללים הכי חשובים ל${G}. כל כלל: כרטיס קצר, משחק של 30 שניות, וסימון.</p>
     <div class="fp-sum"><span class="num"><b>${f.done}</b>/${f.rows.length}</span><span class="meter green"><i style="width:${pct(f.rows.length ? f.done / f.rows.length : 0)}"></i></span><small>${f.next ? 'נלמדו' : 'כל הכללים נלמדו'}</small></div>
     ${f.next ? `<a class="plate" href="#rule/${f.next.c.id}">${ic('play')}<span><b>הכלל הבא: ${esc(f.next.c.title)}</b><small>כרטיס + משחק קצר · כ-1 דק'</small></span>${ic('chevron-left')}</a>` : ''}
     <a class="plate outline" href="#rulegame">${ic('dices')}<span><b>משחק הכללים</b><small>6 שאלות מהירות על כל הכללים. מה שפספסת חוזר ראשון${wst().best ? ` · שיא ${nn(wst().best)}` : ''}</small></span>${ic('chevron-left')}</a>
     ${how('<p>כלל נחשב "נלמד" כשעברת את המשחק שלו (2 מתוך 3), כשאתה עונה נכון על 70% מהשאלות שלו, או כשסימנת שלמדת אותו.</p><p>הכללים האלה מופיעים גם בתחנות המסלול: בסוף תחנה שיש בה אחד מהם מחכה משחק קצר.</p>')}
-    <ol class="fpath">${f.rows.map((r, i) => { const cur = r === f.next, st = r.done ? 'done' : cur ? 'cur' : '';
+    ${f.rows.some(r => !r.done) ? `<ol class="fpath">${f.rows.map((r, i) => r.done ? '' : li(r, i)).join('')}</ol>` : ''}
+    ${acqFold(f.done, `<ol class="fpath fp-acq">${f.rows.map((r, i) => r.done ? li(r, i) : '').join('')}</ol>`)}`);
+  m.querySelectorAll('[data-mark]').forEach(b => b.onclick = () => { const on = b.getAttribute('aria-pressed') !== 'true'; toggleLearned(b.dataset.mark, on); const y = scrollY, open = m.querySelector('.acq-fold')?.open; focus(); if (open) app.querySelector('.acq-fold')?.setAttribute('open', ''); scrollTo(0, y); });
+}
+function focusLi(f) {
+  return (r, i) => { const cur = r === f.next, st = r.done ? 'done' : cur ? 'cur' : '';
       return `<li class="fp-st ${st}"><span class="fp-n num" aria-hidden="true">${r.done ? ic('check') : i + 1}</span>
         <div class="fp-body">${cur ? '<em class="fp-tag">הכלל הבא</em>' : ''}
           <a class="fp-t" href="#rule/${r.c.id}">${esc(r.c.title)}</a>
           <small>${r.marked ? 'נלמד' : r.qs.length ? `שליטה ${pct(r.ms)} · ${r.qs.length} שאלות` : 'כלל הבנה, בלי שאלות ייעודיות'}</small>
           <button class="fp-mark" type="button" data-mark="${r.c.id}" aria-pressed="${r.marked}" aria-label="${r.marked ? 'סומן כנלמד – לחץ לביטול' : 'סמן שלמדתי: ' + esc(r.c.title)}">${ic(r.marked ? 'circle-check' : 'circle')}<span>${r.marked ? 'סומן כנלמד' : 'סמן שלמדתי'}</span></button>
-        </div></li>`; }).join('')}</ol>`);
-  m.querySelectorAll('[data-mark]').forEach(b => b.onclick = () => { const on = b.getAttribute('aria-pressed') !== 'true'; toggleLearned(b.dataset.mark, on); const y = scrollY; focus(); scrollTo(0, y); });
+        </div></li>`; };
 }
 // בעמוד כלל שנמצא במסלול: מיקום במסלול, סימון "למדתי", והכלל הבא
 function focusNav(id) {
@@ -358,6 +449,7 @@ function decorateTool(main) {
     main.querySelectorAll('a.back').forEach(a => { if (!TOOL_ROUTES.has((a.getAttribute('href') || '').slice(1).split('/')[0])) a.hidden = true; });
   }
   const key = toolOfRoute(name, arg), T = key && TOOLS[key], h1 = main.querySelector('h1');
+  markToolSoon(key);
   if (!T || !h1 || main.querySelector('.toolwhat')) return;
   const at = h1.closest('header') || h1, long = (T.what + T.how).length > 110;
   // המחשה: שורה אחת "מה זה?" עם הרעיון (בלי כרטיס צהוב נפרד); "איך" נמצא בהסבר המקופל של ההמחשה עצמה
@@ -390,9 +482,20 @@ function layersHTML(q, forReview) {
   const l3 = cs.map(c => `<button type="button" class="lay lay3" data-rulesheet="${c.id}">${ic('lightbulb')}<span><small>הכלל המלא</small>${esc(c.title)}</span></button>`).join('');
   const ctx = wctx(), tk = forReview ? null : cs.map(c => toolForConcept(c.id, ctx)).find(Boolean);
   // המילון: ישר למונח מהשאלה (ולא לראש המילון)
-  const term = tk === 'glossary' ? termsIn(`${q.q} ${q.a[q.c]}`).find(t => own(GLOSSARY, t)) : null;
-  const l4 = tk ? toolLink(tk, hereRet(), 'lay lay4', `<small>נסה בכלי</small>${esc(term ? `מילון: ${term}` : TOOLS[tk].t)}`, term ? `#glossary/${encodeURIComponent(term)}` : null) : '';
+  const term = tk === 'glossary' ? ctxTerm([q]) : null, nq = tk === 'numbers' && isNumQ(q) ? q.id : null;
+  const l4 = tk ? toolLink(tk, hereRet(), 'lay lay4', `<small>נסה בכלי</small>${esc(term ? `מילון: ${term}` : TOOLS[tk].t)}`, term ? `#glossary/${encodeURIComponent(term)}` : nq ? `#numbers/${nq}` : null) : '';
   return l3 || l4 ? `<nav class="layers" aria-label="להבין עוד">${l3}${l4}</nav>` : '';
+}
+// כלי מתוך הקשר: היעד בתוך הכלי. מונח מהשאלות (קודם מה שעוד לא רכשת), שורת מספר של התחנה שעוד לא רכשת
+function ctxTerm(qs, fresh = false) {
+  const A = new Set(acq().g), all = [...new Set(qs.flatMap(q => termsIn(`${q.q} ${q.a[q.c]}`)))].filter(t => own(GLOSSARY, t));
+  return all.find(t => !A.has(t)) || (fresh ? null : all[0]) || null;
+}
+function toolHref(t, st) {
+  const qs = st.ids.map(qById).filter(Boolean);
+  if (t === 'glossary') { const term = ctxTerm(qs, true); return term ? `#glossary/${encodeURIComponent(term)}` : null; }
+  if (t === 'numbers') { const q = qs.find(q => isNumQ(q) && !numDone(q.id)); return q ? `#numbers/${q.id}` : null; }
+  return null;
 }
 // ---------- כלים לתחנה + הפסקה פעילה בגבול חלק
 const ST_TOOLS = new Map();
@@ -420,7 +523,7 @@ function breakCard(n, k) {
     <p class="brk-l">${esc(T.what)} ${esc(why)}</p>
     <p class="brk-l brk-how">${ic('play')}<span><b>איך:</b> ${esc(T.how)}</span></p>
     ${first ? `<p class="hint brk-first">${ic('info')} תמיד אפשר לפתוח את זה גם מ"עוד".</p>` : ''}
-    <div class="brk-act">${toolLink(t, { href: `#station/${n}/break`, label: `חזרה לתחנה ${n} · חלק ${k + 1}` }, 'btn sm', 'לנסות')}<button class="btn sm quiet" type="button" id="brk-skip">דלג</button></div></section>`;
+    <div class="brk-act">${toolLink(t, { href: `#station/${n}/break`, label: `חזרה לתחנה ${n} · חלק ${k + 1}` }, 'btn sm', 'לנסות', toolHref(t, st))}<button class="btn sm quiet" type="button" id="brk-skip">דלג</button></div></section>`;
 }
 function bindBreak(m) {
   const b = m.querySelector('#brk'); if (!b) return;
@@ -593,7 +696,7 @@ function ask(el, q, { mode, onDone, onFinish, isTransfer, preset, pos, track, wr
     ${isTransfer ? `<div class="tag">${ic('refresh-cw')} בדיקת העברה: אותו כלל, שאלה אחרת</div>` : ''}
     <div class="meta"><span>${topicSg(q.t)} ${TOPICS[q.t].title}</span><span class="num ${exam ? 'vh' : ''}">שאלה ${q.n} במאגר</span>${!audio ? sayBtn('הקראת השאלה והתשובות', { target: '.qt, .ans', bcls: 'ttsb' }) : ''}${exam ? '' : reportLink(q)}</div>
     <h2 class="qt" id="qt-${q.id}">${annotate(esc(q.q))}</h2>
-    ${q.img ? `<img class="qimg" src="${q.img}" alt="תמונה לשאלה ${q.n}" loading="eager" decoding="async">` : ''}
+    ${q.img ? `<img class="qimg" src="${q.img}" alt="תמונה לשאלה ${q.n}" loading="eager" decoding="async">${imgRoleHTML(q)}` : ''}
     ${write ? `<div class="think write"><p>${ic('pencil-line')}<span><b>כתוב את התשובה במילים שלך.</b> משפט קצר מספיק. חשוב לדייק בפרטים שמכריעים: מספרים, ו"מותר" מול "אסור".</span></p>
       <textarea id="wtxt" rows="3" placeholder="התשובה שלי…" aria-label="התשובה שלך"></textarea>
       <div class="duo"><button class="btn" id="wcheck">${ic('check')} בדוק</button><button class="btn ghost" id="reveal">${ic('eye')} הצג אפשרויות</button></div></div>`
@@ -602,6 +705,8 @@ function ask(el, q, { mode, onDone, onFinish, isTransfer, preset, pos, track, wr
     ${askConf ? `<div class="cchips ${think ? 'hidden' : ''}" role="group" aria-label="ביטחון בתשובה, לא חובה"><span>${ic('gauge')} לפני שעונים, אם רוצים:</span><button type="button" data-c="0" aria-pressed="false">${ic('dices')}ניחשתי</button><button type="button" data-c="2" aria-pressed="false">${ic('shield-check')}בטוח</button></div>` : ''}
     <ol class="ans ${think ? 'hidden' : ''} ${audio ? 'audio' : ''}" aria-labelledby="qt-${q.id}">${order.map((k, j) => `<li><button data-k="${k}"><span class="l" data-read-text="אפשרות ${'אבגד'[j]}.">${'אבגד'[j]}</span><span>${esc(q.a[k])}</span><span class="mk"></span></button>${audio ? `<button class="say" type="button" data-say="${j}" aria-label="הקראת אפשרות ${'אבגד'[j]}">${ic('volume-2')}</button>` : ''}</li>`).join('')}</ol>
     <div class="fb" aria-live="polite" data-read-scope></div></article>`;
+  // תפקיד התמונה עוד לא נטען (פעם ראשונה): מוסיפים את ההערה כשהקובץ מגיע, אם השאלה עדיין על המסך
+  if (q.img && !el.querySelector('.imgrole')) prefetchImgRoles().then(() => { const im = el.querySelector('.qimg'); if (im && el.isConnected && el.querySelector(`#qt-${CSS.escape(q.id)}`) && !el.querySelector('.imgrole')) im.insertAdjacentHTML('afterend', imgRoleHTML(q)); });
   // תמונה שלא נטענה: מציגים הודעה, והתשובה לא תיספר (בלי התמונה השאלה לא הוגנת)
   let imgBad = false;
   const img = el.querySelector('.qimg');
@@ -732,6 +837,12 @@ const focusFree = () => { const a = document.activeElement; return !a || a === d
 // "דווח על בעיה בשאלה": מייל מוכן עם מספר השאלה, המזהה, הנוסח והרישיון. בלי סימון התשובה הנכונה (הקישור קיים גם במבחן)
 const REPORT_TO = 'shmueltzvi76@gmail.com';
 const reportLink = q => `<a class="qrep" href="${reportHref(q)}">${ic('flag')}<span>דווח על בעיה בשאלה</span></a>`;
+// הערה עדינה מתחת לתמונה (data/imgrole.json): "רקע" – התמונה רק ממחישה; "מרכזית" – התשובה בתמונה. גם במבחן: אותן תמונות במבחן הרשמי
+function imgRoleHTML(q) {
+  const r = q.img && imgRoleFor(q.id); if (!r) return '';
+  return r.r === 'central' ? `<p class="imgrole central">${ic('eye')}<span>התשובה בתמונה – הסתכל היטב</span></p>`
+    : `<p class="imgrole">${ic('info')}<span>${esc(r.note || 'התמונה רק ממחישה את המצב – ענה לפי השאלה')}</span></p>`;
+}
 function reportHref(q) {
   const body = [`מספר שאלה במאגר: ${q.n}`, `מזהה: ${q.id}`, `רישיון: ${lic()?.name || ''} (${state.license || ''})`, q.img ? `תמונה: ${q.img}` : '', '',
     `השאלה: ${q.q}`, ...q.a.map((x, k) => `${'אבגד'[k]}. ${x}`), '', 'מה הבעיה?', ''].filter((x, i, a) => x !== '' || a[i - 1] !== '').join('\n');
@@ -1028,7 +1139,7 @@ function examReview(res, s, timeout, after, cfg) {
   const wrong = res.filter(r => !r.ok), passed = s >= (cfg?.need ?? 26);
   const m = view(`<div class="center"><div class="score-sign ${passed ? '' : 'fail'} num">${s}</div>
     <h1>${passed ? 'עברת' : 'לא עברת'}</h1>
-    ${cfg ? `<p class="lede" style="margin-inline:auto">${timeout ? 'הזמן נגמר. ' : ''}${esc(cfg.label)}: <bdi>${s}/${res.length}</bdi>. ${passed ? (cfg.okText || 'עברת את הבוחן. השבוע הזה יושב טוב.') : `היעד: ${cfg.need}. חסרו ${plural(cfg.need - s, 'תשובה נכונה אחת', 'תשובות נכונות')}. ${cfg.failText || 'סבב התיקון בתחנות יחזק את זה.'}`}</p></div>` : `<p class="lede" style="margin-inline:auto">${timeout ? 'הזמן נגמר. ' : ''}${passed ? `עברת${s >= 28 ? ', עם מרווח' : ''}. המטרה: 3 מבחנים ברצף ב-26 ומעלה (כרגע <bdi>${Math.min(3, fullStreak())}/3</bdi>).${s < 28 ? ' יעד מתיחה, לא חובה: 28 ומעלה, למרווח ביטחון.' : ''}` : `חסרו ${plural(26 - s, 'תשובה נכונה אחת', 'תשובות נכונות')}.`}</p></div>`}
+    ${cfg ? `<p class="lede" style="margin-inline:auto">${timeout ? 'הזמן נגמר. ' : ''}${esc(cfg.label)}: <bdi>${s}/${res.length}</bdi>. ${passed ? (cfg.okText || 'עברת את הבוחן. השלב הזה יושב טוב.') : `היעד: ${cfg.need}. חסרו ${plural(cfg.need - s, 'תשובה נכונה אחת', 'תשובות נכונות')}. ${cfg.failText || 'סבב התיקון בתחנות יחזק את זה.'}`}</p></div>` : `<p class="lede" style="margin-inline:auto">${timeout ? 'הזמן נגמר. ' : ''}${passed ? `עברת${s >= 28 ? ', עם מרווח' : ''}. המטרה: 3 מבחנים ברצף ב-26 ומעלה (כרגע <bdi>${Math.min(3, fullStreak())}/3</bdi>).${s < 28 ? ' יעד מתיחה, לא חובה: 28 ומעלה, למרווח ביטחון.' : ''}` : `חסרו ${plural(26 - s, 'תשובה נכונה אחת', 'תשובות נכונות')}.`}</p></div>`}
     ${wrong.length ? `<h2>ניתוח הטעויות (${wrong.length})</h2>${wrong.map((r, k) => `<details class="rev"><summary>${esc(r.q.q)}</summary><div id="rv${k}" data-read-scope></div></details>`).join('')}` : ''}
     ${cfg ? `<div class="duo">${wrong.length ? `<a class="btn" href="#practice/mistakes">${ic('target')} לתרגל את הטעויות</a>` : `<a class="btn" href="#map">${ic('map')} למסלול</a>`}<a class="btn ghost" href="${cfg.backHref || '#exammap'}">${ic('flag')} ${cfg.backLabel || 'למבחנים'}</a></div>`
       : after ? `<button class="plate" id="after" type="button">${ic(wrong.length ? 'target' : 'moon')}<span><b>${wrong.length ? `שלב 2: חזרה על ${plural(wrong.length, 'הטעות', 'הטעויות')}` : 'אין טעויות. שלב אחרון: לישון'}</b><small>${wrong.length ? 'רק השאלות שטעית בהן במבחן הזה, עם הסבר מלא' : 'אין מה לתקן הערב'}</small></span>${ic('chevron-left')}</button>`
@@ -1048,12 +1159,18 @@ function examReview(res, s, timeout, after, cfg) {
 function learn() {
   const P = pool(), byTopic = {}, g = lic().group;
   focusConcepts().forEach(c => (byTopic[c.topic] ||= []).push(c));
+  // כלל שרכשת (סימנת / משחק / 70%+) מקופל בסוף העמוד, לא בין הכללים שעוד לא למדת
+  let ord = 0; const done = [];
+  const row = (c, t, d, home) => `<div class="acq-r${d.done ? ' acq-on' : ''}" data-ord="${ord++}" data-home="${home}"><a class="rowi" href="#concept/${c.id}">${topicSg(t)}<span class="t"><b>${esc(c.title)}</b><small>${c.focus.includes(g) ? 'חשוב לרישיון שלך · ' : ''}${d.qs.length} שאלות</small><span class="meter"><i style="width:${pct(d.ms)}"></i></span></span><span class="end">${pct(d.ms)}</span></a>${acqTog('c', c.id, d.done, c.title, d.done && !d.marked)}</div>`;
+  const topics = Object.entries(byTopic).map(([t, cs]) => {
+    const home = 'lt-' + t, rows = cs.sort((a, b) => (b.focus.includes(g) ? 1 : 0) - (a.focus.includes(g) ? 1 : 0)).map(c => { const d = cDone(c, P), h = row(c, t, d, home); if (d.done) { done.push(h); return ''; } return h; }).join('');
+    return `<section class="acq-sec"${rows ? '' : ' hidden'}><h2>${TOPICS[t].title}</h2><div class="rows" id="${home}">${rows}</div></section>`;
+  }).join('');
   view(`<a href="#more" class="back">${ic('chevron-right')} עוד</a><h1>כל הכללים</h1><p class="lede sub" data-read>${sayBtn('הקראת ההקדמה')}כל כלל: מה הוא אומר, ולמה.</p>
     <h2>6 רעיונות מאחורי כל הכללים${sayBtn('הקראת ששת הרעיונות', { target: '.princ-hint, .princ-grid' })}</h2><p class="hint princ-hint">כמעט כל שאלה במבחן בודקת אחד מהם. מתלבט? שאל את עצמך איזה מהם השאלה בודקת.</p>
     <div class="princ-grid">${Object.entries(PRINCIPLES).map(([k, p]) => `<div class="princ">${sg('circle', PRINC_IC[k])}<span><b>${p.title}</b><small>${p.text}</small></span></div>`).join('')}</div>
-    ${Object.entries(byTopic).map(([t, cs]) => `<h2>${TOPICS[t].title}</h2><div class="rows">${cs.sort((a, b) => (b.focus.includes(g) ? 1 : 0) - (a.focus.includes(g) ? 1 : 0)).map(c => {
-      const qs = P.filter(q => q.k.includes(c.id)), ms = masteryOf(qs);
-      return `<a class="rowi" href="#concept/${c.id}">${topicSg(t)}<span class="t"><b>${esc(c.title)}</b><small>${c.focus.includes(g) ? 'חשוב לרישיון שלך · ' : ''}${qs.length} שאלות</small><span class="meter"><i style="width:${pct(ms)}"></i></span></span><span class="end">${pct(ms)}</span></a>`; }).join('')}</div>`).join('')}`);
+    ${topics}
+    ${acqFold(done.length, `<div class="rows acq-box">${done.join('')}</div>`)}`);
 }
 function concept(id) {
   const c = own(C, id); if (!c) { fallback('#learn'); return learn(); }
@@ -1064,7 +1181,7 @@ function concept(id) {
     ${c.sim ? `<section class="panel simcard"><h3>${ic(SIM_IC[c.sim] || 'flask-conical')} ${SIMS[c.sim].title}</h3><p class="hint">${SIMS[c.sim].lesson}</p><div id="simhost"></div></section>` : ''}
     <h2>דוגמה מהמאגר</h2><div id="ex"></div>
     ${qs.length ? `<a class="plate" href="#practice/concept:${id}" style="margin-top:16px">${ic('target')}<span><b>לתרגל את הכלל</b><small>${qs.length} שאלות במאגר שלך</small></span></a>` : ''}
-    ${focusNav(id)}`);
+    ${focusNav(id) || (() => { const d = cDone(c); return `<p class="acq-bar">${acqTog('c', id, d.done, c.title, d.done && !d.marked)}<small>${d.done ? 'הכלל ברשימת "מה שכבר רכשת"' : 'הבנת את הכלל? סמן, והוא יעבור לסוף הרשימות'}</small></p>`; })()}`);
   bindFocusNav(m);
   if (c.sim) SIMS[c.sim].render(m.querySelector('#simhost'), lic().group);
   const ex = shuffle(qs)[0];
@@ -1113,9 +1230,13 @@ function dxAdvice(t) {
 
 // ---------------------------------------------------------------- sims
 function sims() {
-  const order = SIM_ORDER[lic().group] || SIM_ORDER.all;
+  const order = SIM_ORDER[lic().group] || SIM_ORDER.all, A = new Set(acq().t);
+  // המחשה שכבר השתמשת בה: ✓, ומקופלת בסוף
+  const tile = k => `<a class="sim-tile${A.has('sim:' + k) ? ' acq-on' : ''}" href="#sim/${k}">${A.has('sim:' + k) ? sg('green', 'check') : sg(k === 'ladder' || k === 'hours' ? 'square' : k === 'signs' || k === 'blindspot' ? 'tri' : 'circle', SIM_IC[k] || 'flask-conical')}<b>${SIMS[k].title}</b><small>${SIMS[k].lesson}</small></a>`;
+  const used = order.filter(k => A.has('sim:' + k)), fresh = order.filter(k => !A.has('sim:' + k));
   view(`<a href="#more" class="back">${ic('chevron-right')} עוד</a><h1>המחשות</h1><p class="sub">משנים מספר ורואים מה קורה בכביש.</p>
-    <div class="sim-grid">${order.map(k => `<a class="sim-tile" href="#sim/${k}">${sg(k === 'ladder' || k === 'hours' ? 'square' : k === 'signs' || k === 'blindspot' ? 'tri' : 'circle', SIM_IC[k] || 'flask-conical')}<b>${SIMS[k].title}</b><small>${SIMS[k].lesson}</small></a>`).join('')}</div>
+    ${fresh.length ? `<div class="sim-grid">${fresh.map(tile).join('')}</div>` : ''}
+    ${acqFold(used.length, `<div class="sim-grid">${used.map(tile).join('')}</div>`)}
     <div class="fine-row">${fine('sims', 'על ההמחשות')}</div>`);
 }
 function sim(id) {
@@ -1185,18 +1306,33 @@ function planWalk() {
     <div class="rows">${rows.map(r => `<div class="walk">${C[r.k] ? topicSg(C[r.k].topic) : sg('square', 'book-open')}<span class="t"><b>${esc(C[r.k]?.title || 'שאלות כלליות: הגדרות ומנהלה')}</b><small class="mute">${r.focus ? 'מיקוד · ' : ''}${r.seen}/${r.qs.length} נראו · שליטה ${pct(r.ms)}</small><span class="meter"><i style="width:${pct(r.seen / r.qs.length)}"></i></span></span>
       ${C[r.k] ? `<a class="btn sm ghost" href="#concept/${r.k}" aria-label="הסבר הכלל">${ic('lightbulb')}</a>` : ''}<a class="btn sm" href="#practice/walk:${r.k}">${r.seen < r.qs.length ? 'עבור' : 'חזק'}</a></div>`).join('')}</div>`);
 }
-function numbers() {
+// #numbers/<מזהה שאלה>: גלילה לשורה והדגשה (מהפסקה או מ"מה שכבר רכשת"). מה שרכשת – מקופל בסוף, אלא אם זו השורה המבוקשת
+function numbers(want) {
   state.plan = state.plan || {}; state.plan.numbers = Date.now(); save();
-  const P = pool().filter(q => /\d/.test(q.a[q.c]) && !/^\d{3}$/.test(q.a[q.c].trim()) && !q.img);
-  const D = new Set(deltaPool().map(q => q.id));
+  const P = pool().filter(isNumQ);
+  const D = new Set(deltaPool().map(q => q.id)), An = new Set(acq().n);
+  if (want != null && !P.some(q => q.id === want)) { fallback('#numbers'); want = null; }
   const by = {}; P.forEach(q => (by[q.k[0] || '_none'] ||= []).push(q));
-  const m = view(`<a href="#more" class="back">${ic('chevron-right')} עוד</a><h1>מספרים שחשוב לזכור</h1><p class="sub">נסה להיזכר, ורק אז לחץ כדי לראות.</p>
-    ${how('<p>כל תשובה עם מספר במאגר שלך, לפי הכלל שמסביר אותה. טיפ: שאל את עצמך <b>על מה המספר הזה שומר?</b> מספר עם סיבה לא שוכחים.</p>')}
+  let ord = 0; const done = [];
+  const row = (q, home, on) => `<div class="nrow${on ? ' acq-on' : ''}" id="n-${q.id}" data-ord="${ord++}" data-home="${home}"><button class="flip" aria-expanded="false"><span>${esc(q.q)}${D.has(q.id) ? `<span class="only">ייחודי ל-${esc(lic().id)}</span>` : ''}</span><b>${esc(q.a[q.c])}</b></button>${acqTog('n', q.id, on, q.a[q.c], on && !An.has(q.id))}</div>`;
+  const groups = Object.entries(by).sort((a, b) => b[1].length - a[1].length).map(([k, qs], gi) => {
+    const home = 'nb-' + gi, rows = qs.map(q => { const on = numDone(q.id), h = row(q, home, on); if (on && q.id !== want) { done.push(h); return ''; } return h; }).join('');
+    return `<section class="acq-sec"${rows ? '' : ' hidden'}><h2>${esc(C[k]?.title || 'כללי')} <small class="mute num">${qs.length}</small></h2>
+      ${C[k] ? `<p class="hint">${esc(C[k].why)}</p>` : ''}<div id="${home}">${rows}</div></section>`;
+  }).join('');
+  const m = view(`<a href="#more" class="back">${ic('chevron-right')} עוד</a><h1>מספרים שחשוב לזכור</h1><p class="sub">נסה להיזכר, ורק אז לחץ כדי לראות. זוכר? סמן ${ic('circle-check', 'inl')} והוא יעבור לסוף.</p>
+    ${how('<p>כל תשובה עם מספר במאגר שלך, לפי הכלל שמסביר אותה. טיפ: שאל את עצמך <b>על מה המספר הזה שומר?</b> מספר עם סיבה לא שוכחים.</p><p>מספר נחשב "נרכש" כשסימנת אותו, או כשענית נכון על השאלה שלו כמה פעמים, במרווחים.</p>')}
     ${isHeavy() ? `<a class="btn" href="#sim/ladder">${ic('weight')} קודם: סולם המשקלים</a>` : ''}
-    ${Object.entries(by).sort((a, b) => b[1].length - a[1].length).map(([k, qs]) => `<h2>${esc(C[k]?.title || 'כללי')} <small class="mute num">${qs.length}</small></h2>
-      ${C[k] ? `<p class="hint">${esc(C[k].why)}</p>` : ''}
-      ${qs.map(q => `<button class="flip" aria-expanded="false"><span>${esc(q.q)}${D.has(q.id) ? `<span class="only">ייחודי ל-${esc(lic().id)}</span>` : ''}</span><b>${esc(q.a[q.c])}</b></button>`).join('')}`).join('')}`);
+    ${groups}
+    ${acqFold(done.length, `<div class="acq-box">${done.join('')}</div>`)}`);
   m.querySelectorAll('.flip').forEach(b => b.onclick = () => { const o = b.classList.toggle('open'); b.setAttribute('aria-expanded', o); });
+  focusTarget(m.querySelector(want ? `#n-${CSS.escape(want)}` : null));
+}
+// גלילה ליעד והדגשה (כלי שנפתח מהקשר)
+function focusTarget(row) {
+  if (!row) return;
+  row.classList.add('hl'); row.setAttribute('tabindex', '-1');
+  requestAnimationFrame(() => { row.scrollIntoView({ block: 'center' }); row.focus({ preventScroll: true }); });
 }
 
 // ---------------------------------------------------------------- מסלול הלמידה: 24 תחנות, תחנה, מפת המבחנים, הכוונה ראשונה
@@ -1230,16 +1366,31 @@ function jOverview() {
   return { j, ss, done, cur: open || nxt || null, open: !!open, doneToday };
 }
 const fmtDay = t => new Date(t).toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' });
-// קצב מומלץ: לסיים את התחנות יומיים לפני המבחן. בלי תאריך: תחנה ביום, 6 ימים בשבוע. תמיד מותר יותר
-function jPace(left) {
+// קצב מומלץ. היחידה היא חלק (כ-15 שאלות, כ-8 דק'), לא תחנה: תחנה = כ-3–5 חלקים (לפי גודלה).
+// בלי תאריך: 2–3 חלקים ביום. עם תאריך: מה שצריך כדי לסיים יומיים לפני המבחן. הכל מחושב מהמספרים האמיתיים של המסלול
+const partMin = () => Math.max(1, Math.round(PART * SEC_PER_Q / 60)); // כ-8 דק' לחלק
+const daysTxt = n => n === 1 ? 'יום' : n === 2 ? 'יומיים' : `${n} ימים`;
+function jPace(o) {
+  const left = o.ss.filter(x => !x.s.done);
+  if (!left.length) return { text: 'עברת את כל התחנות. מכאן: מבחנים.' };
+  const rem = left.reduce((a, x) => a + Math.max(1, Math.ceil(stLeft(x.s) / PART)), 0); // חלקים שנשארו
+  const avg = o.ss.reduce((a, x) => a + x.s.parts, 0) / Math.max(1, o.ss.length);   // חלקים בתחנה, בממוצע
+  // כל כמה ימים תחנה, בקצב של lo–hi חלקים ביום
+  const every = (lo, hi) => {
+    if (lo / avg >= 1.75) { const a = Math.round(lo / avg), b = Math.round(hi / avg); return `כ-${a === b ? a : `${a}–${b}`} תחנות ביום`; }
+    if (lo / avg >= 1.15) return '1–2 תחנות ביום';
+    const d = avg / lo, near = Math.abs(d - Math.round(d)) < 0.2;
+    const d1 = Math.max(1, lo === hi ? (near ? Math.round(d) : Math.floor(d)) : Math.round(avg / hi)), d2 = Math.max(d1, lo === hi ? (near ? Math.round(d) : Math.ceil(d)) : Math.round(avg / lo));
+    return `תחנה בכל ${d1 === d2 ? daysTxt(d1) : `${d1}–${d2} ימים`}`;
+  };
   const dl = daysLeft();
-  if (!left) return { per: 0, text: 'עברת את כל התחנות. מכאן: מבחנים.' };
-  if (dl == null) return { per: 1, text: 'קצב מומלץ: תחנה ביום, 6 ימים בשבוע. ממהר? אפשר כמה תחנות ביום.' };
-  if (dl < 0) return { per: 1, text: 'תאריך המבחן שקבעת עבר. עדכן אותו במסך המבחנים.' };
+  // בלי תאריך מבחן: התוכנית המקורית – 24 תחנות, תחנה ביום, 6 ימים בשבוע (4 שבועות)
+  if (dl == null) { const per = Math.max(1, Math.round(rem / left.length)); return { text: `מסלול של 4 שבועות: תחנה ביום, 6 ימים בשבוע · תחנה = כ-${per} חלקים קצרים (כ-${per * partMin()} דק') · נשארו ${left.length} תחנות. ממהר? אפשר יותר מתחנה ביום` }; }
+  if (dl < 0) return { text: 'תאריך המבחן שקבעת עבר. עדכן אותו במסך המבחנים.' };
   const days = dl - 2;
-  if (days < 1) return { per: left, text: dl === 0 ? 'המבחן היום: חזרות קצרות בלבד, בלי חומר חדש.' : `המבחן בעוד ${dl === 1 ? 'יום' : 'יומיים'}. עבור על מה שנשאר כמה שאפשר, ותן עדיפות לבוחנים ולטעויות.` };
-  const per = Math.ceil(left / days), end = new Date(); end.setDate(end.getDate() + days);
-  return { per, text: `קצב מומלץ: ${per === 1 ? 'תחנה אחת' : `${per} תחנות`} ביום, כדי לסיים עד ${fmtDay(end)}, יומיים לפני המבחן.` };
+  if (days < 1) return { text: dl === 0 ? 'המבחן היום: חזרות קצרות בלבד, בלי חומר חדש.' : `המבחן בעוד ${dl === 1 ? 'יום' : 'יומיים'}. עבור על מה שנשאר כמה שאפשר, ותן עדיפות לבוחנים ולטעויות.` };
+  const per = Math.max(1, Math.ceil(rem / days)), end = new Date(); end.setDate(end.getDate() + Math.min(days, Math.ceil(rem / per)));
+  return { text: `קצב מומלץ: ${per === 1 ? 'חלק אחד' : `${per} חלקים`} ביום (כ-${per * partMin()} דק') · ${every(per, per)} · סיום עד ${fmtDay(end)}, יומיים לפני המבחן` };
 }
 
 // ---------- מפה מצוירת: כביש מתפתל דרך מרכזי הצמתים (.jr-n), מחושב אחרי הפריסה
@@ -1277,7 +1428,7 @@ const jrStateTag = (cls, open) => cls === 'cur' ? `<em>${open ? 'באמצע' : '
 function map() {
   const o = jOverview(), { j, ss, cur } = o;
   if (!j.S) { view(`<h1>המסלול</h1><p class="lede">אין שאלות לרישיון הזה.</p>`); return; }
-  const R = jrec(), pace = jPace(j.S - o.done);
+  const R = jrec(), pace = jPace(o);
   let k = 0;
   const node = x => {
     const { st, s } = x, cls = s.done ? 'done' : x === cur ? 'cur' : s.started ? 'prog' : 'next';
@@ -1288,7 +1439,7 @@ function map() {
   };
   const rest = w => {
     const c = R.cp['w' + w];
-    return `<a class="jr-st jr-rest" href="#exammap/w${w}" style="--o:${WAVE[k++ % 4]}"><span class="sg jr-n jr-restn">${ic(w < j.weeks ? 'coffee' : 'flag')}</span><span class="jr-lbl"><b>יום 7: בוחן שבועי קצר</b><small>${c ? `בוחן: <bdi>${c.s}/${c.n}</bdi>${c.b >= cpNeed(c.n) ? ' · עבר' : ''}` : 'שאלות מתחנות השבוע, בתנאי מבחן'}</small></span></a>`;
+    return `<a class="jr-st jr-rest" href="#exammap/w${w}" style="--o:${WAVE[k++ % 4]}"><span class="sg jr-n jr-restn">${ic(w < j.weeks ? 'coffee' : 'flag')}</span><span class="jr-lbl"><b>בוחן קצר על השבוע</b><small>${c ? `בוחן: <bdi>${c.s}/${c.n}</bdi>${c.b >= cpNeed(c.n) ? ' · עבר' : ''}` : 'שאלות מתחנות השבוע, בתנאי מבחן'}</small></span></a>`;
   };
   const weeks = Array.from({ length: j.weeks }, (_, w) => {
     const xs = ss.slice(w * 6, w * 6 + 6), d = xs.filter(x => x.s.done).length;
@@ -1464,7 +1615,7 @@ function stationSummary(n, fresh, played) {
     <section class="panel"><div class="stat3"><div><b>${pct(s.firstTry)}</b><small>נכון בניסיון הראשון</small></div><div><b>${Math.max(0, s.fixedMain)}</b><small>טעויות שתוקנו</small></div><div><b class="${s.wrong ? 'badt' : ''}">${s.wrong}</b><small>עוד לתקן בתחנה</small></div></div></section>
     ${good.length ? `<h2>מה כבר שולט</h2><div class="rows">${good.map(r => row(r, false)).join('')}</div>` : ''}
     ${weak.length ? `<h2>מה עוד חלש</h2><p class="hint">השאלות האלה יחזרו בחזרות לפי הזמן שנקבע להן בזיכרון (בחימום של תחנה או בתרגול החופשי), לא מיד.</p><div class="rows">${weak.map(r => row(r, true)).join('')}</div>` : ''}
-    ${weekEnd ? `<a class="panel tint-amber jr-soft" href="#exammap/w${st.week}">${sg('amber', 'list-checks')}<span><b>סיימת את שבוע ${st.week}</b><br><small>יום 7: בוחן שבוע ${st.week} קצר, שאלות מתחנות השבוע בתנאי מבחן.</small></span></a>` : ''}
+    ${weekEnd ? `<a class="panel tint-amber jr-soft" href="#exammap/w${st.week}">${sg('amber', 'list-checks')}<span><b>סיימת את שבוע ${st.week}</b><br><small>עכשיו: בוחן שבוע ${st.week} קצר, שאלות מתחנות השבוע בתנאי מבחן.</small></span></a>` : ''}
     ${!s.done ? `<a class="plate" href="#station/${n}">${ic('play')}<span><b>להשלים את התחנה</b><small>${s.wrong ? `סבב תיקון: ${plural(s.wrong, 'שאלה אחת', 'שאלות')}` : `נענו ${s.answered}/${s.total}`}</small></span>${ic('chevron-left')}</a>`
       : nx ? `<a class="plate" href="#station/${n + 1}">${ic('milestone')}<span><b>התחנה הבאה: ${esc(nx.title)}</b><small>תחנה ${n + 1} מתוך ${j.S}</small></span>${ic('chevron-left')}</a>`
       : `<a class="plate green" href="#exammap">${ic('flag')}<span><b>למבחנים</b><small>סיימת את כל התחנות</small></span>${ic('chevron-left')}</a>`}
@@ -1521,7 +1672,7 @@ function examNodes(o) {
       done: !!c && c.b >= cpNeed(c.n), res: c ? `אחרון ${c.s}/${c.n} · שיא ${c.b}/${c.n}` : '', href: `#exammap/w${w}` });
     if (w === Math.min(2, W)) N.push({ shape: 'oct', icon: 'flag', t: 'מבחן מלא ראשון', d: '30 שאלות, 40 דקות. רק להכיר את התחושה.', after: b, done: ex.length >= 1, res: ex.length ? `אחרון ${ex[ex.length - 1].s}/30` : '', href: '#exam' });
   }
-  N.push({ shape: 'oct', icon: 'timer', t: 'מבחנים מלאים בשבוע האחרון', d: 'לפחות שניים, ואחרי כל אחד לתרגל את הטעויות.', after: W > 1 ? S - 6 : S, done: ex.length >= 3, res: ex.length ? `${Math.min(3, ex.length)}/3 מבחנים מלאים` : '', href: '#exam' });
+  N.push({ shape: 'oct', icon: 'timer', t: 'מבחנים מלאים בשלב האחרון', d: 'לפחות שניים, ואחרי כל אחד לתרגל את הטעויות.', after: W > 1 ? S - 6 : S, done: ex.length >= 3, res: ex.length ? `${Math.min(3, ex.length)}/3 מבחנים מלאים` : '', href: '#exam' });
   N.push({ shape: 'green', icon: 'trophy', t: 'מוכן למבחן', d: '3 מבחנים מלאים ברצף ב-26 ומעלה.', after: S, done: streak >= 3, res: `${Math.min(3, streak)}/3 ברצף`, href: '#exam' });
   N.push({ shape: 'circle', icon: 'moon', t: 'ערב לפני המבחן', d: 'מבחן אחד, הטעויות שלו, ולישון.', after: S, done: !!state.plan?.eve, res: state.plan?.eve ? `${nn(state.plan.eve.s)}/30` : '', href: '#eve' });
   N.push({ shape: 'green', icon: 'calendar-check', t: 'יום המבחן', d: 'מה לוקחים, חימום קצר, ולצאת בזמן.', after: S, done: false, res: '', href: '#examday' });
@@ -1538,8 +1689,8 @@ function exammap(arg) {
     const when = !x.done && x.after > o.done ? `אחרי תחנה ${x.after}` : '';
     return `<a class="jr-st ${cls}" href="${x.href}" style="--o:${WAVE[k++ % 4]}">${mark}<span class="jr-lbl">${x.opt ? '<em class="opt">לא חובה</em>' : jrStateTag(cls)}<b>${esc(x.t)}</b><small>${esc(x.d)}</small>${x.res || when ? `<small class="jr-res">${[x.res, when].filter(Boolean).map(esc).join(' · ')}</small>` : ''}</span></a>`;
   }).join('');
-  const pace = jPace(o.j.S - o.done), np = curSet ? null : nextPointer(o);
-  const m = view(`<h1>מבחנים</h1><p class="sub">בוחן קצר אחרי כל שבוע, ומבחנים מלאים בסוף.</p>
+  const pace = jPace(o), np = curSet ? null : nextPointer(o);
+  const m = view(`<h1>מבחנים</h1><p class="sub">בוחן קצר אחרי כל שלב של 6 תחנות, ומבחנים מלאים בסוף.</p>
     ${draft ? resumePlate(draft) : ''}
     <section class="panel"><div class="stat3"><div><b class="num"><bdi>${o.done}/${o.j.S}</bdi></b><small>תחנות</small></div><div>${myExams().length ? `<b class="num">${pct(pp.pass || 0)}</b><small>סיכוי לעבור היום</small>` : '<b>—</b><small>סיכוי לעבור: אחרי מבחן מלא</small>'}</div><div><b class="num"><bdi>${Math.min(3, fullStreak())}/3</bdi></b><small>מבחנים ברצף ב-26+</small></div></div>
       <label class="tog"><span><b>תאריך המבחן</b><small>${esc(pace.text)}</small></span><input type="date" id="dt" min="${todayISO()}" value="${esc(state.plan.date || '')}"></label></section>
@@ -1586,7 +1737,7 @@ function start() {
     <ol class="jr-how short">
       <li>${sg('circle', 'map')}<span><b>${j.S} תחנות. כל ישיבה: חלק אחד של כ-${PART} שאלות (כ-${Math.round(PART * SEC_PER_Q / 60)} דקות)</b></span></li>
       <li>${sg('square', 'milestone')}<span><b>בכל תחנה: קוראים כלל, עונים, מתקנים טעויות</b></span></li>
-      <li>${sg('green', 'flag')}<span><b>בסוף כל שבוע בוחן קצר, ובסוף מבחן מלא</b></span></li></ol>
+      <li>${sg('green', 'flag')}<span><b>אחרי כל 6 תחנות בוחן קצר, ובסוף מבחן מלא</b></span></li></ol>
     <button class="plate" id="go" type="button">${ic('play')}<span><b>יאללה, מתחילים</b><small>תחנה 1: ${esc(st1?.title || '')}${st1 ? ` · ${partEst(stStat(st1))}` : ''}</small></span>${ic('chevron-left')}</button>
     <a class="btn quiet wide" id="start-skip" href="#home" style="margin-top:8px">דילוג: למסך הבית</a>`);
   m.querySelector('#go').onclick = () => go('#station/1');
@@ -1721,24 +1872,31 @@ function more() {
   const row = (href, shape, icon, t, end = '') => `<a class="rowi" href="${href}">${sg(shape, icon)}<span class="t"><b>${t}</b></span>${end !== '' ? `<span class="end">${end}</span>` : ''}${ic('chevron-left', 'chev')}</a>`;
   const act = (attr, shape, icon, t) => `<button class="rowi" type="button" ${attr}>${sg(shape, icon)}<span class="t"><b>${t}</b></span>${ic('chevron-left', 'chev')}</button>`;
   const sec = (id, t, rows) => `<h2 id="${id}">${t}</h2><div class="rows hub" aria-labelledby="${id}">${rows.filter(Boolean).join('')}</div>`;
+  // ✓ ליד כלי שכבר השתמשת בו; מונה "רכשת/סה"כ" לרשימות
+  const A = acq(), ctx = wctx(), got = (a, b) => a ? `<bdi>${a}/${b}</bdi>` : '', usedK = k => A.t.includes(k) ? `<span class="acq-ck" title="השתמשת">${ic('circle-check')}</span>` : '';
+  const simN = (SIM_ORDER[L.group] || SIM_ORDER.all).filter(k => A.t.includes('sim:' + k)).length, simT = (SIM_ORDER[L.group] || SIM_ORDER.all).length;
+  const glN = A.g.filter(t => own(GLOSSARY, t)).length, numP = P.filter(isNumQ), numN = numP.filter(q => numDone(q.id)).length;
+  const fc = focusConcepts(), lN = fc.filter(c => cDone(c, P).done).length, en = enrichOrder(L.group), enN = en.filter(id => state.tracks?.en?.[id]?.d).length;
+  const acqN = glN + lN + numN + enN + A.t.filter(k => ACQ_TOOL(k) && TOOLS[k] && toolOk(k, ctx)).length;
   view(`<h1>עוד</h1><p class="sub">כל הכלים במקום אחד</p>
     ${sec('h-learn', 'ללמוד', [
       row('#practice', 'circle', 'play', 'תרגול חופשי', due ? `<span class="badge">${due}</span>` : ''),
       f.rows.length ? row('#focus', 'circle', 'route', 'מסלול הכללים', `<bdi>${f.done}/${f.rows.length}</bdi>`) : '',
       f.rows.length ? row('#rulegame', 'amber', 'dices', 'משחק הכללים') : '',
-      row('#learn', 'circle', 'lightbulb', 'כל הכללים, בהסבר פשוט'),
+      row('#learn', 'circle', 'lightbulb', 'כל הכללים, בהסבר פשוט', got(lN, fc.length)),
       row('#lab', 'amber', 'microscope', 'הטעויות שלי', bad || ''),
-      row('#enrich', 'circle', 'sparkles', 'להבין יותר לעומק'),
-      row('#sims', 'circle', 'flask-conical', 'המחשות: משחקים עם הפיזיקה'),
-      mv.length ? row('#parking', 'square', 'square-parking', 'חנייה ותמרון') : '',
+      row('#enrich', 'circle', 'sparkles', 'להבין יותר לעומק', got(enN, en.length)),
+      row('#sims', 'circle', 'flask-conical', 'המחשות: משחקים עם הפיזיקה', got(simN, simT)),
+      mv.length ? row('#parking', 'square', 'square-parking', 'חנייה ותמרון', usedK('parking')) : '',
       row('#hazard', 'tri', 'siren', 'לזהות סכנות בכביש', hz.length ? `${avg(hz.map(h => h.score)).toFixed(1)}/5` : ''),
-      row('#glossary', 'square', 'book-open', 'מילון מילים'),
-      row('#numbers', 'square', 'hash', 'מספרים שחשוב לזכור'),
+      row('#glossary', 'square', 'book-open', 'מילון מילים', got(glN, Object.keys(GLOSSARY).length)),
+      row('#numbers', 'square', 'hash', 'מספרים שחשוב לזכור', got(numN, numP.length)),
+      row('#acquired', 'green', 'circle-check', 'מה שכבר רכשת', acqN || ''),
     ])}
     ${sec('h-road', 'הדרך לרישיון', [
       row('#exammap/steps', 'circle', 'list-checks', 'שלבי ההכנה למבחן'),
       row('#journal', 'square', 'notebook-pen', 'יומן שיעורי נהיגה', min ? `<bdi>${done}/${min}</bdi>` : done || ''),
-      PRETRIP_FOR(L) ? row('#pretrip', 'square', 'clipboard-check', 'בדיקה לפני נסיעה', pretripDone()) : '',
+      PRETRIP_FOR(L) ? row('#pretrip', 'square', 'clipboard-check', 'בדיקה לפני נסיעה', pretripDone() || usedK('pretrip')) : '',
       roadtestFor(RT_GROUP[L.group]) ? row('#roadtest', 'green', 'badge-check', 'הטסט המעשי') : '',
       row('#examday', 'green', 'calendar-check', 'יום המבחן'),
     ])}
@@ -2156,6 +2314,7 @@ function me() {
     <div class="me-top"><h1>ההתקדמות שלי</h1><a class="guide-sign" href="#exammap">${sign}</a></div>
     <div class="road-caption"><span>סיכוי לעבור ${passChance(pp)}${fine('data', '')}</span><span>נראו <b class="num">${S.seen}</b>/${S.P.length}</span><span>רצף <b class="num">${S.streak}</b> ימים</span></div>
     <a class="plate green" href="#share" style="margin-top:14px">${ic('trophy')}<span><b>כרטיס ההתקדמות שלי</b><small>תמונה לשיתוף עם המשפחה</small></span></a>
+    <a class="plate outline" href="#acquired" style="margin-top:10px">${ic('circle-check')}<span><b>מה שכבר רכשת</b><small>מונחים, כללים, מספרים, העשרה, כלים ושאלות שנשלטו</small></span>${ic('chevron-left')}</a>
     <h2>פרטים</h2>
     <section class="panel">
       <label class="tog"><span><b>שם</b><small>יופיע בבית ובכרטיס ההתקדמות</small></span><input type="text" id="pname" value="${esc(pr.name || '')}" maxlength="24" placeholder="השם שלך" class="field"></label>
@@ -2330,17 +2489,27 @@ async function drawCard(cv, d, fitted = false) {
 }
 
 // ---------------------------------------------------------------- מילון מונחים
+// מונח שרכשת ("הבנתי", או נפתח בחלונית ונקרא) מקופל בסוף. #glossary/מונח: גלילה למונח והדגשה; המונח המבוקש תמיד במקומו ברשימה
 function glossary(want) {
   const terms = Object.entries(GLOSSARY).sort((a, b) => a[0].localeCompare(b[0], 'he'));
   if (want != null && !own(GLOSSARY, want)) { fallback('#glossary'); want = null; }
+  const A = new Set(acq().g), done = [];
+  const rows = terms.map(([t, [d, ex]], i) => { const on = A.has(t);
+    const h = `<div class="gl-row${on ? ' acq-on' : ''}" data-t="${esc(t)}" data-ord="${i}" data-home="gl" data-read>${sayBtn('הקראת ההסבר: ' + t, { tune: false })}<b>${esc(t)}</b><p>${esc(d)}</p>${ex ? `<p class="hint">${esc(ex)}</p>` : ''}${acqTog('g', t, on, t)}</div>`;
+    if (on && t !== want) { done.push(h); return ''; } return h; }).join('');
   const m = view(`<a href="#more" class="back">${ic('chevron-right')} עוד</a><h1>מילון מילים</h1>
-    <p class="sub">מילה עם קו מנוקד בכל מקום באפליקציה נפתחת בלחיצה.</p>
+    <p class="sub">מילה עם קו מנוקד בכל מקום באפליקציה נפתחת בלחיצה. הבנת? סמן ${ic('circle-check', 'inl')} והיא עוברת לסוף.</p>
     <input type="search" id="gq" placeholder="חיפוש מונח…" aria-label="חיפוש מונח" class="search">
-    <div class="rows" id="gl">${terms.map(([t, [d, ex]]) => `<div class="gl-row" data-t="${esc(t)}" data-read>${sayBtn('הקראת ההסבר: ' + t, { tune: false })}<b>${esc(t)}</b><p>${esc(d)}</p>${ex ? `<p class="hint">${esc(ex)}</p>` : ''}</div>`).join('')}</div>`);
-  m.querySelector('#gq').addEventListener('input', e => { const v = e.target.value.trim(); m.querySelectorAll('.gl-row').forEach(r => r.hidden = v && !r.dataset.t.includes(v) && !r.textContent.includes(v)); });
-  // #glossary/מונח: גלילה למונח והדגשה
-  const row = want && [...m.querySelectorAll('.gl-row')].find(r => r.dataset.t === want);
-  if (row) { row.classList.add('hl'); row.setAttribute('tabindex', '-1'); requestAnimationFrame(() => { row.scrollIntoView({ block: 'center' }); row.focus({ preventScroll: true }); }); }
+    <div class="rows" id="gl">${rows}</div>
+    ${acqFold(done.length, `<div class="rows acq-box">${done.join('')}</div>`)}`);
+  // חיפוש: גם במה שכבר רכשת (הקיפול נפתח בזמן חיפוש וחוזר למצבו כשמנקים)
+  const fold = m.querySelector('.acq-fold'); let wasOpen = null;
+  m.querySelector('#gq').addEventListener('input', e => {
+    const v = e.target.value.trim();
+    m.querySelectorAll('.gl-row').forEach(r => r.hidden = v && !r.dataset.t.includes(v) && !r.textContent.includes(v));
+    if (v) { if (wasOpen == null) wasOpen = fold.open; fold.open = true; } else if (wasOpen != null) { fold.open = wasOpen; wasOpen = null; }
+  });
+  focusTarget(want && [...m.querySelectorAll('.gl-row')].find(r => r.dataset.t === want));
 }
 function termPopover(btn) {
   document.querySelector('.pop')?.remove();
@@ -2355,6 +2524,10 @@ function termPopover(btn) {
   p.style.top = (below ? r.bottom + 8 : Math.max(12, r.top - p.offsetHeight - 8)) + scrollY + 'px';
   p.querySelector('button').focus({ preventScroll: true });
   sfx('tap');
+  // "הבנתי", או חלונית שנשארה פתוחה 4 שניות (נקראה) → המונח נרכש, ויורד לסוף המילון
+  const term = btn.dataset.term, got = () => { if (!acq().g.includes(term)) setAcq('g', term, true); };
+  p.querySelector('button').addEventListener('click', got);
+  setTimeout(() => { if (p.isConnected) got(); }, 4000);
 }
 
 // ---------------------------------------------------------------- boot

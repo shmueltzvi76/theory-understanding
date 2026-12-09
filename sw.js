@@ -1,7 +1,7 @@
 // Service worker
 // מעטפת: network-first עם timeout (העדכני כשיש רשת, מהמטמון כשאין או כשהרשת תקועה).
 // תמונות ופונטים: cache-first. תזכורת לימוד יומית: periodicsync. לחיצה על התראה: פותחת את האפליקציה.
-const V = 'teoria-v18';
+const V = 'teoria-v19';
 // תמונות שהורדו לשימוש בלי רשת ופונטים: שם קבוע – לא נמחקים בכל עדכון גרסה
 const IMG = 'teoria-img';
 const KEEP = [V, IMG, 'teoria-meta'];
@@ -10,13 +10,16 @@ const fresh = u => new Request(u, { cache: 'reload' });
 // מעטפת קריטית בלבד: ההתקנה מהירה גם בגלישה סלולרית
 const SHELL = ['index.html', 'css/app.css', 'css/illus.css', 'js/app.js', 'js/knowledge.js', 'js/store.js', 'js/sims.js', 'js/fx.js', 'js/icons.js', 'js/deep.js',
   'js/insight.js', 'js/freetext.js', 'js/lures.js', 'js/parking.js', 'js/hazard.js', 'js/tts.js', 'js/speechtext.js', 'js/say.js', 'js/backup.js', 'js/logic.js', 'js/pretrip.js', 'js/vehicles.js', 'js/journey.js', 'js/roadtest.js', 'js/tracks.js', 'js/enrich.js', 'js/grow.js', 'js/weave.js',
-  'data/questions.json', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
+  'data/questions.json', 'data/imgrole.json', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'fonts/secular-one-hebrew-400-normal.woff2', 'fonts/assistant-hebrew-400-normal.woff2', 'fonts/assistant-hebrew-600-normal.woff2', 'fonts/assistant-hebrew-700-normal.woff2', 'fonts/assistant-hebrew-800-normal.woff2'];
 // ההיגיון לכל השאלות: נשמר ברקע אחרי ההתקנה, כדי שיעבוד גם בלי רשת
 const LOGIC = ['data/logic/0.json', 'data/logic/1.json', 'data/logic/10.json', 'data/logic/11.json', 'data/logic/12.json', 'data/logic/13.json', 'data/logic/14.json', 'data/logic/15.json', 'data/logic/16.json', 'data/logic/17.json', 'data/logic/18.json', 'data/logic/2.json', 'data/logic/3.json', 'data/logic/4.json', 'data/logic/5.json', 'data/logic/6.json', 'data/logic/7.json', 'data/logic/8.json', 'data/logic/9.json', 'data/logic/e.json'];
 const NET_TIMEOUT = 3500; // רשת שלא עונה (lie-fi): אחרי 3.5 שניות עוברים למטמון
 
-self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(fresh))).then(() => self.skipWaiting())); });
+// קבצים במעטפת שעוד עלולים לא להיות בשרת (תפקיד התמונה): נשמרים אם קיימים, ולא מכשילים את ההתקנה
+const OPTIONAL = new Set(['data/imgrole.json']);
+self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => Promise.all([c.addAll(SHELL.filter(f => !OPTIONAL.has(f)).map(fresh)),
+  ...[...OPTIONAL].map(f => fetch(fresh(f)).then(r => r.ok ? c.put(f, r) : null).catch(() => {}))])).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
   // מעבר חד-פעמי: תמונות מהמטמון הישן לפי גרסה (teoria-vNN-img) עוברות ל-IMG לפני המחיקה
   const migrate = async ks => { const old = ks.filter(k => /^teoria-v\d+-img$/.test(k)); if (!old.length) return; const dst = await caches.open(IMG);

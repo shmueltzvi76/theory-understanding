@@ -3,9 +3,9 @@ const KEY = 'teoria-understand.v1';
 const DAY = 86400000;
 const BOX_DAYS = [0, 0.02, 1, 3, 7, 16, 35]; // מודל Leitner הישן – רק להמרת נתונים קיימים
 
-const blank = () => ({ license: null, items: {}, mis: {}, log: [], beh: [], exams: [], hz: [], pretrip: {}, journal: { lessons: [], prior: 0, hasB: false, skills: {}, next: null, reflect: '' }, settings: { thinkFirst: false, confidence: true }, streak: { day: null, n: 0 }, journey: { by: {} }, learned: [], ui: {}, tracks: { ex: {}, en: {} }, weave: { used: [], seen: [], br: {}, rq: {} } });
+const blank = () => ({ license: null, items: {}, mis: {}, log: [], beh: [], exams: [], hz: [], pretrip: {}, journal: { lessons: [], prior: 0, hasB: false, skills: {}, next: null, reflect: '' }, settings: { thinkFirst: false, confidence: true }, streak: { day: null, n: 0 }, journey: { by: {} }, learned: [], ui: {}, tracks: { ex: {}, en: {} }, weave: { used: [], seen: [], br: {}, rq: {} }, acq: { g: [], n: [], t: [] } });
 // השדות העליונים היחידים שהאפליקציה מכירה. כל מפתח אחר בגיבוי (כולל __proto__) לא מועתק
-const TOP = ['license', 'items', 'mis', 'log', 'beh', 'exams', 'hz', 'pretrip', 'journal', 'settings', 'streak', 'profile', 'plan', 'journey', 'learned', 'ui', 'tracks', 'weave'];
+const TOP = ['license', 'items', 'mis', 'log', 'beh', 'exams', 'hz', 'pretrip', 'journal', 'settings', 'streak', 'profile', 'plan', 'journey', 'learned', 'ui', 'tracks', 'weave', 'acq'];
 // הגנה מפני נתונים חלקיים/ישנים/מיובאים: כל שדה במבנה הנכון
 function normalize(raw) {
   const src = plainObj(raw) ? raw : {}, o = blank();
@@ -127,6 +127,10 @@ function sanitizeTyped(o) {
   o.items = items;
   // כללים שהלומד סימן "למדתי" (מסלול כללי המיקוד) + דגלי ממשק (התקנה, פתיחות). מזהים ומספרים בלבד
   o.learned = [...new Set(o.learned.filter(x => typeof x === 'string' && /^[\w-]{1,40}$/.test(x) && SAFE(x)))].slice(0, 300);
+  // "מה שכבר רכשת": מונחי מילון (g), שורות במפת המספרים (n = מזהה שאלה) וכלים שהשתמשת בהם (t = מפתח כלי). רשימות מזהים בלבד
+  const A0 = o.acq, KT = /^[a-z]+(:[\w-]{1,24})?$/;
+  const terms = v => Array.isArray(v) ? [...new Set(v.filter(x => typeof x === 'string' && x.length <= 40 && x.trim() && SAFE(x) && !/[<>&"'\u0000-\u001f]/.test(x)))].slice(0, 400) : [];
+  o.acq = { g: terms(A0.g), n: ids(A0.n), t: Array.isArray(A0.t) ? [...new Set(A0.t.filter(x => typeof x === 'string' && KT.test(x)))].slice(0, 80) : [] };
   o.ui = pick(o.ui, { instOff: v => fin(v), opens: v => int(v, undefined, 0, 1e6) });
   if (o.license != null && !ID.test(o.license)) o.license = null;
 }
@@ -250,7 +254,7 @@ export function save() {
 // איפוס התקדמות: מוחק את הלמידה, הרצף והמבחנים; תאריך המבחן ורשימת ההכנה נשמרים (הם לא "התקדמות")
 export function reset() {
   const keep = pick(S.plan, { date: v => str(v, 10, DATE), check: v => plainObj(v) ? v : undefined });
-  S.items = {}; S.mis = {}; S.log = []; S.beh = []; S.exams = []; S.hz = []; S.plan = keep; S.streak = { day: null, n: 0 }; S.learned = []; S.journey = { by: {}, ...(S.journey?.intro ? { intro: S.journey.intro } : {}) }; S.tracks = { ex: {}, en: {} }; S.weave = { used: [], seen: [], br: {}, rq: {} };
+  S.items = {}; S.mis = {}; S.log = []; S.beh = []; S.exams = []; S.hz = []; S.plan = keep; S.streak = { day: null, n: 0 }; S.learned = []; S.journey = { by: {}, ...(S.journey?.intro ? { intro: S.journey.intro } : {}) }; S.tracks = { ex: {}, en: {} }; S.weave = { used: [], seen: [], br: {}, rq: {} }; S.acq = { g: [], n: [], t: [] };
   clearExamDraft(); save();
 }
 const yesterday = (now = Date.now()) => { const d = new Date(now); d.setDate(d.getDate() - 1); return d.toDateString(); };
