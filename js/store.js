@@ -66,7 +66,8 @@ function sanitizeTyped(o) {
     const st = {}, cp = {};
     for (const [n, r] of ents(v.st)) if (/^\d{1,2}$/.test(n) && plainObj(r)) {
       const a = ids(r.a), w = ids(r.w).filter(x => a.includes(x)), m = ids(r.m).filter(x => a.includes(x));
-      st[n] = { a, w, m, ...(fin(r.d) !== undefined ? { d: fin(r.d) } : {}) };
+      const x = ids(r.x).filter(id => !a.includes(id)).slice(0, 60); // שאלות העברה לתיקון (מחוץ לתחנה)
+      st[n] = { a, w, m, ...(x.length ? { x } : {}), ...(fin(r.d) !== undefined ? { d: fin(r.d) } : {}) };
     }
     for (const [k, r] of ents(v.cp)) if (/^w\d$/.test(k) && plainObj(r)) {
       const e = pick(r, { s: x => int(x, undefined, 0, 30), n: x => int(x, undefined, 1, 30), b: x => int(x, undefined, 0, 30), t: x => fin(x) });

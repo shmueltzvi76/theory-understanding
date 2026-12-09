@@ -187,11 +187,13 @@ export function buildJourney(pool, concepts = []) {
 // ---------------------------------------------------------------- התקדמות בתחנה (נתון גולמי מ-state.journey)
 // rec: { a:[נענו], w:[טעויות שעוד לא תוקנו], m:[טעויות בניסיון הראשון], d: מועד סיום }
 export function stationStatus(st, rec) {
-  const a = new Set(rec?.a || []), w = (rec?.w || []).filter(id => st.ids.includes(id)), m = (rec?.m || []).filter(id => st.ids.includes(id));
+  const a = new Set(rec?.a || []), w0 = (rec?.w || []).filter(id => st.ids.includes(id)), m = (rec?.m || []).filter(id => st.ids.includes(id));
+  // x: שאלות העברה (מחוץ לתחנה) שנענו לא נכון בתחנה – נכנסות לסבב התיקון יחד עם הטעויות של התחנה
+  const x = (rec?.x || []).filter(id => !st.ids.includes(id)), w = w0.concat(x);
   const answered = st.ids.filter(id => a.has(id)).length, total = st.ids.length;
   const done = answered >= total && !w.length;
   const phase = done ? 'done' : answered < total ? (answered ? 'learn' : 'new') : 'fix';
-  return { answered, total, wrong: w.length, missed: m.length, done, phase, started: answered > 0,
+  return { answered, total, wrong: w.length, fixedMain: m.length - w0.length, missed: m.length, done, phase, started: answered > 0,
     parts: Math.max(1, Math.ceil(total / PART)), part: Math.min(Math.ceil(total / PART), Math.floor(answered / PART) + 1),
     firstTry: answered ? Math.max(0, (answered - m.length) / answered) : 0, progress: total ? Math.min(1, answered / total) * (w.length ? 0.95 : 1) : 0 };
 }
