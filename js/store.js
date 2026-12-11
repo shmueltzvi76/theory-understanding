@@ -255,11 +255,24 @@ export function save() {
   if (!storageWarned) { storageWarned = true; try { dispatchEvent(new CustomEvent('teoria:storage-full')); } catch {} }
   return false;
 }
-// איפוס התקדמות: מוחק את הלמידה, הרצף והמבחנים; תאריך המבחן ורשימת ההכנה נשמרים (הם לא "התקדמות")
-export function reset() {
-  const keep = pick(S.plan, { date: v => str(v, 10, DATE), check: v => plainObj(v) ? v : undefined });
-  S.items = {}; S.mis = {}; S.log = []; S.beh = []; S.exams = []; S.hz = []; S.plan = keep; S.streak = { day: null, n: 0 }; S.learned = []; S.journey = { by: {}, ...(S.journey?.intro ? { intro: S.journey.intro } : {}) }; S.tracks = { ex: {}, en: {} }; S.weave = { used: [], seen: [], br: {}, rq: {} }; S.acq = { g: [], n: [], t: [] };
+// איפוס הכול: כל שדה של למידה חוזר לערך של blank() (שאלות, טעויות, יומני תשובות, מבחנים, תפיסת סיכונים, בדיקה לפני נסיעה,
+// רצף, כללים, מסלול, שזירה, מסלולי מבחנים והעשרה, "רכשת") + מבחן מושהה. נשמרים: רישיון, הגדרות, דגלי ממשק,
+// ההכוונה הראשונה, תאריך המבחן ורשימת ההכנה, השם והיומן. withJournal: גם היומן, הפרופיל (שם ויעד) ותאריך המבחן
+export function reset({ withJournal = false } = {}) {
+  const b = blank(), keep = withJournal ? {} : pick(S.plan, { date: v => str(v, 10, DATE), check: v => plainObj(v) ? v : undefined });
+  for (const k of ['items', 'mis', 'log', 'beh', 'exams', 'hz', 'pretrip', 'streak', 'learned', 'tracks', 'weave', 'acq']) S[k] = b[k];
+  S.journey = { by: {}, ...(S.journey?.intro ? { intro: S.journey.intro } : {}) };
+  S.plan = keep;
+  if (S.ui) delete S.ui.noteGone; // "מעכשיו בלי הערות" נקבע לפי מספר המבחנים, שהתאפס
+  if (withJournal) { S.journal = b.journal; if (S.profile) { delete S.profile.name; delete S.profile.goal; } }
   clearExamDraft(); save();
+}
+// מחיקת ההיסטוריה של שאלות מסוימות: מצב החזרה המרווחת שלהן, ורשומות התשובות והזמנים שלהן
+export function dropQuestions(ids) {
+  const set = new Set(ids);
+  for (const id of set) delete S.items[id];
+  S.log = S.log.filter(e => !set.has(String(e.id)));
+  S.beh = S.beh.filter(e => !set.has(String(e.id)));
 }
 const yesterday = (now = Date.now()) => { const d = new Date(now); d.setDate(d.getDate() - 1); return d.toDateString(); };
 // הרצף להצגה: רק אם היום האחרון שנלמד הוא היום או אתמול; אחרת הרצף כבר נשבר

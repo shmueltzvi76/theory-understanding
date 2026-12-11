@@ -1497,3 +1497,43 @@ details.acq-fold[open] > summary .chev { transform: rotate(-90deg); }
 :where([data-theme=car]) .thm-b { width: 52px; height: 52px; }
 :where([data-theme=car]) :focus-visible { outline-width: 4px; }
 :where([data-theme=car]) *, :where([data-theme=car]) *::before, :where([data-theme=car]) *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+
+/* ---------- התקדמות בבית (כרטיס אחד, קליל) */
+.hprog { margin-top: 14px; padding: 14px 16px 12px; }
+.hp-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.hp-top h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1.02rem; }
+.hp-top h2 .ic { width: 18px; height: 18px; color: var(--green); }
+.hp-all { display: inline-flex; align-items: center; gap: 2px; font-size: .88rem; font-weight: 700; color: var(--blue); text-decoration: none; min-height: 36px; padding-inline: 4px; }
+.hp-all .ic { width: 16px; height: 16px; }
+.hp-cheer { margin: 2px 0 8px; font-size: .93rem; font-weight: 600; color: var(--ink2); }
+.hp-rows { display: grid; gap: 2px; }
+.hp-row { display: grid; grid-template-columns: 6.6em 1fr auto; align-items: center; gap: 10px; min-height: 32px; color: var(--ink); text-decoration: none; font-size: .9rem; }
+.hp-row .meter { margin: 0; height: 7px; }
+.hp-t { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hp-n { font-size: .82rem; color: var(--mute); white-space: nowrap; }
+.hp-ex { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding-top: 9px; border-top: 1px solid var(--line); color: var(--ink2); text-decoration: none; font-size: .9rem; min-height: 36px; }
+.hp-ex > .ic { width: 16px; height: 16px; color: var(--mute); flex: none; }
+.xd { display: inline-block; min-width: 1.9em; padding: 1px 5px; margin-inline-start: 4px; border-radius: 7px; text-align: center; font-weight: 800; font-size: .82rem; }
+.xd.ok { background: var(--green-soft); color: var(--green); }
+.xd.no { background: var(--red-soft); color: var(--red); }
+.hp-note { margin: 6px 0 0; font-size: .78rem; }
+@media (max-width: 360px) { .hp-row { grid-template-columns: 5.6em 1fr auto; gap: 8px; } }
+
+/* ---------- איפוס */
+.rst-box { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: 22px; }
+.how-in .rst-box { margin-top: 2px; }
+.rst-st { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.rst-st .hint { margin: 0 0 4px; }
+.btn.rst { color: var(--mute); font-weight: 700; }
+.btn.rst .ic { width: 16px; height: 16px; }
+.btn.rst.armed { color: var(--red); background: var(--red-soft); }
+.rst-opt { display: flex; align-items: center; gap: 8px; min-height: 40px; font-size: .92rem; color: var(--ink2); cursor: pointer; }
+.rst-opt input { width: 20px; height: 20px; accent-color: var(--red); flex: none; }
+.rst-list { padding-block: 4px; }
+.rst-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.rst-row + .rst-row { border-top: 1px solid var(--line); }
+.rst-row .t { flex: 1; min-width: 0; }
+.rst-row .t b { display: block; }
+.rst-row .t small { color: var(--mute); font-size: .85rem; }
+.rst-row .btn.rst { flex: none; min-width: 96px; justify-content: center; }
+.rst-row .btn.rst[disabled] { opacity: .45; }

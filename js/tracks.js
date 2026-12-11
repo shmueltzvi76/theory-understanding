@@ -11,7 +11,7 @@ import { annotate } from './deep.js';
 import { sayBtn } from './say.js';
 import { ENRICH, CALC, CALCS, SVG, enrichOrder } from './enrich.js';
 
-let X = null; // { routes, TAB_OF, view, how, runExam, buildExam, pool, deltaPool, lic, myExams, drawRoad, resumePlate, resumeExam, sg, topicSg, esc, plural, pct, shuffle }
+let X = null; // { routes, TAB_OF, view, how, runExam, buildExam, pool, deltaPool, lic, myExams, drawRoad, resumePlate, resumeExam, sg, topicSg, esc, plural, pct, shuffle, rstFoot }
 export function mountTracks(ctx) {
   X = ctx;
   Object.assign(ctx.routes, { examtrack, enrich });
@@ -155,7 +155,8 @@ function enrich(arg) {
       <span class="meter green"><i style="width:${X.pct(done / ids.length)}"></i></span></section>
     ${nodes ? `<div class="jr-map" id="enmap"><svg class="jr-svg" aria-hidden="true"></svg>${nodes}</div>` : `<p class="hint">${ic('trophy')} סיימת את כל תחנות ההעשרה.</p>`}
     ${doneRows.length ? `<details class="acq-fold"><summary>${ic('circle-check')}<span>כבר רכשת <b class="num">(${doneRows.length})</b></span>${ic('chevron-left', 'chev')}</summary><div class="acq-in"><div class="rows">${doneRows.join('')}</div></div></details>` : ''}
-    ${X.how('<p>בכל תחנה: כמה כרטיסים קצרים, מחשבון או איור, ו-3 שאלות לבדוק את עצמך.</p><p>שאלות הבדיקה נכתבו לאפליקציה, הן לא מהמאגר הרשמי. המספרים במחשבונים הם הערכה בקירוב.</p>')}`);
+    ${X.how('<p>בכל תחנה: כמה כרטיסים קצרים, מחשבון או איור, ו-3 שאלות לבדוק את עצמך.</p><p>שאלות הבדיקה נכתבו לאפליקציה, הן לא מהמאגר הרשמי. המספרים במחשבונים הם הערכה בקירוב.</p>')}
+    ${X.rstFoot?.('enrich') || ''}`);
   X.drawRoad(m.querySelector('#enmap'));
 }
 
