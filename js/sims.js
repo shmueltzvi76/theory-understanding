@@ -244,11 +244,11 @@ export const SIMS = {
         const dT = onBrakes * 1e6 / (brakeMass * 460) * 0.45; // 45% נשאר בבלמים (השאר מתפזר לאוויר)
         const fade = dT > 300, W = 280 * E / EMAX; // יחסי לגמרי (מקסימום: 40 ט' × 800 מ')
         const bar = (x, w, c, t) => `<rect x="${x}" y="8" width="${w}" height="26" fill="${c}"/><text x="${x + w / 2}" y="26" font-size="11" font-weight="700" text-anchor="middle" fill="#fff">${w > 60 ? t : ''}</text>`;
-        paint(el, `${f1(E)} מגה-ג'אול; ${f1(onBrakes)} על בלמי השירות`, bar(10, W * share, '#0B7F55', 'מנוע/מאט') + bar(10 + W * share, W * (1 - share), '#C8203A', 'בלמי שירות')
+        paint(el, `${f1(E)} מגה-ג'ול; ${f1(onBrakes)} על בלמי השירות`, bar(10, W * share, '#0B7F55', 'מנוע/מאט') + bar(10 + W * share, W * (1 - share), '#C8203A', 'בלמי שירות')
           + `<polygon points="${10 + W},36 ${6 + W},44 ${14 + W},44" fill="var(--ink)"/><text x="${Math.min(290, 18 + W)}" y="56" font-size="11" fill="var(--mute)" text-anchor="${W > 200 ? 'start' : 'end'}">${f0(E)} MJ · מתוך ${f0(EMAX)} MJ במקסימום</text>`);
         el.querySelector('#out').innerHTML = `<p>אנרגיה לפיזור: <b>${f1(E)} MJ</b> (≈ ${f1(E / 3.6)} קוט"ש). על בלמי השירות: <b>${f1(onBrakes)} MJ</b>.</p>
           <p class="${fade ? 'badt' : 'good'}">חימום משוער של הבלמים: <b>+${f0(dT)}°C</b> – ${fade ? 'טווח דעיכה: הבלמים מאבדים יעילות בדיוק כשצריך אותם.' : 'הבלמים נשארים זמינים לעצירה.'}</p>
-          <p class="hint">${segVal(el, 'mode') === 'N' ? 'בסרק אין בלימת מנוע בכלל – זה הסיבה שזה אסור.' : 'כלל אצבע: יורדים בהילוך שבו היית עולה. ובתמרור ירידה מסוכנת – חובה להפעיל מאט.'} החימום תלוי בעיקר בהפרש הגובה: בלמים של רכב כבד גדולים בהתאם.</p>`;
+          <p class="hint">${segVal(el, 'mode') === 'N' ? 'בסרק אין בלימת מנוע בכלל – זו הסיבה שזה אסור.' : 'כלל אצבע: יורדים בהילוך שבו היית עולה. ובתמרור ירידה מסוכנת – חובה להפעיל מאט.'} החימום תלוי בעיקר בהפרש הגובה: בלמים של רכב כבד גדולים בהתאם.</p>`;
       };
       wire(el, ['m', 'h', 'mode'], draw); draw();
     } },
@@ -357,7 +357,7 @@ export const SIMS = {
           ${a ? `<line x1="${fx}" y1="${fy}" x2="${ex}" y2="${ey}" stroke="#F2B705" stroke-width="3"/><circle cx="${ex}" cy="${ey}" r="4" fill="#F2B705"/>` : ''}
           <text x="150" y="226" font-size="11" text-anchor="middle" fill="#15202C">מבט-על · אבן השפה והמדרכה</text>`);
         el.querySelector('#out').innerHTML = !a ? '' : a === right
-          ? `<p class="good">נכון. ${d === 'down' ? 'הרכב יידרדר קדימה – הגלגל הקדמי יתקע באבן השפה. ובנוסף: בלם יד + הילוך אחורי.' : 'הרכב יידרדר אחורה – החלק האחורי של הגלגל הקדמי יישען על אבן השפה. ובנוסף: בלם יד + הילוך ראשון.'}</p>`
+          ? `<p class="good">נכון. ${d === 'down' ? 'הרכב יידרדר קדימה – הגלגל הקדמי ייתקע באבן השפה. ובנוסף: בלם יד + הילוך אחורי.' : 'הרכב יידרדר אחורה – החלק האחורי של הגלגל הקדמי יישען על אבן השפה. ובנוסף: בלם יד + הילוך ראשון.'}</p>`
           : `<p class="badt">${a === 'straight' ? 'גלגלים ישרים לא עוצרים כלום – הרכב יתגלגל לאורך הכביש.' : `אם הרכב יזוז ${d === 'down' ? 'קדימה' : 'אחורה'} – הגלגלים "יובילו" אותו ${a === 'road' ? 'אל תוך הכביש' : 'הרחק מהשפה, ולא ייתקעו בה'}.`} דמיין את הרכב מתחיל לזוז: לאן הגלגל צריך לפגוע?</p>`;
       };
       wire(el, ['dir', 'ans'], draw); draw();
@@ -419,7 +419,7 @@ export const SIMS = {
       };
       const check = () => {
         const sc = SC[i]; const ok = picked.every((c, k) => c === sc.order[k]);
-        if (!ok) { el.querySelector('#out').innerHTML = `<p class="badt">לא בסדר הזה. שאל את כל רכב: "מי מימיני? האם אני פונה שמאלה מול מישהו?"</p><p>${sc.why}</p>`; picked = []; return; }
+        if (!ok) { el.querySelector('#out').innerHTML = `<p class="badt">לא בסדר הזה. שאל לגבי כל רכב: "מי מימיני? האם אני פונה שמאלה מול מישהו?"</p><p>${sc.why}</p>`; picked = []; return; }
         if (picked.length === sc.cars.length) el.querySelector('#out').innerHTML = `<p class="good">נכון.</p><p>${sc.why}</p>`;
       };
       el.querySelector('#nx').onclick = () => { i = (i + 1) % SC.length; picked = []; el.querySelector('#out').innerHTML = ''; draw(); };

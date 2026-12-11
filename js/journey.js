@@ -171,7 +171,7 @@ export function buildJourney(pool, concepts = []) {
     const pair = [main, second].filter(Boolean).sort((a, b) => us.indexOf(a) - us.indexOf(b));
     // שני נושאים: "X וY" (ו החיבור צמודה); כשהשני לא מתחיל באות עברית רגילה – פסיק
     const names = pair.map(nameOf);
-    const title = names.length < 2 ? names[0] : /^[א-ת]/.test(names[1]) && !/^ו/.test(names[1]) && !names[1].includes(':') ? `${names[0]} ו${names[1]}` : `${names[0]}, ${names[1]}`;
+    const title = names.length < 2 ? names[0] : /^[א-ת]/.test(names[1]) && !/^ו/.test(names[1]) && !/[:,]| ו/.test(names[1]) ? `${names[0]} ו${names[1]}` : `${names[0]}, ${names[1]}`;
     const can1 = META[main.k]?.can, can2 = second && META[second.k]?.can;
     const can = can1 && can2 && (can1.length + can2.length) < 96 ? `${can1}, וגם ${can2}` : can1 || 'לענות בביטחון על שאלות התחנה';
     // כרטיסי כללים: הכללים הנפוצים בתחנה (k[0], ואם חסר – גם k[1])

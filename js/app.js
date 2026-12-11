@@ -1304,7 +1304,7 @@ function stepsHTML(open) {
     <ol class="steps">${planSteps().map(x => `<li class="${x.p >= 1 ? 'done' : ''}"><a href="${x.go}">${sg(x.p >= 1 ? 'green' : x.shape, x.p >= 1 ? 'check' : x.icon)}<span class="t"><b>${esc(x.t)}</b><small>${esc(x.d)}</small><span class="meter ${x.p >= 1 ? 'green' : ''}"><i style="width:${pct(x.p)}"></i></span></span></a></li>`).join('')}</ol>
     <h3>שגרת לימוד</h3>
     <div class="rows">
-      <div class="rowi">${sg('circle', 'timer')}<span class="t"><b>25 דקות, ואז 5 הפסקה</b><small>אחרי חצי שעה הריכוז יורד. האפליקציה תזכיר לך לעצור.</small></span></div>
+      <div class="rowi">${sg('circle', 'timer')}<span class="t"><b>25 דקות, ואז 5 דקות הפסקה</b><small>אחרי חצי שעה הריכוז יורד. האפליקציה תזכיר לך לעצור.</small></span></div>
       <div class="rowi">${sg('circle', 'refresh-cw')}<span class="t"><b>מתחילים בחזרות</b><small>לנסות להיזכר במה שלמדת אתמול עדיף על לקרוא שוב.</small></span></div>
       <div class="rowi">${sg('circle', 'brain')}<span class="t"><b>ערב לפני: מבחן אחד והטעויות שלו</b><small>בלי חומר חדש בלילה. בשינה הזיכרון נקבע.</small></span></div>
       <div class="rowi">${sg('circle', 'eye')}<span class="t"><b>במבחן: קודם המילה החשובה</b><small>מותר, חייב או אסור? איזה רכב, איזו דרך? רק אז התשובות.</small></span></div>
@@ -1796,7 +1796,7 @@ function settings(arg) {
       ${ns === 'denied' ? '<p class="hint">ההתראות נחסמו. כדי לאפשר: הגדרות הדפדפן ← הרשאות אתר ← התראות ← לאפשר לאתר הזה.</p>' : ''}
       ${ns === 'unsupported' ? '<p class="hint">במכשיר הזה אין התראות לאתרים. באייפון: התקן את האפליקציה למסך הבית (iOS 16.4 ומעלה) ופתח אותה משם. בכל מכשיר אפשר להשתמש בתזכורת ביומן למטה.</p>' : ''}
       ${ns === 'granted' ? `<div class="row"><button class="btn sm ghost" id="t-notif">${ic('bell')} שלח התראת בדיקה</button></div><p class="hint">${periodicSupported() ? 'תזכורת יומית ברקע פעילה כשהאפליקציה מותקנת (המערכת קובעת את השעה המדויקת).' : 'תזכורת יומית ברקע לא נתמכת בדפדפן הזה. השתמש בתזכורת ביומן.'}</p>` : ''}
-      <div class="tog"><span><b>תזכורת יומית ביומן</b><small>בשעה שתבחר, עובד בכל טלפון.</small></span><input type="time" id="rtime" value="${esc(st.remindAt || '20:30')}" aria-label="שעת תזכורת"></div>
+      <div class="tog"><span><b>תזכורת יומית ביומן</b><small>בשעה שתבחר, עובדת בכל טלפון.</small></span><input type="time" id="rtime" value="${esc(st.remindAt || '20:30')}" aria-label="שעת תזכורת"></div>
       <button class="btn wide ghost" id="ics-daily">${ic('calendar-days')} הוסף תזכורת יומית ליומן</button>
     </section>`)}
     ${sec('data', 'download', 'נתונים וגיבוי', `
@@ -1908,7 +1908,7 @@ function more() {
       row('#sims', 'circle', 'flask-conical', 'המחשות: משחקים עם הפיזיקה', got(simN, simT)),
       mv.length ? row('#parking', 'square', 'square-parking', 'חנייה ותמרון', usedK('parking')) : '',
       row('#hazard', 'tri', 'siren', 'לזהות סכנות בכביש', hz.length ? `${avg(hz.map(h => h.score)).toFixed(1)}/5` : ''),
-      row('#glossary', 'square', 'book-open', 'מילון מילים', got(glN, Object.keys(GLOSSARY).length)),
+      row('#glossary', 'square', 'book-open', 'מילון מונחים', got(glN, Object.keys(GLOSSARY).length)),
       row('#numbers', 'square', 'hash', 'מספרים שחשוב לזכור', got(numN, numP.length)),
       row('#acquired', 'green', 'circle-check', 'מה שכבר רכשת', acqN || ''),
     ])}
@@ -2109,7 +2109,7 @@ function examday() {
     <section class="panel countdown">${dl == null ? `<p>עוד לא קבעת תאריך מבחן.</p><a class="btn sm" href="#exammap">${ic('calendar-days')} קביעת תאריך</a>`
       : dl < 0 ? `<p><b>תאריך המבחן שקבעת כבר עבר.</b> נקבע מועד חדש?</p><a class="btn sm" href="#exammap">${ic('calendar-days')} עדכון תאריך</a>`
       : `<div class="cd">${dl === 0 ? `<span><b>המבחן היום.</b> בהצלחה!</span>` : `<b class="num">${dl}</b><span>${dl === 1 ? 'יום למבחן' : 'ימים למבחן'}</span>`}</div>
-      <p class="hint">סיכוי לעבור לפי מה שתרגלת: <b class="num">${pct(pp)}</b>. ${ex.length ? `${ex.length === 1 ? 'המבחן האחרון' : `${ex.length} המבחנים האחרונים`}: <bdi>${ex.map(e => nn(e.s)).join(', ')}</bdi>.` : 'עוד לא עשית מבחן מלא.'}</p>`}</section>
+      <p class="hint">${ex.length ? `סיכוי לעבור לפי מה שתרגלת: <b class="num">${pct(pp)}</b>. ` : ''}${ex.length ? `${ex.length === 1 ? 'המבחן האחרון' : `${ex.length} המבחנים האחרונים`}: <bdi>${ex.map(e => nn(e.s)).join(', ')}</bdi>.` : 'הסיכוי לעבור יוצג אחרי המבחן המלא הראשון.'}</p>`}</section>
 
     <h2>מה לוקחים${sayBtn('הקראת הרשימה', { target: '.checks' })}</h2>
     <div class="checks">${EXAM_CHECK.map((t, i) => `<label class="chk"><input type="checkbox" data-i="${i}" ${ck[i] ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}</div>
@@ -2132,7 +2132,7 @@ function examday() {
     <h2>בתוך המבחן${sayBtn('הקראת הטיפים', { target: '.ed-tips' })}</h2>
     <div class="rows ed-tips">
       <div class="rowi">${sg('circle', 'eye')}<span class="t"><b>הפועל והנסיבות קודם</b><small>רשאי / חייב / אסור, משקל, סוג דרך ושעה. רק אז התשובות.</small></span></div>
-      <div class="rowi">${sg('circle', 'flag')}<span class="t"><b>שאלה תקועה? סמן ודלג</b><small>40 דקות ל-30 שאלות: יותר מדקה לשאלה. חוזרים לסומנות בסוף.</small></span></div>
+      <div class="rowi">${sg('circle', 'flag')}<span class="t"><b>שאלה תקועה? סמן ודלג</b><small>40 דקות ל-30 שאלות: יותר מדקה לשאלה. חוזרים לשאלות המסומנות בסוף.</small></span></div>
       <div class="rowi">${sg('circle', 'refresh-cw')}<span class="t"><b>אל תחליף תשובה בלי סיבה</b><small>שינוי רק כשמצאת פרט שפספסת, לא בגלל תחושה.</small></span></div>
       <div class="rowi">${sg('circle', 'volume-2')}<span class="t"><b>אפשר לבקש הקראה</b><small>במבחן הממוחשב יש שמע. מי שזקוק לכך יכול לבקש מבחן בעל-פה עם אישור מתאים.</small></span></div>
     </div>
@@ -2544,7 +2544,7 @@ function glossary(want) {
   const rows = terms.map(([t, [d, ex]], i) => { const on = A.has(t);
     const h = `<div class="gl-row${on ? ' acq-on' : ''}" data-t="${esc(t)}" data-ord="${i}" data-home="gl" data-read>${sayBtn('הקראת ההסבר: ' + t, { tune: false })}<b>${esc(t)}</b><p>${esc(d)}</p>${ex ? `<p class="hint">${esc(ex)}</p>` : ''}${acqTog('g', t, on, t)}</div>`;
     if (on && t !== want) { done.push(h); return ''; } return h; }).join('');
-  const m = view(`<a href="#more" class="back">${ic('chevron-right')} עוד</a><h1>מילון מילים</h1>
+  const m = view(`<a href="#more" class="back">${ic('chevron-right')} עוד</a><h1>מילון מונחים</h1>
     <p class="sub">מילה עם קו מנוקד בכל מקום באפליקציה נפתחת בלחיצה. הבנת? סמן ${ic('circle-check', 'inl')} והיא עוברת לסוף.</p>
     <input type="search" id="gq" placeholder="חיפוש מונח…" aria-label="חיפוש מונח" class="search">
     <div class="rows" id="gl">${rows}</div>
