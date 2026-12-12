@@ -3,7 +3,7 @@ const KEY = 'teoria-understand.v1';
 const DAY = 86400000;
 const BOX_DAYS = [0, 0.02, 1, 3, 7, 16, 35]; // מודל Leitner הישן – רק להמרת נתונים קיימים
 
-const blank = () => ({ license: null, items: {}, mis: {}, log: [], beh: [], exams: [], hz: [], pretrip: {}, journal: { lessons: [], prior: 0, hasB: false, skills: {}, next: null, reflect: '' }, settings: { thinkFirst: false, confidence: true }, streak: { day: null, n: 0 }, journey: { by: {} }, learned: [], ui: {}, tracks: { ex: {}, en: {} }, weave: { used: [], seen: [], br: {}, rq: {} }, acq: { g: [], n: [], t: [] } });
+const blank = () => ({ license: null, items: {}, mis: {}, log: [], beh: [], exams: [], hz: [], pretrip: {}, journal: { lessons: [], prior: 0, hasB: false, skills: {}, next: null, reflect: '' }, settings: { thinkFirst: false, confidence: true }, streak: { day: null, n: 0 }, journey: { v: 2, by: {}, fast: {} }, learned: [], ui: {}, tracks: { ex: {}, en: {} }, weave: { used: [], seen: [], br: {}, rq: {} }, acq: { g: [], n: [], t: [] } });
 // השדות העליונים היחידים שהאפליקציה מכירה. כל מפתח אחר בגיבוי (כולל __proto__) לא מועתק
 const TOP = ['license', 'items', 'mis', 'log', 'beh', 'exams', 'hz', 'pretrip', 'journal', 'settings', 'streak', 'profile', 'plan', 'journey', 'learned', 'ui', 'tracks', 'weave', 'acq'];
 // הגנה מפני נתונים חלקיים/ישנים/מיובאים: כל שדה במבנה הנכון
@@ -33,6 +33,7 @@ const DATE = { test: v => /^\d{4}-\d{2}-\d{2}$/.test(v) && realDay(v) }, DTL = {
 const QID = /^e?\d{1,6}$/; // מזהה שאלה: מספר במאגר, או e+מספר בשאלון A3
 const SAFE = k => k !== '__proto__' && k !== 'constructor' && k !== 'prototype';
 const SCALES = ['1', '1.12', '1.25'], GOALS = [15, 30, 50, 80, 120];
+export const LEVELS = ['zero', 'some', 'prior', 'test']; // שאלת הרמה: מאפס, קצת ידע, רישיון אחר/למד בעבר, בדיקה
 export const NOTE_MODES = ['always', 'practice', 'auto'], THEMES = ['auto', 'day', 'dark', 'night', 'car'];
 const ents = v => plainObj(v) ? Object.entries(v).filter(([k]) => SAFE(k)) : [];
 function pick(src, spec) { const out = {}; for (const [k, f] of Object.entries(spec)) { const v = f(plainObj(src) && Object.hasOwn(src, k) ? src[k] : undefined); if (v !== undefined) out[k] = v; } return out; }
@@ -65,15 +66,27 @@ function sanitizeTyped(o) {
   // מסלול הלמידה: התקדמות בתחנות ובבחנים, לכל רישיון בנפרד. מזהים בלבד, בלי טקסט חופשי
   const ids = v => Array.isArray(v) ? [...new Set(v.filter(x => typeof x === 'string' && QID.test(x)))].slice(0, 400) : [];
   const J0 = o.journey;
-  o.journey = { by: {} };
+  // v: גרסת סדר התחנות (js/journey.js JOURNEY_V). חסר = נתונים מהמסלול הקודם, שהאפליקציה ממירה לפי מזהה שאלה
+  // lvl: תשובת שאלת הרמה. fast[רישיון]: המסלול המהיר – st כמו במסלול המלא, on = נבחר, pl = ציון בדיקת הרמה (%)
+  o.journey = { by: {}, fast: {} };
+  if (int(J0.v, 0, 1, 99)) o.journey.v = J0.v;
   if (fin(J0.intro) !== undefined) o.journey.intro = fin(J0.intro);
-  for (const [lic, v] of ents(J0.by).filter(([k, v]) => ID.test(k) && plainObj(v)).slice(0, 16)) {
-    const st = {}, cp = {};
-    for (const [n, r] of ents(v.st)) if (/^\d{1,2}$/.test(n) && plainObj(r)) {
+  if (LEVELS.includes(J0.lvl)) o.journey.lvl = J0.lvl;
+  const stOf = src => {
+    const st = {};
+    for (const [n, r] of ents(src)) if (/^\d{1,2}$/.test(n) && plainObj(r)) {
       const a = ids(r.a), w = ids(r.w).filter(x => a.includes(x)), m = ids(r.m).filter(x => a.includes(x));
       const x = ids(r.x).filter(id => !a.includes(id)).slice(0, 60); // שאלות העברה לתיקון (מחוץ לתחנה)
       st[n] = { a, w, m, ...(x.length ? { x } : {}), ...(fin(r.d) !== undefined ? { d: fin(r.d) } : {}) };
     }
+    return st;
+  };
+  for (const [lic, v] of ents(J0.fast).filter(([k, v]) => ID.test(k) && plainObj(v)).slice(0, 16)) {
+    const pl = int(v.pl, undefined, 0, 100);
+    o.journey.fast[lic] = { st: stOf(v.st), ...(v.on === 1 ? { on: 1 } : {}), ...(pl !== undefined ? { pl } : {}) };
+  }
+  for (const [lic, v] of ents(J0.by).filter(([k, v]) => ID.test(k) && plainObj(v)).slice(0, 16)) {
+    const st = stOf(v.st), cp = {};
     for (const [k, r] of ents(v.cp)) if (/^w\d$/.test(k) && plainObj(r)) {
       const e = pick(r, { s: x => int(x, undefined, 0, 30), n: x => int(x, undefined, 1, 30), b: x => int(x, undefined, 0, 30), t: x => fin(x) });
       if ('s' in e && 'n' in e && 't' in e && e.s <= e.n) cp[k] = { ...e, b: Math.min(e.n, Math.max(e.b ?? 0, e.s)) };
@@ -261,7 +274,10 @@ export function save() {
 export function reset({ withJournal = false } = {}) {
   const b = blank(), keep = withJournal ? {} : pick(S.plan, { date: v => str(v, 10, DATE), check: v => plainObj(v) ? v : undefined });
   for (const k of ['items', 'mis', 'log', 'beh', 'exams', 'hz', 'pretrip', 'streak', 'learned', 'tracks', 'weave', 'acq']) S[k] = b[k];
-  S.journey = { by: {}, ...(S.journey?.intro ? { intro: S.journey.intro } : {}) };
+  // המסלול: ההתקדמות בשני המסלולים מתאפסת. נשמרים: גרסת הסדר, ההכוונה, תשובת שאלת הרמה, והמסלול שנבחר (מלא/מהיר) לכל רישיון
+  const J = S.journey || {}, fast = {};
+  for (const [lic, f] of Object.entries(J.fast || {})) if (f?.on === 1) fast[lic] = { st: {}, on: 1 };
+  S.journey = { v: J.v ?? 2, by: {}, fast, ...(J.intro ? { intro: J.intro } : {}), ...(J.lvl ? { lvl: J.lvl } : {}) };
   S.plan = keep;
   if (S.ui) delete S.ui.noteGone; // "מעכשיו בלי הערות" נקבע לפי מספר המבחנים, שהתאפס
   if (withJournal) { S.journal = b.journal; if (S.profile) { delete S.profile.name; delete S.profile.goal; } }

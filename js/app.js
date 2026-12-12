@@ -14,7 +14,8 @@ import { sayBtn, tuneBtn, autoSay, mountTtsSettings } from './say.js';
 import { exportBackup, readBackup } from './backup.js';
 import { roadtestFor } from './roadtest.js';
 import { sectionsFor, walkSVG, variantOf, airDefault } from './pretrip.js';
-import { buildJourney, stationStatus, PART } from './journey.js';
+import { buildJourney, buildFast, migrateStations, stationStatus, PART, JOURNEY_V } from './journey.js';
+import { scores as diffScores } from './difficulty.js';
 import { mountTracks, trackExamOpts } from './tracks.js';
 import { fine, installSlot, shareAppBtns } from './grow.js';
 import { TOOLS, TOOL_ROUTES, toolOfRoute, toolOk, toolForConcept, stationTools, pickBreak, buildGame, spacedOrder } from './weave.js';
@@ -77,9 +78,11 @@ const routes = { home, practice, exam, learn, concept, lab, sims, sim, settings,
 // איזו לשונית מסומנת לכל מסך. ארבע לשוניות: בית, המסלול, מבחנים, עוד. כל מסך שלא מופיע כאן – תחת "עוד"
 const TAB_OF = { home: 'home', onboarding: 'home', start: 'home', map: 'map', station: 'map', exammap: 'exammap', exam: 'exammap', examtrack: 'exammap', eve: 'exammap', plan: 'exammap' };
 function go(h) { if (location.hash === h) route(); else location.hash = h; }
+// המסלול הפעיל במסכי המסלול: מלא או מהיר. נקבע בכל ניווט לפי הכתובת (#station/fN = מהיר), אחרת לפי מה שהלומד בחר
+let TK = 'full';
 function route() {
   if (cleanup) { try { cleanup(); } catch {} cleanup = null; }
-  stopSpeech(); document.querySelector('dialog[open]')?.close(); flowRet = null;
+  stopSpeech(); document.querySelector('dialog[open]')?.close(); flowRet = null; TK = trackOfHash();
   if (!lic() && !location.hash.startsWith('#onboarding')) { state.license = null; return go('#onboarding'); }
   const [name, ...rest] = location.hash.slice(1).split('/');
   let arg; if (rest.length) { arg = rest.join('/'); try { arg = decodeURIComponent(arg); } catch {} }
@@ -207,31 +210,129 @@ function homeCard(o) {
   const bar = `<span class="meter green hc-bar" aria-hidden="true"><i style="width:${pct(o.open ? s.progress : o.done / j.S)}"></i></span>`;
   const go = o.open ? (s.phase === 'fix' ? 'לתקן את הטעויות' : 'להמשיך את התחנה') : 'להתחיל את התחנה';
   const kick = o.open ? (s.phase === 'fix' ? `סבב תיקון: ${plural(s.wrong, 'שאלה אחת', 'שאלות')}` : 'באמצע') : 'התחנה הבאה';
-  return `<section class="jr-home road-hero" aria-label="המסלול שלך"><a class="hcard jr-plate" href="#station/${n}">
+  return `<section class="jr-home road-hero" aria-label="המסלול שלך"><a class="hcard jr-plate" href="${stHref(n)}">
     <span class="hc-kick">${due ? `${ic('refresh-cw')} ברוך שובך · ${plural(due, 'חזרה אחת מחכה', 'חזרות מחכות')}` : `${ic(o.open ? 'play' : 'milestone')} ${kick}`}</span>
     <b class="hc-t">${esc(cur.st.title)}</b>
-    <span class="hc-n">תחנה ${n} מתוך ${j.S} · ${s.phase === 'fix' ? stEst(s) : partEst(s)}</span>${bar}
+    <span class="hc-n">${j.fast ? 'המסלול המהיר · ' : ''}תחנה ${n} מתוך ${j.S} · ${s.phase === 'fix' ? stEst(s) : partEst(s)}</span>${bar}
     <span class="btn hc-go">${ic('play')} ${go}</span></a></section>`;
 }
-// ההתקדמות שלך בקטן: פס לכל נושא, שורת מבחנים ושורת עידוד. אותן פונקציות כמו ב-#me (topicProgress, poolLog, myExams)
+// ההתקדמות שלך בקטן: מד מוכנות, רצף ושבוע, טבעת לכל נושא, הישג אחרון ואבן הדרך הקרובה, שורת מבחנים.
+// אותן פונקציות כמו ב-#me (topicProgress, readiness, recentWin, heatDays/poolLog, myExams), כדי שהמספרים יהיו זהים
 function homeProgress() {
-  const P = pool(), rows = topicProgress(P), ex = myExams(), wk = poolLog(P).filter(e => Date.now() - e.t < 7 * 864e5).length;
-  const best = ex.length ? Math.max(...ex.map(e => nn(e.s))) : 0;
-  const bar = r => `<a class="hp-row" href="${r.href}"><span class="hp-t">${esc(r.title)}</span><span class="meter green"><i style="width:${pct(r.ms)}"></i></span><span class="hp-n num"><bdi>${r.known}/${r.n}</bdi> · ${pct(r.ms)}</span></a>`;
-  const cheer = wk ? `השבוע ענית על ${plural(wk, 'שאלה אחת', 'שאלות')}. ${wk >= 100 ? 'קצב מעולה!' : wk >= 30 ? 'יפה, ממשיכים!' : 'כל שאלה מקרבת לרישיון.'}`
-    : rows.some(r => r.ms > 0) ? 'כבר יש לך התקדמות. עוד חלק אחד היום?' : 'כאן תראה איך אתה מתקדם, נושא אחרי נושא.';
-  return `<section class="panel hprog" aria-labelledby="hp-h"><div class="hp-top"><h2 id="hp-h" class="h3">${ic('trending-up')} ההתקדמות שלך</h2><a class="hp-all" href="#me">לכל הנתונים ${ic('chevron-left')}</a></div>
-    <p class="hp-cheer">${cheer}</p>
-    <div class="hp-rows">${rows.map(bar).join('')}</div>
-    <a class="hp-ex" href="#exam">${ic('flag')}<span>${ex.length ? `מבחנים מלאים: שיא <b class="num"><bdi>${best}/30</bdi></b> · אחרונים ${ex.slice(-3).map(e => `<span class="xd ${nn(e.s) >= 26 ? 'ok' : 'no'} num" title="${nn(e.s) >= 26 ? 'עבר' : 'לא עבר'}">${nn(e.s)}</span>`).join('')}` : 'מבחנים מלאים: עוד לא נבחנת'}</span></a>
-    <p class="hint hp-note">המספר: שאלות שאתה כבר יודע מתוך הנושא. האחוז: השליטה בנושא.</p></section>`;
+  const P = pool(), rows = topicProgress(P), ex = myExams(), R = readiness(P), win = recentWin(P), fresh = !rows.some(r => r.ms > 0);
+  const best = ex.length ? Math.max(...ex.map(e => nn(e.s))) : 0, ez = easyTopic(rows);
+  const near = rows.filter(r => r.ms > 0 && r.next).sort((a, b) => a.next.need - b.next.need)[0];
+  const top = `<div class="hp-top"><h2 id="hp-h" class="h3">${ic('trending-up')} ההתקדמות שלך</h2><a class="hp-all" href="#me">לכל הנתונים ${ic('chevron-left')}</a></div>`;
+  const exLine = `<a class="hp-ex" href="#exam">${ic('flag')}<span>${ex.length ? `מבחנים מלאים: שיא <b class="num"><bdi>${best}/30</bdi></b> · אחרונים ${ex.slice(-3).map(e => `<span class="xd ${nn(e.s) >= 26 ? 'ok' : 'no'} num" title="${nn(e.s) >= 26 ? 'עבר' : 'לא עבר'}">${nn(e.s)}</span>`).join('')}` : 'מבחנים מלאים: עוד לא נבחנת'}</span></a>`;
+  const rings = `<div class="mv-rings">${rows.map(r => `<a class="mv-ra tc-${r.t}" href="${r.ms > 0 ? r.href : r.href + '*5'}" aria-label="${esc(r.title)}: ${r.ms > 0 ? pctTxt(r) + ' שליטה' : 'עוד לא התחלת'}">${ringBox(r, 46)}<span class="mv-rl">${esc(r.title)}</span></a>`).join('')}</div>`;
+  if (fresh) return `<section class="panel hprog mv fresh" aria-labelledby="hp-h">${top}
+    <p class="hp-cheer">${rows.length} נושאים מחכים לך. כל תשובה נכונה ממלאת את הטבעת של הנושא.</p>
+    ${ez ? `<a class="btn wide mv-start tc-${ez.t}" href="${ez.href}*5">${ic('play')}<span>מתחילים! 5 שאלות ראשונות ${inTopic(ez)}</span>${ic('chevron-left')}</a>` : ''}
+    ${rings}${exLine}</section>`;
+  return `<section class="panel hprog mv" aria-labelledby="hp-h">${top}
+    <a class="mv-ready" href="#me">${fuelGauge(R.r)}<span class="mv-rt"><small>מוכנות למבחן</small><b><span class="num">${pct(R.r)}</span> · ${R.label}</b><small>${R.ex.length ? `ידע במאגר ${pct(R.K)} + ${plural(R.ex.length, 'המבחן האחרון', 'המבחנים האחרונים')}` : 'לפי הידע בנושאים. מבחן מלא ישלים את התמונה.'}</small></span></a>
+    ${weekRow(P)}${rings}
+    ${win ? `<p class="mv-win">${ic('sparkles')}<span>${win.when} ענית נכון על ${plural(win.n, 'שאלה חדשה אחת', 'שאלות חדשות')}</span></p>` : ''}
+    ${near ? `<a class="mv-next tc-${near.t}" href="${near.href}*${Math.min(15, near.next.need)}">${ic('milestone')}<span>${near.next.nt} ${inTopic(near)}</span>${ic('chevron-left')}</a>` : ''}
+    ${exLine}</section>`;
 }
-// התקדמות לפי נושא (בבית וב-#me): known = שאלות שאתה כבר יודע (כמו ב"מה שכבר רכשת"), ms = שליטה (masteryOf)
+// אבני דרך לכל נושא (באחוזי שליטה). need: בערך כמה תשובות נכונות חסרות – שאלה חדשה שנענתה נכון מוסיפה חצי שאלה לשליטה (masteryOf)
+const MILES = [10, 25, 50, 75, 90], EARLY = [5, 15, 30];
+// התקדמות לפי נושא (בבית וב-#me): known = שאלות שאתה כבר יודע (כמו ב"מה שכבר רכשת"), ms = שליטה (masteryOf), pc = האחוז המוצג
 function topicProgress(P = pool()) {
-  const row = (title, qs, href) => ({ title, n: qs.length, known: qs.filter(q => isMastered(q.id)).length, ms: masteryOf(qs), href });
+  const row = (title, qs, href) => {
+    // קודם אבני דרך מוחלטות (5/15/30 שאלות שענית עליהן נכון לאחרונה), ואז האחוזים. need בתשובות; lbl/nt – אותו נוסח בבית וב-#me
+    const ms = masteryOf(qs), pc = Math.round(ms * 100), m = MILES.find(x => x > pc);
+    const ok = qs.filter(q => (state.items[q.id]?.box || 0) >= 2).length, early = EARLY.filter(x => x <= qs.length / 2), ea = early.find(x => x > ok);
+    const next = ea ? { m: ea, abs: 1, lbl: `${ea} שאלות ראשונות`, need: ea - ok } : m ? { m, lbl: `${m}%`, need: Math.max(1, Math.ceil(((m - 0.5) / 100 - ms) * qs.length / 0.5)) } : null;
+    if (next) next.nt = `עוד ${plural(next.need, next.abs ? 'תשובה אחת' : 'תשובה נכונה אחת', next.abs ? 'תשובות' : 'תשובות נכונות')} ל-${next.lbl}`;
+    const marks = [...early.map(x => ({ l: String(x), on: ok >= x, nx: !!next?.abs && next.m === x, a: 1 })), ...MILES.map(x => ({ l: x + '%', on: x <= pc, nx: !next?.abs && next?.m === x }))];
+    return { title, n: qs.length, known: qs.filter(q => isMastered(q.id)).length, ms, pc, ok, href, marks, got: marks.filter(x => x.on).map(x => x.l), next };
+  };
   const rows = Object.keys(TOPICS).filter(t => P.some(q => q.t === t)).map(t => ({ t, ...row(TOPICS[t].title, P.filter(q => q.t === t), `#practice/topic:${t}`) }));
   const D = deltaPool(); if (D.length) rows.push({ t: 'delta', ...row(`ייחודי ל-${lic().id}`, D, '#practice/delta') });
   return rows;
+}
+const pctTxt = r => (r.ms > 0 && !r.pc ? '<1' : r.pc) + '%';
+const inTopic = r => r.t === 'delta' ? `בשאלות הייחודיות ל-${lic().id}` : 'ב' + r.title;
+// הנושא הכי קל להתחלה (תמרורים: חזותי וקצר), לפי מה שקיים במאגר
+const easyTopic = rows => ['signs', 'ebike', 'vehicle', 'safety', 'law', 'delta'].map(t => rows.find(r => r.t === t)).find(Boolean) || rows[0];
+// מוכנות למבחן: הערכה, לא הבטחה. ידע = שליטה בכל המאגר (יורדת כששוכחים), 70% שליטה = מלא.
+// מבחנים = 3 המבחנים המלאים האחרונים (27/30 = מלא; ציון נמוך נענש בחדות). בלי מבחן מלא המדד נעצר ב-60%
+function readiness(P = pool()) {
+  const K = masteryOf(P), ex = myExams().slice(-3), k = Math.min(1, K / 0.7);
+  const E = ex.length ? avg(ex.map(e => Math.min(1, nn(e.s) / 27) ** 3)) : null;
+  const r = E == null ? 0.6 * k : 0.5 * k + 0.5 * E, passed = ex.filter(e => nn(e.s) >= 26).length;
+  const label = r >= 0.85 && passed >= 2 ? 'מוכן למבחן' : r >= 0.65 ? 'כמעט שם' : r >= 0.4 ? 'באמצע הדרך' : r >= 0.15 ? 'צובר קילומטרים' : r > 0 ? 'יצאת לדרך' : 'רגע לפני ההתנעה';
+  return { r, K, ex, passed, label, avgS: ex.length ? avg(ex.map(e => nn(e.s))) : null };
+}
+// הישג אחרון: שאלות שענית עליהן נכון בפעם הראשונה, היום או אתמול
+function recentWin(P = pool()) {
+  const first = new Map(); for (const e of poolLog(P)) if (e.ok && !first.has(String(e.id))) first.set(String(e.id), e.t);
+  const d = new Date(), k0 = dayKey(d); d.setDate(d.getDate() - 1); const k1 = dayKey(d);
+  let a = 0, b = 0; for (const t of first.values()) { const k = dayKey(t); if (k === k0) a++; else if (k === k1) b++; }
+  return a ? { n: a, when: 'היום' } : b ? { n: b, when: 'אתמול' } : null;
+}
+// רצף + 7 הימים האחרונים כ"קווי הפרדה" בכביש (דולק = יום שלמדת) + כמה ענית השבוע
+function weekRow(P = pool(), big = false) {
+  const days = heatDays(poolLog(P), 7), wk = days.reduce((a, x) => a + x.n, 0), act = days.filter(x => x.n).length, st = streakNow(), DOW = 'אבגדהוש';
+  return `<div class="mv-week${big ? ' big' : ''}"><span class="mv-streak${st ? ' on' : ''}">${ic('flame')}${st ? `<b class="num">${st}</b><small>${st === 1 ? 'יום ברצף' : 'ימים ברצף'}</small>` : '<small>היום מתחילים רצף</small>'}</span>
+    <span class="mv-road" role="img" aria-label="ימי לימוד בשבוע האחרון: ${act} מתוך 7">${days.map((x, i) => `<i class="${x.n ? 'on' : ''}${i === 6 ? ' today' : ''}">${big ? `<small>${DOW[x.dow]}</small>` : ''}</i>`).join('')}</span>
+    <span class="mv-wk">${wk ? `השבוע ענית על ${plural(wk, 'שאלה אחת', 'שאלות')}` : 'השבוע עוד לא ענית'}</span></div>`;
+}
+// טבעת לנושא: ציור בצבע התמרור של הנושא, האחוז במרכז (או "להתחיל"), ותג קטן כשעברת אבן דרך
+function ringSvg(p, size) {
+  const sw = size > 50 ? 6 : 5, c0 = size / 2, rr = (size - sw) / 2, L = 2 * Math.PI * rr;
+  return `<svg class="mv-ring" viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle class="trk" cx="${c0}" cy="${c0}" r="${rr}" stroke-width="${sw}"/>${p > 0 ? `<circle class="val" cx="${c0}" cy="${c0}" r="${rr}" stroke-width="${sw}" stroke-dasharray="${(L * Math.max(p, 0.03)).toFixed(1)} ${L.toFixed(1)}" transform="rotate(-90 ${c0} ${c0})"/>` : ''}</svg>`;
+}
+const ringBox = (r, size) => `<span class="mv-rb" style="--sz:${size}px">${ringSvg(r.ms, size)}<span class="mv-rc">${r.ms > 0 ? `<b class="num" dir="ltr">${pctTxt(r)}</b>` : ic('play')}</span>${r.got.length ? `<span class="mv-medal" title="אבן דרך: ${r.got[r.got.length - 1]}">${ic('badge-check')}</span>` : ''}</span>`;
+// מד דלק: חצי עיגול E→F עם מחוג
+function fuelGauge(r) {
+  const v = Math.max(0, Math.min(1, r)), th = Math.PI * (1 - v), R = 46, cx = 60, cy = 58, X = (a, q) => (cx + q * Math.cos(a)).toFixed(1), Y = (a, q) => (cy - q * Math.sin(a)).toFixed(1);
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map(t => { const a = Math.PI * (1 - t); return `<line class="tk" x1="${X(a, R - 9)}" y1="${Y(a, R - 9)}" x2="${X(a, R - 14)}" y2="${Y(a, R - 14)}"/>`; }).join('');
+  return `<svg class="mv-gauge ${v >= 0.7 ? 'hi' : v >= 0.35 ? 'mid' : 'lo'}" viewBox="0 0 120 66" aria-hidden="true"><path class="trk" d="M ${cx - R} ${cy} A ${R} ${R} 0 0 1 ${cx + R} ${cy}"/>${v > 0.004 ? `<path class="val" d="M ${cx - R} ${cy} A ${R} ${R} 0 0 1 ${X(th, R)} ${Y(th, R)}"/>` : ''}${ticks}
+    <text class="ef" x="${cx - R}" y="${cy + 8}" text-anchor="middle">E</text><text class="ef" x="${cx + R}" y="${cy + 8}" text-anchor="middle">F</text>
+    <line class="ndl" x1="${cx}" y1="${cy}" x2="${X(th, R - 12)}" y2="${Y(th, R - 12)}"/><circle class="hub" cx="${cx}" cy="${cy}" r="5"/></svg>`;
+}
+// #me: הגרסה המלאה – מד מוכנות עם הפירוק, רצף ושבוע, הישג אחרון, ושורה לכל נושא עם טבעת, אבן הדרך הבאה ותגים.
+// ⋯ או לחיצה ארוכה על נושא: "אפס נושא זה" (אותו מנגנון אישור בשתי לחיצות כמו כל האיפוסים)
+function meProgress(P, rows) {
+  const R = readiness(P), win = recentWin(P);
+  const row = r => { const has = topicHas(r.t);
+    return `<div class="mv-trow tc-${r.t}" data-topic="${r.t}">
+    <a class="mv-tl" href="${r.ms > 0 ? r.href : r.href + '*5'}">${ringBox(r, 56)}<span class="t"><b>${esc(r.title)}</b><small>${r.known ? `<bdi>${r.known}/${r.n}</bdi> שאלות שאתה כבר יודע` : `${r.n} שאלות בנושא`}</small>
+      <span class="mv-nx">${r.ms > 0 ? (r.next ? `${ic('milestone')} ${r.next.nt}` : `${ic('trophy')} כל אבני הדרך. עכשיו שומרים על זה בחזרות.`) : `${ic('play')} מתחילים! 5 שאלות ראשונות`}</span>
+      ${r.ms > 0 ? `<span class="mv-badges" aria-label="אבני דרך: ${r.got.length ? r.got.join(', ') : 'עוד אין'}">${r.marks.filter(x => r.next?.abs ? x.a : !x.a).map(x => `<i class="${x.on ? 'on' : x.nx ? 'nx' : ''}${x.a ? ' ab' : ''}"${x.a ? ` title="${x.l} שאלות ראשונות"` : ''}>${x.on ? ic('check') : ''}${x.l}</i>`).join('')}</span>` : ''}</span></a>
+    <button type="button" class="mv-more" aria-label="אפשרויות: ${esc(r.title)}" aria-expanded="false" aria-controls="mvm-${r.t}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+    <div class="mv-menu rst-box" id="mvm-${r.t}" hidden><b>${esc(r.title)}: להתחיל מחדש?</b><small>${has ? `נמחקים החזרות, התשובות וסימוני הטעויות של ${r.n} השאלות בנושא. ההתקדמות בתחנות נשארת.` : 'אין כאן עדיין נתונים לאפס.'}</small>
+      <label class="rst-opt"><input type="checkbox" data-reset-opt${has ? '' : ' disabled'}> גם את ההתקדמות בתחנות של שאלות אלו</label>
+      <button class="btn sm ghost rst" type="button" data-reset="topic:${r.t}"${has ? '' : ' disabled'}>${ic('rotate-ccw')}<span>אפס נושא זה</span></button></div></div>`; };
+  const ez = easyTopic(rows), fresh = !rows.some(r => r.ms > 0) && !R.ex.length;
+  return `<h2>מוכנות למבחן</h2>
+    <section class="panel mv mv-me${fresh ? ' fresh' : ''}"><div class="mv-ready big">${fuelGauge(R.r)}<span class="mv-rt"><small>מוכנות למבחן</small>${fresh ? '<b>המיכל מחכה לדלק</b><small>כל תשובה נכונה ממלאת אותו, ומבחן מלא משלים את התמונה.</small>' : `<b><span class="num">${pct(R.r)}</span> · ${R.label}</b>`}</span></div>
+      ${fresh ? (ez ? `<a class="btn wide mv-start" href="${ez.href}*5">${ic('play')}<span>מתחילים! 5 שאלות ראשונות ${inTopic(ez)}</span>${ic('chevron-left')}</a>` : '') : `<div class="mv-parts"><div><small>ידע במאגר</small><b class="num">${pct(R.K)}</b><span>כמה מהשאלות אתה זוכר היום. מה שנשכח – יורד.</span></div>
+        <div><small>מבחנים מלאים</small><b class="num">${R.ex.length ? `<bdi>${R.avgS.toFixed(1).replace(/\.0$/, '')}/30</bdi>` : '—'}</b><span>${R.ex.length ? `ממוצע ${plural(R.ex.length, 'המבחן האחרון', 'המבחנים האחרונים')} · ${R.passed ? `עברת ${R.passed}` : 'עוד לא עברת'}` : 'עוד לא. בלי מבחן מלא המדד נעצר ב-60%.'}</span></div></div>`}
+      ${weekRow(P, true)}
+      ${win ? `<p class="mv-win">${ic('sparkles')}<span>${win.when} ענית נכון על ${plural(win.n, 'שאלה חדשה אחת', 'שאלות חדשות')}</span></p>` : ''}
+      <p class="hint mv-honest">זו הערכה, לא הבטחה. כדי לעבור צריך 26 מתוך 30, ולכן "מוכן למבחן" מופיע רק אחרי שעברת לפחות 2 מ-3 המבחנים המלאים האחרונים.</p></section>
+    <h2>שליטה לפי נושא</h2>
+    <p class="hint">לחיצה על נושא: תרגול רק שלו. ⋯ או לחיצה ארוכה: איפוס הנושא.</p>
+    <div class="mv-topics">${rows.map(row).join('')}</div>`;
+}
+function bindTopicMenus(m) {
+  const setOpen = (row, show) => { const mn = row.querySelector('.mv-menu'); mn.hidden = !show; row.querySelector('.mv-more').setAttribute('aria-expanded', String(show)); row.classList.toggle('open', show); };
+  const open = (row, only) => { const show = only || row.querySelector('.mv-menu').hidden; m.querySelectorAll('.mv-trow.open').forEach(x => x !== row && setOpen(x, false)); setOpen(row, show); };
+  m.querySelectorAll('.mv-trow').forEach(row => {
+    const a = row.querySelector('.mv-tl'); let tm = 0, long = false, sx = 0, sy = 0;
+    row.querySelector('.mv-more').onclick = () => open(row);
+    const stop = () => clearTimeout(tm);
+    a.addEventListener('pointerdown', e => { if (e.button) return; long = false; sx = e.clientX; sy = e.clientY; stop(); tm = setTimeout(() => { long = true; open(row, true); navigator.vibrate?.(15); }, 550); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => a.addEventListener(ev, stop));
+    a.addEventListener('pointermove', e => { if (Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) > 10) stop(); });
+    a.addEventListener('contextmenu', e => { e.preventDefault(); stop(); long = true; open(row, true); });
+    a.addEventListener('click', e => { if (long) { e.preventDefault(); long = false; } });
+  });
+  m.addEventListener('keydown', e => { const row = e.key === 'Escape' && e.target.closest?.('.mv-trow.open'); if (row) { setOpen(row, false); row.querySelector('.mv-more').focus(); } });
 }
 // יומן התשובות של המאגר הנוכחי (הבסיס לכל ספירת תשובות)
 const poolLog = P => { const ids = new Set(P.map(q => q.id)); return state.log.filter(e => ids.has(e.id)); };
@@ -459,7 +560,7 @@ function getPend(href) {
 function hereRet() {
   if (flowRet) return flowRet;
   const [nm, a] = location.hash.slice(1).split('/');
-  if (nm === 'station' && a) return { href: `#station/${parseInt(a, 10)}`, label: `חזרה לתחנה ${parseInt(a, 10)}` };
+  if (nm === 'station' && a) { const n = parseInt(a.replace(/^f/, ''), 10); return { href: stHref(n), label: `חזרה לתחנה ${n}` }; }
   if (nm === 'rule' && a) return { href: `#rule/${a}`, label: 'חזרה למסלול הכללים' };
   return { href: location.hash || '#home', label: 'חזרה' };
 }
@@ -525,16 +626,16 @@ function toolHref(t, st) {
 // ---------- כלים לתחנה + הפסקה פעילה בגבול חלק
 const ST_TOOLS = new Map();
 function stationToolsOf(st) {
-  const k = state.license + ':' + st.n;
+  const k = bk() + ':' + st.n;
   if (!ST_TOOLS.has(k)) ST_TOOLS.set(k, stationTools(st, st.ids.map(qById).filter(Boolean), wctx()));
   return ST_TOOLS.get(k);
 }
 function breakCard(n, k) {
   const st = journey().stations[n - 1]; if (!st) return '';
   // W.br[key]: '<כלי>+' נוסה · '<כלי>-' דולג · '<כלי>?' הוצע (בלי תגובה) – לא יוצע שוב בחלק הבא של התחנה
-  const W = wst(), key = `${state.license}:${n}:${k}`, dec = W.br[key];
+  const W = wst(), key = `${bk()}:${n}:${k}`, dec = W.br[key];
   if (dec && !dec.endsWith('?')) { const T = dec.endsWith('+') && TOOLS[dec.slice(0, -1)]; return T ? `<p class="brk-done">${ic('check')}<span>הפסקה פעילה: ${esc(T.t)}. עכשיו ממשיכים.</span></p>` : ''; }
-  const here = Object.entries(W.br).filter(([x]) => x !== key && x.startsWith(`${state.license}:${n}:`)).map(([, v]) => v.slice(0, -1));
+  const here = Object.entries(W.br).filter(([x]) => x !== key && x.startsWith(`${bk()}:${n}:`)).map(([, v]) => v.slice(0, -1));
   const t = dec && TOOLS[dec.slice(0, -1)] ? dec.slice(0, -1) : pickBreak(stationToolsOf(st), W.used, here); if (!t) return '';
   const T = TOOLS[t], first = !W.seen.includes(t), ctx = wctx();
   if (first) W.seen.push(t);
@@ -548,7 +649,7 @@ function breakCard(n, k) {
     <p class="brk-l">${esc(T.what)} ${esc(why)}</p>
     <p class="brk-l brk-how">${ic('play')}<span><b>איך:</b> ${esc(T.how)}</span></p>
     ${first ? `<p class="hint brk-first">${ic('info')} תמיד אפשר לפתוח את זה גם מ"עוד".</p>` : ''}
-    <div class="brk-act">${toolLink(t, { href: `#station/${n}/break`, label: `חזרה לתחנה ${n} · חלק ${k + 1}` }, 'btn sm', 'לנסות', toolHref(t, st))}<button class="btn sm quiet" type="button" id="brk-skip">דלג</button></div></section>`;
+    <div class="brk-act">${toolLink(t, { href: `${stHref(n)}/break`, label: `חזרה לתחנה ${n} · חלק ${k + 1}` }, 'btn sm', 'לנסות', toolHref(t, st))}<button class="btn sm quiet" type="button" id="brk-skip">דלג</button></div></section>`;
 }
 function bindBreak(m) {
   const b = m.querySelector('#brk'); if (!b) return;
@@ -653,7 +754,9 @@ function conceptWeakness() {
 function practice(filter) {
   let write = !!state.settings.writeMode;
   if (filter === 'write' || filter?.startsWith('write:')) { write = true; filter = filter === 'write' ? undefined : filter.slice(6); }
-  const qs = buildSession(filter);
+  // "*N" בסוף: סשן קצר של N שאלות (למשל "5 שאלות ראשונות" מההתקדמות שלך)
+  let size; const cut = /^(.+)\*(\d{1,2})$/.exec(filter || ''); if (cut) { filter = cut[1]; size = Math.max(1, Math.min(30, +cut[2])); }
+  const qs = buildSession(filter, size);
   if (!qs.length) {
     view(`<h1>אין כאן שאלות כרגע</h1><p class="lede">${filter === 'mistakes' ? 'עוד לא טעית באף שאלה – אין מה לתקן.' : 'אין שאלות שמתאימות לבחירה הזו במאגר של הרישיון שלך.'}</p><a class="btn" href="#practice">${ic('target')} לתרגול החכם</a>`);
     return;
@@ -1381,23 +1484,46 @@ function focusTarget(row) {
 
 // ---------------------------------------------------------------- מסלול הלמידה: 24 תחנות, תחנה, מפת המבחנים, הכוונה ראשונה
 // המסלול נגזר מהמאגר (js/journey.js). ההתקדמות נשמרת ב-state.journey.by[רישיון]: st[n] = {a,w,m,d}, cp[wN] = {s,n,b,t}
-Object.assign(routes, { map, station, exammap, start, roadtest });
+Object.assign(routes, { map, station, exammap, start, roadtest, level });
 // מסלול תרגול מבחנים (#examtrack) ומסלול העשרה (#enrich): js/tracks.js
 mountTracks({ routes, TAB_OF, view, how, runExam, buildExam, pool, deltaPool, lic, myExams, drawRoad, resumePlate, resumeExam: () => resumeExam(), sg, topicSg, esc, plural, pct, shuffle, rstFoot: k => rstFoot(k) });
 const JR = new Map();
 let QB = null;
 const qById = id => { if (!QB || QB.size !== Q.length) QB = new Map(Q.map(q => [q.id, q])); return QB.get(id); };
-function journey() {
+// tk: 'full' – 24 התחנות; 'fast' – המסלול המהיר (js/journey.js buildFast). שניהם נגזרים מהמאגר המלא (Q) לקושי
+function jOf(tk = TK) {
   const L = lic(); if (!L || !Q.length) return { S: 0, weeks: 0, stations: [] };
-  if (!JR.has(L.id)) JR.set(L.id, buildJourney(pool(), CONCEPTS));
-  return JR.get(L.id);
+  jMigrate();
+  const key = L.id + ':' + tk;
+  if (!JR.has(key)) JR.set(key, tk === 'fast' ? buildFast(pool(), CONCEPTS, Q) : buildJourney(pool(), CONCEPTS, Q));
+  return JR.get(key);
 }
-function jrec() {
-  if (!state.journey || typeof state.journey !== 'object') state.journey = { by: {} };
-  state.journey.by ||= {};
-  const r = state.journey.by[state.license] ||= { st: {}, cp: {} };
+const journey = () => jOf(TK);
+const fastOn = () => state.journey?.fast?.[state.license]?.on === 1 && jOf('fast').S > 0;
+const chosenTrack = () => fastOn() ? 'fast' : 'full';
+function trackOfHash() { const h = location.hash; return /^#station\/f/.test(h) ? 'fast' : /^#station\//.test(h) ? 'full' : chosenTrack(); }
+const stHref = (n, tk = TK) => `#station/${tk === 'fast' ? 'f' : ''}${n}`;
+// מפתח לשזירה (הפסקות, משחק כללים) לפי רישיון ומסלול: תחנה 3 במהיר אינה תחנה 3 במלא
+const bk = () => state.license + (TK === 'fast' ? '-f' : '');
+function jrec(tk = TK) {
+  if (!state.journey || typeof state.journey !== 'object') state.journey = { v: JOURNEY_V, by: {}, fast: {} };
+  const J = state.journey; J.by ||= {}; J.fast ||= {};
+  const r = (tk === 'fast' ? J.fast : J.by)[state.license] ||= { st: {}, cp: {} };
   r.st ||= {}; r.cp ||= {};
   return r;
+}
+// העברה חד-פעמית: התקדמות ששמורה לפי סדר התחנות הקודם (בלי v) עוברת לסדר החדש לפי מזהה שאלה (js/journey.js migrateStations).
+// בוחני השבוע (cp) נשארים לפי שבוע. החלטות ההפסקה (weave.br) היו לפי מספר תחנה ישן – נמחקות
+function jMigrate() {
+  const J = state.journey;
+  if (!J || typeof J !== 'object' || (J.v | 0) >= JOURNEY_V || !Q.length) return;
+  for (const [id, r] of Object.entries(J.by || {})) {
+    const L = LICENSES.find(l => l.id === id); if (!L || !r?.st || !Object.keys(r.st).length) continue;
+    r.st = migrateStations(r.st, buildJourney(Q.filter(q => q.L.includes(L.bank)), CONCEPTS, Q));
+  }
+  const W = state.weave; if (W?.br) for (const k of Object.keys(W.br)) if (/^[\w]+:\d+:\d+$/.test(k)) delete W.br[k];
+  try { sessionStorage.removeItem(PEND_KEY); } catch {}
+  J.v = JOURNEY_V; JR.clear(); save();
 }
 const stRec = (n, make) => { const r = jrec(); return r.st[n] || (make ? (r.st[n] = { a: [], w: [], m: [] }) : null); };
 const stStat = st => stationStatus(st, stRec(st.n));
@@ -1429,6 +1555,7 @@ function jPace(o) {
   };
   const dl = daysLeft();
   // בלי תאריך מבחן: התוכנית המקורית – 24 תחנות, תחנה ביום, 6 ימים בשבוע (4 שבועות)
+  if (dl == null && o.j.fast) return { text: `המסלול המהיר: נשארו ${plural(left.length, 'תחנה אחת', 'תחנות')}, כ-${rem} חלקים קצרים (כ-${rem * partMin()} דק')` };
   if (dl == null) { const per = Math.max(1, Math.round(rem / left.length)); return { text: `מסלול של 4 שבועות: תחנה ביום, 6 ימים בשבוע · תחנה = כ-${per} חלקים קצרים (כ-${per * partMin()} דק') · נשארו ${left.length} תחנות. ממהר? אפשר יותר מתחנה ביום` }; }
   if (dl < 0) return { text: 'תאריך המבחן שקבעת עבר. עדכן אותו במסך המבחנים.' };
   const days = dl - 2;
@@ -1468,6 +1595,14 @@ const partInfo = s => { const start = (s.part - 1) * PART, size = Math.max(0, Ma
 const partEst = s => { const r = s.phase === 'fix' ? s.wrong : partInfo(s).rem || PART; return `חלק ${s.part} מתוך ${s.parts} · ${plural(r, 'שאלה אחת', 'שאלות')} · כ-${Math.max(1, Math.round(r * SEC_PER_Q / 60))} דק'`; };
 const jrStateTag = (cls, open) => cls === 'cur' ? `<em>${open ? 'באמצע' : 'הצעד הבא'}</em>` : '';
 
+// ---------- המסלול המלא / המסלול המהיר: מתג בראש המפה (רק כשיש מסלול מהיר לרישיון)
+const jSize = j => j.stations.reduce((t, s) => t + s.ids.length, 0);
+function trackSeg(j) {
+  const f = jOf('fast'); if (!f.S) return '';
+  const cur = j.fast ? 'fast' : 'full';
+  return `<div class="seg jr-seg" role="radiogroup" aria-label="בחירת מסלול">${[['full', 'map', 'המסלול המלא'], ['fast', 'zap', 'המסלול המהיר']].map(([k, i, t]) => `<button type="button" role="radio" aria-checked="${cur === k}" class="${cur === k ? 'on' : ''}" data-track="${k}">${ic(i)}<span>${t}</span></button>`).join('')}</div>
+    ${j.fast ? `<p class="hint jr-save">${ic('zap')}<span>כ-${jSize(f)} שאלות במקום ${jSize(jOf('full'))}</span></p>` : ''}`;
+}
 // ---------- מפת הלמידה (#map)
 function map() {
   const o = jOverview(), { j, ss, cur } = o;
@@ -1479,26 +1614,28 @@ function map() {
     const mark = s.done ? `<span class="sg green jr-n">${ic('check')}</span>` : `<span class="sg jr-n jr-num ${cls}"><b class="num">${st.n}</b></span>`;
     const sub = s.done ? `${pct(s.firstTry)} נכון בניסיון הראשון` : s.started ? (s.phase === 'fix' ? `סבב תיקון: ${plural(s.wrong, 'שאלה אחת נשארה', 'שאלות נשארו')}` : `חלק ${s.part}/${s.parts} · נשארו ${stEst(s)}`)
       : `${stEst(s)} · ${s.parts === 1 ? 'חלק אחד' : `${s.parts} חלקים`}`;
-    return `<a class="jr-st ${cls}" href="#station/${st.n}" style="--o:${WAVE[k++ % 4]}">${mark}<span class="jr-lbl">${jrStateTag(cls, o.open)}<b>${esc(st.title)}</b><small>${sub}</small>${s.started && !s.done ? `<span class="meter"><i style="width:${pct(s.progress)}"></i></span>` : ''}</span></a>`;
+    return `<a class="jr-st ${cls}" href="${stHref(st.n)}" style="--o:${WAVE[k++ % 4]}">${mark}<span class="jr-lbl">${jrStateTag(cls, o.open)}<b>${esc(st.title)}</b><small>${sub}</small>${s.started && !s.done ? `<span class="meter"><i style="width:${pct(s.progress)}"></i></span>` : ''}</span></a>`;
   };
   const rest = w => {
     const c = R.cp['w' + w];
     return `<a class="jr-st jr-rest" href="#exammap/w${w}" style="--o:${WAVE[k++ % 4]}"><span class="sg jr-n jr-restn">${ic(w < j.weeks ? 'coffee' : 'flag')}</span><span class="jr-lbl"><b>בוחן קצר על השבוע</b><small>${c ? `בוחן: <bdi>${c.s}/${c.n}</bdi>${c.b >= cpNeed(c.n) ? ' · עבר' : ''}` : 'שאלות מתחנות השבוע, בתנאי מבחן'}</small></span></a>`;
   };
-  const weeks = Array.from({ length: j.weeks }, (_, w) => {
+  const weeks = j.fast ? `<section class="jr-week" aria-label="המסלול המהיר">${ss.map(node).join('')}</section>` : Array.from({ length: j.weeks }, (_, w) => {
     const xs = ss.slice(w * 6, w * 6 + 6), d = xs.filter(x => x.s.done).length;
     return `<section class="jr-week" aria-label="שבוע ${w + 1}"><h2 class="jr-wk"><span>שבוע ${w + 1}</span><small>תחנות <bdi>${xs[0].st.n}–${xs[xs.length - 1].st.n}</bdi> · ${d}/${xs.length}</small></h2>${xs.map(node).join('')}${rest(w + 1)}</section>`;
   }).join('');
-  const m = view(`<h1>המסלול</h1><p class="sub">כל החומר ב-${j.S} תחנות. אחת אחרי השנייה.</p>
+  const m = view(`<h1>המסלול</h1>${trackSeg(j)}<p class="sub">${j.fast ? `רק מה שחדש למי שיש לו רקע: ${j.S} תחנות.` : `כל החומר ב-${j.S} תחנות, מהקל לקשה.`}</p>
     <section class="panel jr-pacep"><div class="jr-top"><b>${o.done}/${j.S} תחנות</b><span class="mute">${o.doneToday ? `היום: ${plural(o.doneToday, 'תחנה אחת', 'תחנות')}` : ''}</span></div>
       <span class="meter green"><i style="width:${pct(o.done / j.S)}"></i></span>
       <p class="hint jr-pace">${ic('calendar-clock')}<span>${esc(pace.text)}</span></p>
       ${daysLeft() == null ? `<a class="btn sm ghost" href="#exammap">${ic('calendar-days')} קביעת תאריך מבחן</a>` : ''}
-      ${how(`<p>התחנות מסודרות כך שכל אחת נשענת על הקודמות: יסודות וזכות קדימה, תמרורים, בטיחות, הרכב וחובות הנהג.</p><p>אפשר לפתוח כל תחנה, גם לא לפי הסדר. שום דבר לא נעול.</p>`)}</section>
-    ${cur ? `<a class="plate jr-plate" href="#station/${cur.st.n}">${ic(o.open ? 'play' : 'milestone')}<span><b>${o.open ? 'להמשיך' : 'התחנה הבאה'}: ${esc(cur.st.title)}</b><small>תחנה ${cur.st.n} מתוך ${j.S}</small></span>${ic('chevron-left')}</a>` : ''}
+      ${how(j.fast ? `<p>במסלול המהיר רק מה שמי שיש לו רקע עוד לא יודע: השאלות הקשות, תמרורים פחות מוכרים, מספרים, ומה שמיוחד לרישיון ${esc(lic().id)}.</p><p>מה שענית כאן נשמר לחזרות, בדיוק כמו במסלול המלא. אפשר לעבור מסלול בכל רגע.</p>`
+        : `<p>התחנות מסודרות מהקל לקשה: מתחילים בתמרורים נפוצים ובזכות קדימה, ומסיימים במספרים, במשקלים ובכללים המיוחדים לרישיון.</p><p>אפשר לפתוח כל תחנה, גם לא לפי הסדר. שום דבר לא נעול.</p>`)}</section>
+    ${cur ? `<a class="plate jr-plate" href="${stHref(cur.st.n)}">${ic(o.open ? 'play' : 'milestone')}<span><b>${o.open ? 'להמשיך' : 'התחנה הבאה'}: ${esc(cur.st.title)}</b><small>תחנה ${cur.st.n} מתוך ${j.S}</small></span>${ic('chevron-left')}</a>` : ''}
     <div class="jr-map" id="jrmap"><svg class="jr-svg" aria-hidden="true"></svg>${weeks}</div>
     ${rstFoot('path')}`);
   drawRoad(m.querySelector('#jrmap'));
+  m.querySelectorAll('[data-track]').forEach(b => b.onclick = () => { if (b.getAttribute('aria-checked') === 'true') return; setTrack(b.dataset.track); sfx('tap'); TK = chosenTrack(); map(); app.querySelector(`[data-track="${b.dataset.track}"]`)?.focus(); });
   const c = m.querySelector('.jr-st.cur');
   if (c && cur.st.n > 3) requestAnimationFrame(() => c.scrollIntoView({ block: 'center' }));
 }
@@ -1511,12 +1648,12 @@ function warmupQs(n) {
     .sort((a, b) => retrievability(a, now) - retrievability(b, now)).slice(0, 8).map(qById).filter(Boolean);
 }
 function station(arg) {
-  const j = journey(), n = parseInt(arg, 10), st = j.stations[n - 1], sub = String(arg ?? '').split('/')[1];
+  const j = journey(), n = parseInt(String(arg ?? '').replace(/^f/, ''), 10), st = j.stations[n - 1], sub = String(arg ?? '').split('/')[1];
   if (!st) { fallback('#map'); return map(); }
   // חזרה מכלי: /go – ממשיכים את הזרימה בדיוק מאיפה שעצרה; /break – חזרה למסך סוף החלק
   if (sub === 'go' || sub === 'break') {
-    const p = sub === 'go' ? getPend(`#station/${n}/go`) : null;
-    history.replaceState(null, '', `#station/${n}`);
+    const p = sub === 'go' ? getPend(`${stHref(n)}/go`) : null;
+    history.replaceState(null, '', `${stHref(n)}`);
     const s0 = stStat(st);
     if (sub === 'break' && s0.phase === 'learn' && s0.answered % PART === 0) return partDone(n, null, s0.part - 1, s0.parts);
     // המשוב שהיה פתוח כשיצאו לכלי: אותה שאלה, אותה תשובה ואותו סדר – ואז ממשיכים
@@ -1534,7 +1671,7 @@ function station(arg) {
     ${step(!learnOk, learnOk, 'list-checks', 'סבב לימוד', `נענו <bdi>${s.answered}/${s.total}</bdi> · ${s.parts === 1 ? 'חלק אחד' : `${s.parts} חלקים`} של כ-${PART} שאלות + חזרות`)}
     ${step(s.phase === 'fix', learnOk && !s.wrong, 'refresh-cw', 'סבב תיקון', s.missed ? `${plural(s.missed, 'טעות אחת', 'טעויות')} · ${s.wrong ? `${s.wrong} עוד לתקן` : 'כולן תוקנו'}` : 'כל טעות חוזרת עד שתענה עליה נכון')}
     ${step(false, s.done, 'trophy', 'סיכום', s.done ? 'התחנה הושלמה' : 'מה אתה כבר יודע ומה עוד חלש')}</ol>`;
-  const plate = s.done ? (nx ? `<a class="plate" href="#station/${n + 1}">${ic('milestone')}<span><b>התחנה הבאה: ${esc(nx.title)}</b><small>תחנה ${n + 1}</small></span>${ic('chevron-left')}</a>`
+  const plate = s.done ? (nx ? `<a class="plate" href="${stHref(n + 1)}">${ic('milestone')}<span><b>התחנה הבאה: ${esc(nx.title)}</b><small>תחנה ${n + 1}</small></span>${ic('chevron-left')}</a>`
       : `<a class="plate green" href="#exammap">${ic('flag')}<span><b>למבחנים</b><small>סיימת את כל התחנות</small></span>${ic('chevron-left')}</a>`)
     : `<button class="plate sticky-go" id="go" type="button">${ic('play')}<span><b>${s.phase === 'new' ? (cs.length ? 'הבנתי, לשאלות' : 'להתחיל את התחנה') : s.phase === 'fix' ? 'לסבב התיקון' : `להמשיך: חלק ${s.part} מתוך ${s.parts}`}</b>
       <small>${s.phase === 'fix' ? plural(s.wrong, 'שאלה אחת', 'שאלות') : `${due && !(warmed[n] > Date.now() - 3600e3) ? 'חימום קצר, ואז ' : ''}${pi.done ? `נשארו ${pi.rem} שאלות בחלק` : `${pi.rem} שאלות`} + חזרות. אפשר לעצור באמצע`}</small></span>${ic('chevron-left')}</button>`;
@@ -1544,9 +1681,9 @@ function station(arg) {
   const cards = `<h2>מה לומדים בתחנה</h2><div class="jr-cards">${cs.length ? `<p class="hint">${s.started ? 'הכללים של התחנה, לרענון.' : 'קרא קודם את הכללים, ואז לשאלות.'}</p>${cs.map((c, i) => conceptCard(c, !s.started && i === 0, false, false)).join('')}`
     : topics.map(t => `<div class="block"><div class="facet">${topicSg(t)}<span><b>${esc(TOPICS[t].title)}:</b> ${GENERIC[t]}</span></div></div>`).join('')}</div>`;
   const m = view(`<a href="#map" class="back">${ic('chevron-right')} המסלול</a>
-    <header class="jr-head"><span class="jr-plate-n num" aria-hidden="true">${n}</span><div><small>שבוע ${st.week} · תחנה ${n} מתוך ${j.S}</small><h1>${esc(st.title)}</h1><small class="jr-est">${ic('clock')} ${s.done ? `${s.total} שאלות` : s.phase === 'fix' ? `סבב תיקון: ${plural(s.wrong, 'שאלה אחת', 'שאלות')}` : `${partEst(s)}. אפשר לעצור בסוף כל חלק`}</small></div>${sayBtn('הקראת התחנה', { target: '.jr-head h1, .jr-can, .jr-cards .concept[open] .rule, .jr-cards .concept[open] .facet, .jr-cards .block' })}</header>
+    <header class="jr-head"><span class="jr-plate-n num" aria-hidden="true">${n}</span><div><small>${j.fast ? 'המסלול המהיר' : `שבוע ${st.week}`} · תחנה ${n} מתוך ${j.S}</small><h1>${esc(st.title)}</h1><small class="jr-est">${ic('clock')} ${s.done ? `${s.total} שאלות` : s.phase === 'fix' ? `סבב תיקון: ${plural(s.wrong, 'שאלה אחת', 'שאלות')}` : `${partEst(s)}. אפשר לעצור בסוף כל חלק`}</small></div>${sayBtn('הקראת התחנה', { target: '.jr-head h1, .jr-can, .jr-cards .concept[open] .rule, .jr-cards .concept[open] .facet, .jr-cards .block' })}</header>
     <p class="jr-can">${ic('target')}<span><b>אחרי התחנה:</b> ${esc(st.can)}.</span></p>
-    ${prev && !s.done ? `<a class="panel tint-amber jr-soft" href="#station/${prev.n}">${ic('info')}<span>כדאי קודם את תחנה ${prev.n}: ${esc(prev.title)}. אפשר גם להמשיך כאן.</span></a>` : ''}
+    ${prev && !s.done ? `<a class="panel tint-amber jr-soft" href="${stHref(prev.n)}">${ic('info')}<span>כדאי קודם את תחנה ${prev.n}: ${esc(prev.title)}. אפשר גם להמשיך כאן.</span></a>` : ''}
     <section class="panel jr-prog"><div class="jr-top"><small>${s.done ? 'התחנה הושלמה' : `נענו <bdi>${s.answered}/${s.total}</bdi>${s.wrong ? ` · ${s.wrong} לתיקון` : ''}`}</small></div><span class="meter ${s.done ? 'green' : ''}"><i style="width:${pct(s.progress)}"></i></span>${how(steps + stRst, 'מה קורה בתחנה?')}</section>
     ${s.started || s.done ? plate + cards : cards + plate}
     ${s.done ? `<div class="duo"><button class="btn ghost" id="sum" type="button">${ic('trophy')} סיכום התחנה</button><button class="btn ghost" id="rev" type="button">${ic('refresh-cw')} חזרה על התחנה</button></div>` : ''}`);
@@ -1555,7 +1692,7 @@ function station(arg) {
   m.querySelector('#rev')?.addEventListener('click', () => {
     const now = Date.now(), miss = new Set(stRec(n)?.m || []);
     const qs = st.ids.map(qById).filter(Boolean).map(q => [(miss.has(q.id) ? 0 : 1) + retrievability(q.id, now) + Math.random() * 0.2, q]).sort((a, b) => a[0] - b[0]).slice(0, PART).map(x => x[1]);
-    runSession(shuffle(qs), { mode: 'practice', title: `חזרה · תחנה ${n}`, back: `#station/${n}` });
+    runSession(shuffle(qs), { mode: 'practice', title: `חזרה · תחנה ${n}`, back: `${stHref(n)}` });
   });
   setCleanup(() => { document.onkeydown = null; });
 }
@@ -1576,26 +1713,26 @@ function stMark(n, r, fixing) {
 }
 function stationRun(n) {
   const st = journey().stations[n - 1]; if (!st) return go('#map');
-  const s = stStat(st), back = `#station/${n}`;
+  const s = stStat(st), back = `${stHref(n)}`;
   if (s.done) return stationSummary(n);
   // (א) חימום: עד 8 חזרות שהגיע זמנן מתחנות קודמות – פעם אחת בישיבה
   if (!(warmed[n] > Date.now() - 3600e3)) {
     warmed[n] = Date.now();
     const wq = warmupQs(n);
-    if (wq.length) return runSession(wq, { mode: 'practice', title: 'חימום · חזרות מתחנות קודמות', back, noTransfer: true, ret: { href: `#station/${n}/go`, label: `חזרה לתחנה ${n}` }, pend: 'warm', onEnd: () => stationRun(n) });
+    if (wq.length) return runSession(wq, { mode: 'practice', title: 'חימום · חזרות מתחנות קודמות', back, noTransfer: true, ret: { href: `${stHref(n)}/go`, label: `חזרה לתחנה ${n}` }, pend: 'warm', onEnd: () => stationRun(n) });
   }
   // (ג) סבב לימוד בחלקים של כ-15 (+ שאלות העברה אחרי טעות)
   if (s.answered < s.total) {
     // רק מה שנשאר בחלק הנוכחי, והמונה ממשיך מאיפה שעצרת (7/15 אחרי הפסקה)
     const pi = partInfo(s), a = new Set(stRec(n)?.a || []), part = st.ids.filter(id => !a.has(id)).slice(0, pi.rem || PART).map(qById).filter(Boolean);
     const k = s.part, K = s.parts;
-    return runSession(part, { mode: 'practice', write: !!state.settings.writeMode, title: `תחנה ${n} · חלק ${k}/${K}`, back, ret: { href: `#station/${n}/go`, label: `חזרה לתחנה ${n} · חלק ${k}` }, pend: 'learn', base: pi.rem ? pi.done : 0, onAnswer: r => stMark(n, r, false), onEnd: res => partDone(n, res, k, K) });
+    return runSession(part, { mode: 'practice', write: !!state.settings.writeMode, title: `תחנה ${n} · חלק ${k}/${K}`, back, ret: { href: `${stHref(n)}/go`, label: `חזרה לתחנה ${n} · חלק ${k}` }, pend: 'learn', base: pi.rem ? pi.done : 0, onAnswer: r => stMark(n, r, false), onEnd: res => partDone(n, res, k, K) });
   }
   return fixIntro(n);
 }
 function resumePend(n, p) {
-  const q = { ...qById(p.id), ...(p.tr ? { _transfer: true } : {}) }, st = journey().stations[n - 1], s = stStat(st), back = `#station/${n}`;
-  const ret = { href: `#station/${n}/go`, label: `חזרה לתחנה ${n}` };
+  const q = { ...qById(p.id), ...(p.tr ? { _transfer: true } : {}) }, st = journey().stations[n - 1], s = stStat(st), back = `${stHref(n)}`;
+  const ret = { href: `${stHref(n)}/go`, label: `חזרה לתחנה ${n}` };
   // חימום: השאלה, ואז התחנה
   if (p.ctx === 'warm') return runSession([q], { mode: 'practice', title: 'חימום · חזרות מתחנות קודמות', back, noTransfer: true, ret, pend: 'warm', restore: p, onEnd: () => stationRun(n) });
   // סבב תיקון: השאלה קודם, ואחריה מה שעוד פתוח
@@ -1605,7 +1742,7 @@ function resumePend(n, p) {
   const a = new Set(stRec(n)?.a || []), pi = partInfo(s);
   const rest = edge ? [] : st.ids.filter(id => !a.has(id)).slice(0, pi.rem).map(qById).filter(Boolean);
   const done = edge ? (s.answered - (k - 1) * PART) - 1 : pi.done - 1;
-  return runSession([q, ...rest], { mode: 'practice', write: !!state.settings.writeMode, title: `תחנה ${n} · חלק ${k}/${K}`, back, ret: { href: `#station/${n}/go`, label: `חזרה לתחנה ${n} · חלק ${k}` }, pend: 'learn', restore: p,
+  return runSession([q, ...rest], { mode: 'practice', write: !!state.settings.writeMode, title: `תחנה ${n} · חלק ${k}/${K}`, back, ret: { href: `${stHref(n)}/go`, label: `חזרה לתחנה ${n} · חלק ${k}` }, pend: 'learn', restore: p,
     base: Math.max(0, done), onAnswer: r => stMark(n, r, false), onEnd: res => partDone(n, res, k, K) });
 }
 function partDone(n, res, k, K) {
@@ -1631,7 +1768,7 @@ function fixIntro(n) {
   const m = view(`<div class="center jr-break">${sg('amber', 'refresh-cw', 'lg')}<h1>סבב תיקון</h1>
       <p class="lede" style="margin-inline:auto">${plural(s.wrong, 'שאלה אחת', 'שאלות')} בתחנה ${n} עוד לא ${s.wrong === 1 ? 'נענתה' : 'נענו'} נכון. כל אחת חוזרת עד שתענה עליה נכון פעם אחת, ואז התחנה הושלמה.</p></div>
     <button class="plate" id="go" type="button">${ic('target')}<span><b>לתקן ${s.wrong === 1 ? 'אותה' : 'אותן'}</b><small>עם הסבר מלא אחרי כל תשובה</small></span>${ic('chevron-left')}</button>
-    <div class="duo"><a class="btn ghost" href="#map">${ic('map')} למפה</a><a class="btn ghost" href="#station/${n}">${ic('milestone')} לתחנה</a></div>`);
+    <div class="duo"><a class="btn ghost" href="#map">${ic('map')} למפה</a><a class="btn ghost" href="${stHref(n)}">${ic('milestone')} לתחנה</a></div>`);
   m.querySelector('#go').onclick = () => fixRound(n);
 }
 function fixRound(n, p) {
@@ -1639,7 +1776,7 @@ function fixRound(n, p) {
   const qs = shuffle(rec.w.concat(rec.x || []).filter(id => id !== pq?.id).map(qById).filter(Boolean));
   if (pq) qs.unshift(pq); // חזרה מכלי: השאלה שהמשוב שלה היה פתוח, קודם
   if (!qs.length) { rec.w = []; rec.x = []; save(); return stationSummary(n, true); }
-  runSession(qs, { mode: 'practice', title: `תחנה ${n} · סבב תיקון`, back: `#station/${n}`, noTransfer: true, ret: { href: `#station/${n}/go`, label: `חזרה לתחנה ${n} · סבב תיקון` }, pend: 'fix', restore: pq ? p : null, onAnswer: r => stMark(n, r, true),
+  runSession(qs, { mode: 'practice', title: `תחנה ${n} · סבב תיקון`, back: `${stHref(n)}`, noTransfer: true, ret: { href: `${stHref(n)}/go`, label: `חזרה לתחנה ${n} · סבב תיקון` }, pend: 'fix', restore: pq ? p : null, onAnswer: r => stMark(n, r, true),
     onEnd: () => (stStat(journey().stations[n - 1]).wrong ? fixIntro(n) : stationSummary(n, true)) });
 }
 // (ה) סיכום: מה אתה כבר יודע (≥80% בניסיון הראשון), מה עוד חלש, והתחנה הבאה
@@ -1647,7 +1784,7 @@ function stationSummary(n, fresh, played) {
   const j = journey(), st = j.stations[n - 1], s = stStat(st), miss = new Set(stRec(n)?.m || []), nx = j.stations[n];
   // רגע לפני הסיכום: משחק כללים של 30 שניות על כללי מסלול הכללים שבתחנה (פעם אחת, אפשר לדלג)
   if (fresh && s.done && !played) {
-    const key = `${state.license}:${n}:0`, rs = stationRules(st);
+    const key = `${bk()}:${n}:0`, rs = stationRules(st);
     if (rs.length && !wst().br[key]) { const items = gameItems(spacedOrder(rs, wst().rq), 3); if (items.length) return rulesIntro(n, rs, items, key); }
   }
   const by = {};
@@ -1656,15 +1793,15 @@ function stationSummary(n, fresh, played) {
   const good = rows.filter(r => r[1] >= 0.8).sort((a, b) => b[2] - a[2]).slice(0, 4), weak = rows.filter(r => r[1] < 0.8).sort((a, b) => a[1] - b[1]).slice(0, 4);
   const row = ([k, p, t], bad) => `<a class="rowi" href="#concept/${k}">${topicSg(C[k].topic)}<span class="t"><b>${esc(C[k].title)}</b><small>${pct(p)} נכון בניסיון הראשון · ${t} שאלות</small><span class="meter ${bad ? 'red' : 'green'}"><i style="width:${pct(bad ? 1 - p : p)}"></i></span></span>${ic('chevron-left', 'chev')}</a>`;
   if (fresh && s.done) sfx('pass');
-  const weekEnd = s.done && (n % 6 === 0 || n === j.S);
+  const weekEnd = !j.fast && s.done && (n % 6 === 0 || n === j.S);
   view(`<a href="#map" class="back">${ic('chevron-right')} המסלול</a>
     <div class="center">${sg(s.done ? 'green' : 'amber', s.done ? 'trophy' : 'clock', 'lg')}<h1>${s.done ? `תחנה ${n} הושלמה` : `תחנה ${n} עוד לא הושלמה`}</h1><p class="lede" style="margin-inline:auto">${esc(st.title)}</p>${sayBtn('הקראת הסיכום', { target: 'main .center h1, main .center .lede, main .stat3, main h2, main .rows .t, main .jr-soft' })}</div>
     <section class="panel"><div class="stat3"><div><b>${pct(s.firstTry)}</b><small>נכון בניסיון הראשון</small></div><div><b>${Math.max(0, s.fixedMain)}</b><small>טעויות שתוקנו</small></div><div><b class="${s.wrong ? 'badt' : ''}">${s.wrong}</b><small>עוד לתקן בתחנה</small></div></div></section>
     ${good.length ? `<h2>מה אתה כבר יודע</h2><div class="rows">${good.map(r => row(r, false)).join('')}</div>` : ''}
     ${weak.length ? `<h2>מה עוד חלש</h2><p class="hint">השאלות האלה יחזרו בחזרות לפי הזמן שנקבע להן בזיכרון (בחימום של תחנה או בתרגול החופשי), לא מיד.</p><div class="rows">${weak.map(r => row(r, true)).join('')}</div>` : ''}
     ${weekEnd ? `<a class="panel tint-amber jr-soft" href="#exammap/w${st.week}">${sg('amber', 'list-checks')}<span><b>סיימת את שבוע ${st.week}</b><br><small>עכשיו: בוחן שבוע ${st.week} קצר, שאלות מתחנות השבוע בתנאי מבחן.</small></span></a>` : ''}
-    ${!s.done ? `<a class="plate" href="#station/${n}">${ic('play')}<span><b>להשלים את התחנה</b><small>${s.wrong ? `סבב תיקון: ${plural(s.wrong, 'שאלה אחת', 'שאלות')}` : `נענו ${s.answered}/${s.total}`}</small></span>${ic('chevron-left')}</a>`
-      : nx ? `<a class="plate" href="#station/${n + 1}">${ic('milestone')}<span><b>התחנה הבאה: ${esc(nx.title)}</b><small>תחנה ${n + 1} מתוך ${j.S}</small></span>${ic('chevron-left')}</a>`
+    ${!s.done ? `<a class="plate" href="${stHref(n)}">${ic('play')}<span><b>להשלים את התחנה</b><small>${s.wrong ? `סבב תיקון: ${plural(s.wrong, 'שאלה אחת', 'שאלות')}` : `נענו ${s.answered}/${s.total}`}</small></span>${ic('chevron-left')}</a>`
+      : nx ? `<a class="plate" href="${stHref(n + 1)}">${ic('milestone')}<span><b>התחנה הבאה: ${esc(nx.title)}</b><small>תחנה ${n + 1} מתוך ${j.S}</small></span>${ic('chevron-left')}</a>`
       : `<a class="plate green" href="#exammap">${ic('flag')}<span><b>למבחנים</b><small>סיימת את כל התחנות</small></span>${ic('chevron-left')}</a>`}
     <div class="duo"><a class="btn ghost" href="#map">${ic('map')} המסלול</a><a class="btn ghost" href="#home">${ic('house')} לבית</a></div>`);
 }
@@ -1678,7 +1815,7 @@ function rulesIntro(n, rs, items, key) {
     <button class="btn quiet wide" id="rg-skip" type="button" style="margin-top:8px">דלג לסיכום</button>`);
   m.querySelector('#rg-skip').onclick = () => { done('rules-'); stationSummary(n, true, true); };
   // "שיחקתי" נרשם רק אחרי תשובה ראשונה במשחק: כניסה ויציאה בלי לענות לא מדלגות על המשחק בפעם הבאה
-  m.querySelector('#rg-go').onclick = () => { playGame(items, { title: `כללי תחנה ${n}`, back: `#station/${n}`, onFirst: () => done('rules+'), onEnd: r => {
+  m.querySelector('#rg-go').onclick = () => { playGame(items, { title: `כללי תחנה ${n}`, back: `${stHref(n)}`, onFirst: () => done('rules+'), onEnd: r => {
     toast(`${r.ok}/${r.n} במשחק הכללים · ${r.pts} נקודות`, r.ok >= Math.ceil(r.n / 2) ? 'ok' : 'info', 2600);
     stationSummary(n, true, true); } }); };
 }
@@ -1704,7 +1841,7 @@ function nextPointer(o = jOverview()) {
     const xs = o.ss.slice((w - 1) * 6, w * 6), c = R.cp['w' + w];
     if (xs.length && xs.every(x => x.s.done) && !(c && c.b >= cpNeed(c.n))) return { href: `#exammap/w${w}`, icon: 'list-checks', t: `בוחן שבוע ${w}`, d: 'כל תחנות השבוע הושלמו: בוחן קצר בתנאי מבחן' };
   }
-  if (o.cur) return { href: `#station/${o.cur.st.n}`, icon: o.open ? 'play' : 'milestone', t: `תחנה ${o.cur.st.n}: ${o.cur.st.title}`, d: o.open ? `להמשיך מאיפה שעצרת · נשארו ${stEst(o.cur.s)}` : stEst(o.cur.s) };
+  if (o.cur) return { href: stHref(o.cur.st.n), icon: o.open ? 'play' : 'milestone', t: `תחנה ${o.cur.st.n}: ${o.cur.st.title}`, d: o.open ? `להמשיך מאיפה שעצרת · נשארו ${stEst(o.cur.s)}` : stEst(o.cur.s) };
   return { href: '#exam', icon: 'flag', t: 'מבחנים מלאים', d: 'המטרה: 3 מבחנים ברצף ב-26 ומעלה' };
 }
 const jStarted = (o = jOverview()) => o.ss.some(x => x.s.started || x.s.done);
@@ -1727,6 +1864,7 @@ function examNodes(o) {
   return N.map((x, i) => ({ ...x, i })).sort((a, b) => a.after - b.after || a.i - b.i);
 }
 function exammap(arg) {
+  TK = 'full'; // מפת המבחנים נשענת על השבועות של המסלול המלא
   if (/^w\d$/.test(arg || '')) return cpIntro(+arg.slice(1));
   state.plan = state.plan || {};
   const o = jOverview(), nodes = examNodes(o), draft = loadExamDraft(), pp = passProbability(pool());
@@ -1758,6 +1896,7 @@ function exammap(arg) {
   if (arg === 'steps') requestAnimationFrame(() => m.querySelector('#steps')?.scrollIntoView({ block: 'start' }));
 }
 function cpIntro(w) {
+  TK = 'full';
   const j = journey();
   if (!(w >= 1 && w <= j.weeks)) { fallback('#exammap'); return exammap(); }
   const sts = j.stations.filter(s => s.week === w), ss = sts.map(stStat), doneN = ss.filter(s => s.done).length, c = jrec().cp['w' + w];
@@ -1777,9 +1916,12 @@ function cpIntro(w) {
 }
 
 // ---------- הכוונה ראשונה (#start): פעם אחת אחרי בחירת רישיון; נפתחת שוב מההגדרות
-function start() {
-  if (!state.journey || typeof state.journey !== 'object') state.journey = { by: {} };
+function start(arg) {
+  if (!state.journey || typeof state.journey !== 'object') state.journey = { v: JOURNEY_V, by: {}, fast: {} };
+  const fresh = !state.journey.intro;
   if (!state.journey.intro) { state.journey.intro = Date.now(); save(); }
+  // לומד חדש: קודם שאלת הרמה (מסך אחד), ואז ההכוונה (#start/how) או המסלול המהיר
+  if (fresh && !state.journey.lvl && arg !== 'how') return level(undefined, true);
   const j = journey(), st1 = j.stations[0];
   const m = view(`<header class="ob-sign jr-orient"><span class="ob-mark" aria-hidden="true">${ic('map')}</span><h1>איך לומדים כאן</h1></header>
     <p class="ob-lede">${sayBtn('הקראת ההסבר', { target: '.jr-orient h1, .ob-lede, .jr-how' })}שלושה צעדים, ואתה בדרך לרישיון.</p>
@@ -1790,6 +1932,85 @@ function start() {
     <button class="plate" id="go" type="button">${ic('play')}<span><b>יאללה, מתחילים</b><small>תחנה 1: ${esc(st1?.title || '')}${st1 ? ` · ${partEst(stStat(st1))}` : ''}</small></span>${ic('chevron-left')}</button>
     <a class="btn quiet wide" id="start-skip" href="#home" style="margin-top:8px">דילוג: למסך הבית</a>`);
   m.querySelector('#go').onclick = () => go('#station/1');
+}
+
+// ---------- שאלת הרמה (#level), המסלול המהיר (#level/fast) ובדיקת רמה (#level/test)
+// מתי: אחרי בחירת רישיון ללומד חדש (לפני ההכוונה), ושוב מ"עוד" ומההגדרות. 4 תשובות, מסך אחד
+const LEVELS_UI = [['zero', 'signpost', 'מתחיל מאפס', 'לומדים הכול, מהקל לקשה'], ['some', 'book-open', 'יש לי קצת ידע', 'המסלול המלא, בקצב שלך'],
+  ['prior', 'badge-check', 'יש לי רישיון אחר / למדתי בעבר', 'למשל: יש לך B ואתה לומד C1'], ['test', 'gauge', 'רוצה לבדוק את עצמי', '15 שאלות, כ-8 דקות']];
+const PLACE_N = 15, PLACE_PASS = 0.7;
+function setTrack(tk) {
+  const F = (state.journey ||= { v: JOURNEY_V, by: {}, fast: {} }).fast ||= {}, r = F[state.license] ||= { st: {} };
+  if (tk === 'fast') r.on = 1; else delete r.on;
+  save();
+}
+function level(arg, fresh = false) {
+  if (arg === 'fast') return fastOffer();
+  if (arg === 'test') return placement();
+  const cur = state.journey?.lvl;
+  const m = view(`${fresh ? '' : `<a href="#more" class="back">${ic('chevron-right')} עוד</a>`}
+    <header class="lv-head"><span class="sg amber lg" aria-hidden="true">${ic('zap')}</span><h1>מה הרמה שלך?</h1></header>
+    <p class="lede">ככה נדע מאיפה להתחיל. אפשר לשנות אחר כך ב"עוד".</p>
+    <div class="lv-opts" role="list">${LEVELS_UI.map(([k, i, t, d]) => `<button class="lv-opt${cur === k ? ' on' : ''}" type="button" role="listitem" data-lvl="${k}">${sg(k === 'prior' || k === 'test' ? 'amber' : 'circle', i)}<span class="t"><b>${t}</b><small>${d}</small></span>${ic(cur === k ? 'check' : 'chevron-left', 'chev')}</button>`).join('')}</div>
+    ${fresh ? '<a class="btn quiet wide" id="start-skip" href="#home">דילוג: למסך הבית</a>' : ''}`);
+  m.querySelectorAll('[data-lvl]').forEach(b => b.onclick = () => {
+    const k = b.dataset.lvl; state.journey.lvl = k; save(); sfx('tap');
+    if (k === 'test') return go('#level/test');
+    if (k === 'prior' && jOf('fast').S) return go('#level/fast');
+    setTrack('full'); go(fresh ? '#start/how' : '#map');
+  });
+}
+// 15 שאלות: 5 קלות, 5 בינוניות, 5 קשות (לפי מדד הקושי), בסבב על הנושאים. אקראי בתוך כל שליש
+function placementQs() {
+  const P = pool(), D = diffScores(Q), by = P.slice().sort((a, b) => D.get(a.id) - D.get(b.id)), third = Math.ceil(by.length / 3);
+  const topics = [...new Set(P.map(q => q.t))].sort(), out = [], used = new Set();
+  [0, 1, 2].forEach(t => {
+    const tier = shuffle(by.slice(t * third, (t + 1) * third));
+    for (let k = 0; k < PLACE_N / 3; k++) {
+      const tp = topics[(k + t * 2) % topics.length], q = tier.find(q => q.t === tp && !used.has(q.id)) || tier.find(q => !used.has(q.id));
+      if (q) { used.add(q.id); out.push(q); }
+    }
+  });
+  return out;
+}
+// תשובות הבדיקה נרשמות כרגיל (record → FSRS): מה שענית נכון כבר נחשב "יודע" ולא יחזור כחדש
+function placement() {
+  const qs = placementQs(); if (!qs.length) return go('#map');
+  runSession(qs, { mode: 'practice', title: 'בדיקת רמה', back: '#level', noTransfer: true, onEnd: res => {
+    const ok = res.filter(r => r.ok).length, p = Math.round(100 * ok / Math.max(1, res.length));
+    const F = (state.journey.fast ||= {}), r = F[state.license] ||= { st: {} }; r.pl = p; save();
+    if (p >= PLACE_PASS * 100 && jOf('fast').S) return fastOffer({ ok, n: res.length });
+    sfx('done');
+    const m = view(`<div class="center lv-res">${sg('green', 'map', 'lg')}<h1><bdi>${ok}/${res.length}</bdi> נכון</h1>
+      <p class="lede" style="margin-inline:auto">כדאי לך המסלול המלא: מתחילים בקל ומתקדמים בקצב שלך. מה שענית עליו נכון לא יחזור כחדש.</p></div>
+      <button class="plate" id="go" type="button">${ic('play')}<span><b>למסלול המלא</b><small>תחנה 1: ${esc(jOf('full').stations[0]?.title || '')}</small></span>${ic('chevron-left')}</button>`);
+    m.querySelector('#go').onclick = () => { setTrack('full'); go('#start/how'); };
+  } });
+}
+// הצעת המסלול המהיר: מסומן מראש. כמה שאלות במקום כמה, ומה יש בו
+function fastOffer(res) {
+  const f = jOf('fast'), full = jOf('full'), n = f.stations.reduce((t, s) => t + s.ids.length, 0), N = full.stations.reduce((t, s) => t + s.ids.length, 0);
+  if (!f.S) return go('#map');
+  const hrs = h => h < 1.5 ? 'כשעה' : `כ-${Math.round(h)} שעות`, saved = hrs((N - n) * SEC_PER_Q / 3600);
+  let pick = 'fast';
+  const opt = (k, i, t, d) => `<button class="lv-opt lv-pick${pick === k ? ' on' : ''}" type="button" role="radio" aria-checked="${pick === k}" data-pick="${k}">${sg(k === 'fast' ? 'amber' : 'circle', i)}<span class="t"><b>${t}</b><small>${d}</small></span><span class="lv-dot" aria-hidden="true"></span></button>`;
+  const m = view(`${res ? '' : `<a href="#level" class="back">${ic('chevron-right')} הרמה שלי</a>`}
+    <header class="lv-head"><span class="sg amber lg" aria-hidden="true">${ic('zap')}</span><h1>${res ? `<bdi>${res.ok}/${res.n}</bdi>. יש לך בסיס!` : 'המסלול המהיר'}</h1></header>
+    <p class="lede">${res ? 'אפשר לדלג על מה שקל ולהתמקד במה שחדש.' : 'יש לך רקע, אז מדלגים על מה שקל.'}</p>
+    <section class="panel lv-save"><b class="num">כ-${n} שאלות במקום ${N}</b><small>${f.S} תחנות במקום ${full.S} · חוסך ${saved}</small></section>
+    <ul class="lv-in">
+      <li>${ic('trending-up')}<span>השאלות הכי קשות</span></li><li>${ic('signpost')}<span>תמרורים פחות מוכרים</span></li>
+      <li>${ic('badge-check')}<span>${lic().bank === 'B' ? 'כללים של רכב פרטי בלבד' : `מה שמיוחד ל-${esc(lic().id)}`}</span></li><li>${ic('hash')}<span>מספרים ומרחקים</span></li></ul>
+    <div class="lv-opts" role="radiogroup" aria-label="בחירת מסלול">${opt('fast', 'zap', 'המסלול המהיר', `${f.S} תחנות · מומלץ לך`)}${opt('full', 'map', 'המסלול המלא', `${full.S} תחנות, הכול מההתחלה`)}</div>
+    <button class="plate" id="go" type="button">${ic('play')}<span><b>יאללה, מתחילים</b><small id="go-sub"></small></span>${ic('chevron-left')}</button>`);
+  const sub = () => { m.querySelector('#go-sub').textContent = pick === 'fast' ? `תחנה 1: ${f.stations[0].title}` : `תחנה 1: ${full.stations[0]?.title || ''}`; };
+  m.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { pick = b.dataset.pick; m.querySelectorAll('[data-pick]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); }); sub(); sfx('tap'); });
+  sub();
+  m.querySelector('#go').onclick = () => {
+    setTrack(pick);
+    if (pick === 'fast') return go('#station/f1');
+    go('#start/how');
+  };
 }
 
 // ---------------------------------------------------------------- settings
@@ -1806,7 +2027,8 @@ function settings(arg) {
   const sec = (id, icon, title, body) => `<details class="set-sec" data-sec="${id}" ${setOpen.has(id) ? 'open' : ''}><summary>${ic(icon)}<span>${title}</span>${ic('chevron-left', 'chev')}</summary><div class="set-in">${body}</div></details>`;
   const m = view(`<a href="#more" class="back">${ic('chevron-right')} עוד</a><h1>הגדרות</h1>
     ${sec('learn', 'brain', 'הלימוד', `
-    <section class="panel"><div class="rowi" style="padding:0">${ic(GROUP_IC[lic().group])}<span class="t"><b>${lic().name}</b><small>${esc(lic().desc)}</small></span><a class="btn sm ghost" href="#onboarding">החלפה</a></div></section>
+    <section class="panel"><div class="rowi" style="padding:0">${ic(GROUP_IC[lic().group])}<span class="t"><b>${lic().name}</b><small>${esc(lic().desc)}</small></span><a class="btn sm ghost" href="#onboarding">החלפה</a></div>
+      <a class="rowi lv-set" href="#level">${sg('amber', 'zap')}<span class="t"><b>הרמה שלי</b><small>${fastOn() ? 'המסלול המהיר' : 'המסלול המלא'} · אפשר לשנות</small></span>${ic('chevron-left', 'chev')}</a></section>
     <section class="panel">
       ${sw('tf', st.thinkFirst, 'חשוב קודם', 'התשובות מוסתרות עד שחשבת על תשובה לבד. עוזר לזכור.')}
       ${sw('cf', st.confidence, 'כמה אני בטוח?', 'לפני שעונים אפשר לסמן "ניחשתי" או "בטוח". ככה יודעים מה באמת ידעת.')}
@@ -1853,7 +2075,8 @@ function settings(arg) {
     ${sec('reset', 'rotate-ccw', 'איפוס ומחיקה', `
     <p class="hint" style="margin-top:0">כל חלק מתאפס לבד, וכל השאר נשאר. לוחצים פעמיים: פעם לבחירה ופעם לאישור.</p>
     <section class="panel rst-list">${Object.entries(RESETS).map(([k, r]) => { const has = r.has(); return `<div class="rst-row"><span class="t"><b>${r.t}</b><small>${r.d}${has ? '' : ' · אין כאן נתונים'}</small></span><button class="btn sm ghost rst" type="button" data-reset="${k}"${has ? '' : ' disabled'}>${ic('rotate-ccw')}<span>איפוס</span></button></div>`; }).join('')}</section>
-    <p class="hint">${ic('milestone', 'inl')} תחנה אחת: נכנסים לתחנה ← "מה קורה בתחנה?" ← "אפס תחנה".</p>`)}
+    <p class="hint">${ic('milestone', 'inl')} תחנה אחת: נכנסים לתחנה ← "מה קורה בתחנה?" ← "אפס תחנה".</p>
+    ${topicRstPanel()}`)}
     ${sec('about', 'info', 'על האפליקציה', `
     <section class="panel grow-panel">${installSlot('settings')}${shareAppBtns()}</section>
     <section class="panel"><p class="hint">שאלות, תשובות ותמונות: <a href="https://data.gov.il/dataset/tqhe" target="_blank" rel="noopener">מאגר השאלות הרשמי של משרד התחבורה</a>, data.gov.il, ברישיון CC BY. הנוסח ומספרי השאלות לא שונו. שאלון A3: data.gov.il.</p>
@@ -1940,8 +2163,8 @@ const brDrop = pre => { const W = wst(); for (const k of Object.keys(W.br)) if (
 // משוב פתוח שנשמר לחזרה מכלי (sessionStorage): נמחק אם הוא שייך למה שאופס
 const pendDrop = pre => { try { const p = JSON.parse(sessionStorage.getItem(PEND_KEY) || 'null'); if (p && (!pre || String(p.href).startsWith(pre))) clearPend(); } catch { clearPend(); } };
 const RESETS = {
-  path: { t: 'המסלול', d: 'ההתקדמות בכל התחנות', has: () => Object.keys(jpeek().st).length > 0,
-    run: () => { jrec().st = {}; brDrop(state.license + ':'); for (const k of Object.keys(warmed)) delete warmed[k]; pendDrop('#station/'); }, ok: 'המסלול אופס. מתחילים מתחנה 1.' },
+  path: { t: 'המסלול', d: 'ההתקדמות בכל התחנות', has: () => Object.keys(jpeek().st).length > 0 || Object.keys(state.journey?.fast?.[state.license]?.st || {}).length > 0,
+    run: () => { jrec('full').st = {}; const F = state.journey?.fast?.[state.license]; if (F) F.st = {}; brDrop(state.license + '-f:'); brDrop(state.license + ':'); for (const k of Object.keys(warmed)) delete warmed[k]; pendDrop('#station/'); }, ok: 'המסלול אופס. מתחילים מתחנה 1.' },
   exams: { t: 'המבחנים', d: 'מלאים, בוחני שבוע, תרגול ומושהה',
     has: () => !!(myExams().length || Object.keys(jpeek().cp).length || Object.keys(state.tracks?.ex?.[state.license] || {}).length || state.plan?.diag || state.plan?.eve || loadExamDraft()),
     run: () => { state.exams = state.exams.filter(e => e.lic && e.lic !== state.license); jrec().cp = {}; delete trk().ex[state.license];
@@ -1959,9 +2182,42 @@ const RESETS = {
 };
 function resetStation(n, withQs) {
   const st = journey().stations[n - 1]; if (!st) return false;
-  delete jrec().st[n]; brDrop(`${state.license}:${n}:`); delete warmed[n]; pendDrop(`#station/${n}/`);
+  // המסלול הפעיל (TK, לפי הכתובת #station/n או #station/fn): רק ההתקדמות, ההפסקות והמשוב הפתוח של התחנה במסלול הזה
+  delete jrec().st[n]; brDrop(`${bk()}:${n}:`); delete warmed[n]; pendDrop(`${stHref(n)}/`);
   if (withQs) dropQuestions(st.ids);
   return true;
+}
+// נושא אחד (תמרורים / חוקי התנועה / בטיחות / הכרת הרכב / ייחודי לרישיון), במאגר של הרישיון הנוכחי:
+// מצב החזרה המרווחת, יומני התשובות וההתנהגות, וסוגי הטעויות של כללי הנושא. withSt: גם השאלות האלו בתחנות (נענו/טעויות/תיקון)
+const topicQs = t => t === 'delta' ? deltaPool() : own(TOPICS, t) ? pool().filter(q => q.t === t) : [];
+const topicName = t => t === 'delta' ? `ייחודי ל-${lic().id}` : own(TOPICS, t)?.title;
+function topicHas(t) {
+  const ids = new Set(topicQs(t).map(q => q.id));
+  if ([...ids].some(id => state.items[id]) || state.log.some(e => ids.has(String(e.id)))) return true;
+  return t !== 'delta' && Object.values(state.mis).some(v => v?.concept && own(C, v.concept)?.topic === t);
+}
+function resetTopic(t, withSt) {
+  const qs = topicQs(t); if (!qs.length) return null;
+  const set = new Set(qs.map(q => q.id));
+  dropQuestions([...set]);
+  if (t !== 'delta') for (const [k, v] of Object.entries(state.mis)) if (v?.concept && own(C, v.concept)?.topic === t) delete state.mis[k];
+  // המסלול המלא (by) והמסלול המהיר (fast), כל אחד עם קידומת ההחלטות שלו בשזירה
+  if (withSt) for (const [r, pre] of [[state.journey?.by?.[state.license], `${state.license}:`], [state.journey?.fast?.[state.license], `${state.license}-f:`]]) if (r?.st) for (const [n, s] of Object.entries(r.st)) {
+    const n0 = (s.a?.length || 0) + (s.x?.length || 0);
+    for (const f of ['a', 'w', 'm', 'x']) if (Array.isArray(s[f])) s[f] = s[f].filter(id => !set.has(id));
+    if (s.x && !s.x.length) delete s.x;
+    if ((s.a?.length || 0) + (s.x?.length || 0) === n0) continue;
+    delete s.d; delete warmed[n]; pendDrop(`#station/${n}/`);
+    if (!s.a?.length && !s.x) { delete r.st[n]; brDrop(`${pre}${n}:`); }
+  }
+  return topicName(t);
+}
+// "איפוס ומחיקה" בהגדרות: נושא אחד. תיבת סימון אחת לכל הרשימה (rst-tp)
+function topicRstPanel() {
+  const rows = topicProgress(); if (!rows.length) return '';
+  return `<h3 class="rst-h">נושא אחד</h3><section class="panel rst-tp"><p class="hint">כל השאלות של הנושא במאגר של ${esc(lic().name)}: החזרות, התשובות וסימוני הטעויות. ההתקדמות בתחנות נשארת, אלא אם מסמנים:</p>
+    <label class="rst-opt"><input type="checkbox" data-reset-opt> גם את ההתקדמות בתחנות של שאלות אלו</label>
+    ${rows.map(r => { const has = topicHas(r.t); return `<div class="rst-row"><span class="t"><b>${esc(r.title)}</b><small>${r.n} שאלות${has ? '' : ' · אין כאן נתונים'}</small></span><button class="btn sm ghost rst" type="button" data-reset="topic:${r.t}"${has ? '' : ' disabled'}>${ic('rotate-ccw')}<span>איפוס</span></button></div>`; }).join('')}</section>`;
 }
 function resetAll(withJournal) {
   reset({ withJournal }); for (const k of Object.keys(warmed)) delete warmed[k]; pendDrop(); clearRet();
@@ -1980,9 +2236,10 @@ document.addEventListener('click', e => {
   }
   if (performance.now() - +b.dataset.at < 400) return; // לחיצה שנייה מהירה מדי = הקשה כפולה, לא אישור
   clearTimeout(b._rt);
-  const [key, arg] = b.dataset.reset.split(':'), withQs = !!b.closest('.rst-box')?.querySelector('input[data-reset-opt]')?.checked;
+  const [key, arg] = b.dataset.reset.split(':'), withQs = !!b.closest('.rst-box, .rst-tp')?.querySelector('input[data-reset-opt]')?.checked;
   let msg;
   if (key === 'station') { if (!resetStation(+arg, withQs)) return; msg = withQs ? `תחנה ${+arg} אופסה, כולל ההיסטוריה של השאלות.` : `תחנה ${+arg} אופסה.`; }
+  else if (key === 'topic') { const T = resetTopic(arg, withQs); if (!T) return; msg = withQs ? `${T}: הנושא אופס, כולל ההתקדמות בתחנות של שאלותיו.` : `${T}: הנושא אופס. התחנות לא השתנו.`; }
   else { const r = own(RESETS, key); if (!r) return; r.run(); msg = r.ok; }
   save(); toast(msg);
   const y = scrollY, inSettings = location.hash.startsWith('#settings');
@@ -2027,6 +2284,7 @@ function more() {
     ])}
     ${sec('h-me', 'אני', [
       row('#me', 'circle', 'gauge', 'ההתקדמות שלי'),
+      row('#level', 'amber', 'zap', 'הרמה שלי והמסלול המהיר', fastOn() ? 'מהיר' : ''),
       act('data-spread', 'circle', 'share-2', 'לשתף עם חברים'),
       row('#settings', 'square', 'settings', 'הגדרות'),
       row('#start', 'circle', 'map', 'איך לומדים כאן'),
@@ -2442,6 +2700,7 @@ function me() {
     <div class="road-caption"><span>סיכוי לעבור ${passChance(pp)}${fine('data', '')}</span><span>נראו <b class="num">${S.seen}</b>/${S.P.length}</span><span>רצף <b class="num">${S.streak}</b> ימים</span></div>
     <a class="plate green" href="#share" style="margin-top:14px">${ic('trophy')}<span><b>כרטיס ההתקדמות שלי</b><small>תמונה לשיתוף עם המשפחה</small></span></a>
     <a class="plate outline" href="#acquired" style="margin-top:10px">${ic('circle-check')}<span><b>מה שכבר רכשת</b><small>מונחים, כללים, מספרים, העשרה, כלים ושאלות שאתה כבר יודע</small></span>${ic('chevron-left')}</a>
+    ${meProgress(S.P, S.topics)}
     <h2>פרטים</h2>
     <section class="panel">
       <label class="tog"><span><b>שם</b><small>יופיע בבית ובכרטיס ההתקדמות</small></span><input type="text" id="pname" value="${esc(pr.name || '')}" maxlength="24" placeholder="השם שלך" class="field"></label>
@@ -2481,11 +2740,8 @@ function me() {
       <a class="tile" href="#journal"><b class="num">${S.lessons}${S.lessonMin ? '/' + S.lessonMin : ''}</b><small>שיעורי נהיגה</small></a>
     </div>
 
-    ${S.concepts.length ? `<h2>שליטה לפי כלל</h2><div class="rows cl">${S.concepts.slice(0, 6).concat(S.concepts.length > 6 ? S.concepts.slice(-4) : []).filter((c, i, a) => a.indexOf(c) === i).map(c => `<a class="rowi" href="#concept/${c.k}">${topicSg(C[c.k].topic)}<span class="t"><b>${esc(C[c.k].title)}</b><span class="meter ${c.acc >= 0.8 ? 'green' : ''}"><i style="width:${pct(c.acc)}"></i></span></span><span class="end">${pct(c.acc)}</span></a>`).join('')}</div><p class="hint">למעלה החזקים, למטה מה שכדאי לחזק.</p>` : ''}
-
-    <h2>שליטה לפי נושא</h2>
-    <p class="hint">לחיצה על נושא: תרגול רק שלו.</p>
-    <div class="rows">${S.topics.map(x => `<a class="rowi" href="${x.href}">${x.t === 'delta' ? sg('square', GROUP_IC[L.group]) : topicSg(x.t)}<span class="t"><b>${esc(x.title)}</b><small><bdi>${x.known}/${x.n}</bdi> שאלות שאתה כבר יודע</small><span class="meter"><i style="width:${pct(x.ms)}"></i></span></span><span class="end">${pct(x.ms)}</span></a>`).join('')}</div>`);
+    ${S.concepts.length ? `<h2>שליטה לפי כלל</h2><div class="rows cl">${S.concepts.slice(0, 6).concat(S.concepts.length > 6 ? S.concepts.slice(-4) : []).filter((c, i, a) => a.indexOf(c) === i).map(c => `<a class="rowi" href="#concept/${c.k}">${topicSg(C[c.k].topic)}<span class="t"><b>${esc(C[c.k].title)}</b><span class="meter ${c.acc >= 0.8 ? 'green' : ''}"><i style="width:${pct(c.acc)}"></i></span></span><span class="end">${pct(c.acc)}</span></a>`).join('')}</div><p class="hint">למעלה החזקים, למטה מה שכדאי לחזק.</p>` : ''}`);
+  bindTopicMenus(m);
   m.querySelector('#pname').addEventListener('change', e => { const v = e.target.value.trim().slice(0, 24); if (v === (pr.name || '')) return; pr.name = v; save(); toast('השם נשמר.'); });
   m.querySelector('#goal').addEventListener('change', e => { pr.goal = nn(e.target.value) || 30; save(); me(); });
   m.querySelector('#tsize').addEventListener('change', e => { pr.scale = e.target.value; save(); applyScale(); });
