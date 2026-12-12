@@ -15,7 +15,7 @@ import { exportBackup, readBackup } from './backup.js';
 import { roadtestFor } from './roadtest.js';
 import { sectionsFor, walkSVG, variantOf, airDefault } from './pretrip.js';
 import { buildJourney, buildFast, migrateStations, stationStatus, PART, JOURNEY_V } from './journey.js';
-import { scores as diffScores } from './difficulty.js';
+import { scores as diffScores, isNumeric, isSign } from './difficulty.js';
 import { mountTracks, trackExamOpts } from './tracks.js';
 import { fine, installSlot, shareAppBtns } from './grow.js';
 import { TOOLS, TOOL_ROUTES, toolOfRoute, toolOk, toolForConcept, stationTools, pickBreak, buildGame, spacedOrder } from './weave.js';
@@ -165,7 +165,7 @@ function onboarding() {
   const groups = {};
   LICENSES.slice().sort((a, b) => gi(a.group) - gi(b.group)).forEach(l => (groups[l.group] ||= []).push(l));
   const code = l => l.id === 'CE' ? 'C+E' : l.id === 'T1' ? '1' : l.id;
-  const m = view(`${lic() ? `<a href="#settings" class="back">${ic('chevron-right')} חזרה להגדרות</a>` : ''}<header class="ob-hero">
+  const m = view(`${lic() ? `<a href="#more" class="back">${ic('chevron-right')} עוד</a>` : ''}<header class="ob-hero">
       <div class="ob-sign ob-compact"><span class="ob-mark" aria-hidden="true">${ic('route')}</span>
         <h1>תאוריה בהבנה</h1></div>
       <p class="ob-lede">לא לשנן תשובות. להבין את ההיגיון של כל כלל, ולתקן את החשיבה איפה שהיא נשברת.</p>
@@ -349,13 +349,13 @@ function examStepRow(o) {
 // מבחן מושהה בבית: שורה קטנה (הכפתור הראשי נשאר התחנה)
 function resumeRow(d) {
   const answered = d.ans.filter(a => a != null).length, mins = Math.max(1, Math.ceil((d.end - Date.now()) / 60000));
-  return `<div class="rows hstep"><button class="rowi" id="resume" type="button">${sg('green', 'flag')}<span class="t"><small>מבחן מושהה${d.kind === 'eve' ? ' · ערב לפני' : d.kind === 'cp' ? ' · בוחן שלב' : d.kind === 'trk' ? ' · מסלול המבחנים' : ''}</small><b>להמשיך את המבחן</b><small>נענו <bdi>${answered}/${d.ids.length}</bdi> · נותרו ${plural(mins, 'דקה אחת', 'דקות')}</small></span>${ic('chevron-left', 'chev')}</button></div>`;
+  return `<div class="rows hstep"><button class="rowi" id="resume" type="button">${sg('green', 'flag')}<span class="t"><small>מבחן מושהה${d.kind === 'eve' ? ' · ערב לפני' : d.kind === 'cp' ? ' · בוחן שלב' : d.kind === 'trk' ? ' · מסלול המבחנים' : d.kind === 'lvl' ? ' · אתגר הרמה' : ''}</small><b>להמשיך את המבחן</b><small>נענו <bdi>${answered}/${d.ids.length}</bdi> · נותרו ${plural(mins, 'דקה אחת', 'דקות')}</small></span>${ic('chevron-left', 'chev')}</button></div>`;
 }
 // סיכוי לעבור: רק אחרי מבחן מלא ראשון (לפני כן ההערכה נשענת בעיקר על שאלות שלא נראו ומטעה)
 const passChance = pp => myExams().length ? `<b class="num">${pct(pp.pass || 0)}</b>` : '<small>יוצג אחרי המבחן המלא הראשון</small>';
 function resumePlate(d) {
   const answered = d.ans.filter(a => a != null).length, mins = Math.max(1, Math.ceil((d.end - Date.now()) / 60000));
-  return `<button class="plate green" id="resume" type="button" style="margin-top:18px">${ic('flag')}<span><b>להמשיך את המבחן</b><small>${d.kind === 'eve' ? 'ערב לפני · ' : d.kind === 'cp' ? 'בוחן שלב · ' : d.kind === 'trk' ? 'מסלול המבחנים · ' : ''}נענו <bdi>${answered}/${d.ids.length}</bdi> · נותרו ${plural(mins, 'דקה אחת', 'דקות')}</small></span>${ic('chevron-left')}</button>`;
+  return `<button class="plate green" id="resume" type="button" style="margin-top:18px">${ic('flag')}<span><b>להמשיך את המבחן</b><small>${d.kind === 'eve' ? 'ערב לפני · ' : d.kind === 'cp' ? 'בוחן שלב · ' : d.kind === 'trk' ? 'מסלול המבחנים · ' : d.kind === 'lvl' ? 'אתגר הרמה · ' : ''}נענו <bdi>${answered}/${d.ids.length}</bdi> · נותרו ${plural(mins, 'דקה אחת', 'דקות')}</small></span>${ic('chevron-left')}</button>`;
 }
 
 // ---------------------------------------------------------------- "מה שכבר רכשת" (#acquired)
@@ -1142,7 +1142,7 @@ function exam() {
   const m = view(`<a href="#exammap" class="back">${ic('chevron-right')} מבחנים</a><h1>מבחן מלא</h1><p class="sub">30 שאלות, 40 דקות. עוברים ב-26.</p>
     ${draft ? resumePlate(draft) : ''}
     <button class="plate green" id="go">${ic('flag')}<span><b>התחל מבחן</b><small>השעון מתחיל ברגע הלחיצה</small></span></button>
-    ${how(`<p>כמו במבחן האמיתי: אין משוב בזמן המבחן. בסוף רואים הסבר לכל טעות.</p><p>${ic('bell')} תזכורות זמן: 10, 5 ודקה לסיום. ${notifState() === 'granted' ? 'יופיעו גם אם תצא מהמסך.' : 'כדי לקבל אותן גם מחוץ לאפליקציה, הפעל התראות בהגדרות.'}</p>`)}
+    ${how(`<p>כמו במבחן האמיתי: אין משוב בזמן המבחן. בסוף רואים הסבר לכל טעות.</p><p>${ic('bell')} תזכורות זמן: 10, 5 ודקה לסיום. ${notifState() === 'granted' ? 'יופיעו גם אם תצא מהמסך.' : 'כדי לקבל אותן גם מחוץ לאפליקציה, הפעל התראות: עוד ← תצוגה, הקראה וצלילים ← צלילים, רטט ותזכורות.'}</p>`)}
     <section class="panel audio-intro"><h2 class="h3">${ic('headphones')} מבחן בשמע</h2>
       <p>כל שאלה והתשובות מוקראות בקול. מומלץ עם אוזניות.</p>
       ${ttsSupported() ? `<button class="btn wide ghost" id="go-audio">${ic('headphones')} התחל מבחן בשמע</button><div id="voicehelp"></div>`
@@ -1171,7 +1171,7 @@ function resumeExam() {
   if (!d) { toast('הזמן של המבחן הזה כבר נגמר.', 'warn'); return go('#exam'); }
   const byId = new Map(Q.map(q => [q.id, q])), qs = d.ids.map(id => byId.get(id));
   if (qs.some(q => !q)) { clearExamDraft(); toast('לא ניתן לשחזר את המבחן הזה.', 'warn'); return go('#exam'); }
-  runExam(qs, { audio: d.audio, resume: d, ...(d.kind === 'eve' ? { back: '#eve', after: eveReview } : d.kind === 'cp' ? cpOpts(d.cp, qs.length) : d.kind === 'trk' ? trackExamOpts(d.cp, qs.length) : {}) });
+  runExam(qs, { audio: d.audio, resume: d, ...(d.kind === 'eve' ? { back: '#eve', after: eveReview } : d.kind === 'cp' ? cpOpts(d.cp, qs.length) : d.kind === 'trk' ? trackExamOpts(d.cp, qs.length) : d.kind === 'lvl' ? placeOpts(qs.length) : {}) });
 }
 // opt.audio – מבחן בשמע; opt.back – לאן היציאה מובילה; opt.after(res, s) – ממשיך זרימה אחרי הסיכום; opt.resume – טיוטה שמורה
 function runExam(qs, opt = {}) {
@@ -1179,9 +1179,9 @@ function runExam(qs, opt = {}) {
   const ans = R ? R.ans.slice() : new Array(qs.length).fill(null), flags = R ? R.flags.slice() : new Array(qs.length).fill(false);
   // opt.minutes / opt.kind / opt.cp / opt.onResult / opt.review: בוחן שבועי (מאגר ואורך מותאמים, לא נרשם כמבחן מלא)
   const end = R ? R.end : Date.now() + (opt.minutes || 40) * 60000, kind = opt.kind || (opt.after ? 'eve' : 'exam');
-  const notes = examNotes();
+  const notes = kind === 'lvl' ? 'hide' : examNotes();
   // אוטומטי, מהמבחן המלא הרביעי: הודעה חד-פעמית שההערות ירדו
-  if (!R && (state.settings.imgNotes || 'auto') === 'auto' && notes === 'hide' && !state.ui.noteGone) { state.ui.noteGone = 1; save(); toast('מעכשיו המבחנים בלי הערות – כמו במבחן האמיתי', 'info', 5000); }
+  if (!R && kind !== 'lvl' && (state.settings.imgNotes || 'auto') === 'auto' && notes === 'hide' && !state.ui.noteGone) { state.ui.noteGone = 1; save(); toast('מעכשיו המבחנים בלי הערות – כמו במבחן האמיתי', 'info', 5000); }
   // מעקב התנהגות במבחן: זמן מצטבר לשאלה, מספר ביקורים, היסטוריית בחירות (כולל חזרה ושינוי)
   const tr = qs.map(() => ({ ms: 0, visits: 0, picks: [] }));
   let cur = null;
@@ -1213,7 +1213,7 @@ function runExam(qs, opt = {}) {
   const render = (autoAdvanced = false) => {
     armed = false; stopSpeech();
     const answered = ans.filter(a => a != null).length, fl = flagged();
-    const mm = view(`<div class="sbar"><button class="x" id="quit" aria-label="יציאה מהמבחן">${ic('x')}</button><span class="title">${opt.audio ? 'מבחן בשמע' : 'מבחן'} · <bdi>${answered}/${qs.length}</bdi> נענו</span><span class="clock" id="clock" aria-live="off"></span>
+    const mm = view(`<div class="sbar"><button class="x" id="quit" aria-label="יציאה מהמבחן">${ic('x')}</button><span class="title">${opt.audio ? 'מבחן בשמע' : kind === 'lvl' ? 'אתגר הרמה' : 'מבחן'} · <bdi>${answered}/${qs.length}</bdi> נענו</span><span class="clock" id="clock" aria-live="off"></span>
       <span class="track"><i style="width:${pct(answered / qs.length)}"></i></span></div>
       <div class="ex-top"><details class="dotsd" ${dotsOpen ? 'open' : ''}><summary aria-label="מעבר בין שאלות: שאלה ${i + 1} מתוך ${qs.length}"><bdi>${i + 1}/${qs.length}</bdi>${ic('chevron-left', 'chev')}</summary>
       <div class="dots" role="navigation" aria-label="מעבר בין שאלות">${qs.map((_, k) => `<button data-i="${k}" class="${k === i ? 'cur' : ''} ${ans[k] != null ? 'done' : ''} ${flags[k] ? 'flag' : ''}" aria-label="שאלה ${k + 1}${ans[k] != null ? ', נענתה' : ''}${flags[k] ? ', מסומנת לחזרה' : ''}">${k + 1}</button>`).join('')}</div></details>
@@ -1360,7 +1360,7 @@ function lab() {
     <h2>הכללים החלשים שלך</h2>
     ${weak.length ? `<div class="rows">${weak.map(([k, , s, b]) => `<a class="rowi" href="#concept/${k}">${topicSg(C[k].topic)}<span class="t"><b>${esc(C[k].title)}</b><small>${nn(b) === 1 ? 'טעות אחת' : `${nn(b)} טעויות`} מתוך ${nn(s)}</small><span class="meter red"><i style="width:${pct(b / s)}"></i></span></span>${ic('chevron-left', 'chev')}</a>`).join('')}</div>` : '<p class="hint">עוד אין נתונים.</p>'}
     ${rstFoot('lab')}`);
-  m.querySelectorAll('[data-set]').forEach(b => b.onclick = () => { state.settings[b.dataset.set] = true; save(); toast('הופעל. אפשר לכבות בהגדרות.'); lab(); });
+  m.querySelectorAll('[data-set]').forEach(b => b.onclick = () => { state.settings[b.dataset.set] = true; save(); toast('הופעל. אפשר לכבות ב"עוד" ← אופן הלימוד.'); lab(); });
 }
 function dxAdvice(t) {
   return {
@@ -1937,8 +1937,10 @@ function start(arg) {
 // ---------- שאלת הרמה (#level), המסלול המהיר (#level/fast) ובדיקת רמה (#level/test)
 // מתי: אחרי בחירת רישיון ללומד חדש (לפני ההכוונה), ושוב מ"עוד" ומההגדרות. 4 תשובות, מסך אחד
 const LEVELS_UI = [['zero', 'signpost', 'מתחיל מאפס', 'לומדים הכול, מהקל לקשה'], ['some', 'book-open', 'יש לי קצת ידע', 'המסלול המלא, בקצב שלך'],
-  ['prior', 'badge-check', 'יש לי רישיון אחר / למדתי בעבר', 'למשל: יש לך B ואתה לומד C1'], ['test', 'gauge', 'רוצה לבדוק את עצמי', '15 שאלות, כ-8 דקות']];
-const PLACE_N = 15, PLACE_PASS = 0.7;
+  ['prior', 'badge-check', 'יש לי רישיון אחר / למדתי בעבר', 'למשל: יש לך B ואתה לומד C1'], ['test', 'gauge', 'רוצה לבדוק את עצמי', 'אתגר: 30 שאלות קשות, 30 דקות']];
+// אתגר הרמה: קשה מהמבחן האמיתי – 30 שאלות מרמה בינונית ומעלה, 30 דקות (במבחן: 40), בלי הערות לתמונות.
+// 24 נכונות (80%) על שאלות קשות = בסיס חזק → הצעת המסלול המהיר
+const PLACE_N = 30, PLACE_MIN = 30, PLACE_NEED = 24;
 function setTrack(tk) {
   const F = (state.journey ||= { v: JOURNEY_V, by: {}, fast: {} }).fast ||= {}, r = F[state.license] ||= { st: {} };
   if (tk === 'fast') r.on = 1; else delete r.on;
@@ -1946,7 +1948,8 @@ function setTrack(tk) {
 }
 function level(arg, fresh = false) {
   if (arg === 'fast') return fastOffer();
-  if (arg === 'test') return placement();
+  if (arg === 'test' || arg === 'test/go') return placement(arg === 'test/go' ? 'go' : '');
+  if (arg === 'full') { setTrack('full'); return go('#start/how'); }
   const cur = state.journey?.lvl;
   const m = view(`${fresh ? '' : `<a href="#more" class="back">${ic('chevron-right')} עוד</a>`}
     <header class="lv-head"><span class="sg amber lg" aria-hidden="true">${ic('zap')}</span><h1>מה הרמה שלך?</h1></header>
@@ -1960,32 +1963,65 @@ function level(arg, fresh = false) {
     setTrack('full'); go(fresh ? '#start/how' : '#map');
   });
 }
-// 15 שאלות: 5 קלות, 5 בינוניות, 5 קשות (לפי מדד הקושי), בסבב על הנושאים. אקראי בתוך כל שליש
+// בחירת השאלות: רק מהטווח הבינוני-קשה של המאגר (אחוזון 50–95 במדד הקושי), עם מכסות מינימום לכל סוג ידע:
+// ייחודי לרישיון, מספרים, תמרורים (הנדירים קודם), תמונות מצב, ניסוח מכשיל, וכל נושא. בלי שני מושגים זהים כשאפשר
+const NEG_RX = /(^|[^א-ת])(ו|ש|כש|ה)?(אינו|אינה|אינם|אינן|אין|לא|למעט|בלבד|מלבד|אסור|חוץ)(?=$|[^א-ת])/;
 function placementQs() {
-  const P = pool(), D = diffScores(Q), by = P.slice().sort((a, b) => D.get(a.id) - D.get(b.id)), third = Math.ceil(by.length / 3);
-  const topics = [...new Set(P.map(q => q.t))].sort(), out = [], used = new Set();
-  [0, 1, 2].forEach(t => {
-    const tier = shuffle(by.slice(t * third, (t + 1) * third));
-    for (let k = 0; k < PLACE_N / 3; k++) {
-      const tp = topics[(k + t * 2) % topics.length], q = tier.find(q => q.t === tp && !used.has(q.id)) || tier.find(q => !used.has(q.id));
-      if (q) { used.add(q.id); out.push(q); }
-    }
-  });
-  return out;
+  const P = pool(), D = diffScores(Q), L = lic(); if (!P.length) return [];
+  const by = P.slice().sort((a, b) => D.get(a.id) - D.get(b.id));
+  const band = shuffle(by.slice(Math.floor(by.length * 0.5), Math.ceil(by.length * 0.95)));
+  const n = Math.min(PLACE_N, band.length), out = [], used = new Set(), kUse = new Map();
+  const take = q => { used.add(q.id); out.push(q); kUse.set(q.k[0], (kUse.get(q.k[0]) || 0) + 1); };
+  // מועמד: שעוד לא נבחר; קודם מושג שעוד לא הופיע, אחר כך מושג שהופיע פעם אחת
+  const pickOf = (test, pref = band) => [0, 1, 9].map(cap => pref.find(q => !used.has(q.id) && test(q) && (kUse.get(q.k[0]) || 0) <= cap)).find(Boolean);
+  const rareSigns = band.filter(isSign).sort((a, b) => D.get(b.id) - D.get(a.id));
+  const quota = [
+    [L.bank === 'B' ? 0 : 7, q => !q.L.includes('B')],          // מה שמיוחד לרישיון שלך
+    [5, isNumeric],                                              // מספרים, מרחקים, משקלים
+    [6, isSign, rareSigns],                                      // תמרורים, הנדירים קודם
+    [3, q => q.img && !isSign(q)],                               // תמונת מצב בכביש
+    [3, q => NEG_RX.test(q.q)],                                  // ניסוח מכשיל
+    ...[...new Set(P.map(q => q.t))].map(t => [2, q => q.t === t]), // כל נושא לפחות פעמיים
+  ];
+  for (const [k, test, pref] of quota) {
+    let have = out.filter(test).length;
+    while (have < k && out.length < n) { const q = pickOf(test, pref); if (!q) break; take(q); have++; }
+  }
+  while (out.length < n) { const q = pickOf(() => true); if (!q) break; take(q); }
+  return shuffle(out);
 }
-// תשובות הבדיקה נרשמות כרגיל (record → FSRS): מה שענית נכון כבר נחשב "יודע" ולא יחזור כחדש
-function placement() {
-  const qs = placementQs(); if (!qs.length) return go('#map');
-  runSession(qs, { mode: 'practice', title: 'בדיקת רמה', back: '#level', noTransfer: true, onEnd: res => {
-    const ok = res.filter(r => r.ok).length, p = Math.round(100 * ok / Math.max(1, res.length));
-    const F = (state.journey.fast ||= {}), r = F[state.license] ||= { st: {} }; r.pl = p; save();
-    if (p >= PLACE_PASS * 100 && jOf('fast').S) return fastOffer({ ok, n: res.length });
-    sfx('done');
-    const m = view(`<div class="center lv-res">${sg('green', 'map', 'lg')}<h1><bdi>${ok}/${res.length}</bdi> נכון</h1>
-      <p class="lede" style="margin-inline:auto">כדאי לך המסלול המלא: מתחילים בקל ומתקדמים בקצב שלך. מה שענית עליו נכון לא יחזור כחדש.</p></div>
-      <button class="plate" id="go" type="button">${ic('play')}<span><b>למסלול המלא</b><small>תחנה 1: ${esc(jOf('full').stations[0]?.title || '')}</small></span>${ic('chevron-left')}</button>`);
-    m.querySelector('#go').onclick = () => { setTrack('full'); go('#start/how'); };
-  } });
+const placeOpts = (n, prev) => {
+  const review = { need: Math.min(PLACE_NEED, Math.ceil(n * 0.8)), label: 'אתגר הרמה', backHref: '#level', backLabel: 'הרמה שלי' };
+  return { kind: 'lvl', minutes: PLACE_MIN, back: '#level', review,
+    onResult: (s, total) => {
+      const F = (state.journey.fast ||= {}), r = F[state.license] ||= { st: {} }; r.pl = Math.round(100 * s / Math.max(1, total));
+      const pass = s >= review.need && jOf('fast').S;
+      review.okText = 'עברת אתגר קשה מהמבחן האמיתי. המסלול המהיר מתאים לך.';
+      review.failText = 'השאלות כאן קשות מהמבחן האמיתי, אז זו לא תוצאה רעה. כדאי לך המסלול המלא: מה שענית נכון לא יחזור כחדש.';
+      Object.assign(review, pass ? { backHref: '#level/fast', backLabel: 'למסלול המהיר' } : { backHref: '#level/full', backLabel: 'למסלול המלא' });
+    } };
+};
+function placement(arg) {
+  const d = loadExamDraft(), lvlD = d && d.kind === 'lvl' ? d : null;
+  if (arg === 'go') {
+    history.replaceState(null, '', '#level/test'); // רענון/חזרה לא מתחילים אתגר חדש
+    if (lvlD) return resumeExam();
+    const qs = placementQs(); if (!qs.length) return go('#map'); return runExam(qs, placeOpts(qs.length));
+  }
+  const m = view(`<a href="#level" class="back">${ic('chevron-right')} הרמה שלי</a>
+    <header class="lv-head"><span class="sg amber lg" aria-hidden="true">${ic('gauge')}</span><h1>אתגר הרמה</h1></header>
+    <p class="lede">קשה יותר מהמבחן האמיתי. אם תעבור אותו, יש לך בסיס חזק.</p>
+    <ul class="lv-in">
+      <li>${ic('trending-up')}<span>${PLACE_N} שאלות מרמה בינונית ומעלה, בלי שאלות קלות</span></li>
+      <li>${ic('layers')}<span>מכל סוגי הידע: ${lic().bank === 'B' ? '' : `מה שמיוחד ל-${esc(lic().id)}, `}מספרים, תמרורים נדירים, תמונות מצב וניסוחים מכשילים</span></li>
+      <li>${ic('clock')}<span>${PLACE_MIN} דקות במקום 40, בלי הערות על התמונות</span></li>
+      <li>${ic('target')}<span>${PLACE_NEED} נכונות ומעלה: מוצע לך המסלול המהיר</span></li></ul>
+    <button class="plate" id="go" type="button">${ic('play')}<span><b>${lvlD ? 'להמשיך את האתגר' : 'להתחיל את האתגר'}</b><small>${lvlD ? `נענו <bdi>${lvlD.ans.filter(a => a != null).length}/${lvlD.ids.length}</bdi>` : 'התשובות נרשמות: מה שתענה נכון לא יחזור כחדש'}</small></span>${ic('chevron-left')}</button>`);
+  m.querySelector('#go').onclick = () => {
+    const dr = loadExamDraft();
+    if (dr && dr.kind !== 'lvl' && !confirm('יש מבחן מושהה. התחלת האתגר תחליף אותו כשתענה על השאלה הראשונה. להמשיך?')) return;
+    go('#level/test/go');
+  };
 }
 // הצעת המסלול המהיר: מסומן מראש. כמה שאלות במקום כמה, ומה יש בו
 function fastOffer(res) {
@@ -2014,18 +2050,19 @@ function fastOffer(res) {
 }
 
 // ---------------------------------------------------------------- settings
-// הקבוצה שהכי בשימוש פתוחה כברירת מחדל
-const setOpen = new Set(['learn']);
+const SET_T = { learn: 'אפשרויות בתרגול', display: 'מצב תצוגה', read: 'הקראה בקול', sound: 'צלילים, רטט ותזכורות', data: 'גיבוי ושימוש בלי קליטה', reset: 'איפוס ומחיקה', about: 'על האפליקציה' };
 function settings(arg) {
   // #settings/tts (מחלון ההקראה) או #settings/<קבוצה>: פותחים את הקבוצה הזו
-  const want = arg === 'tts' ? 'read' : arg;
-  if (['learn', 'display', 'read', 'sound', 'data', 'reset', 'about'].includes(want)) setOpen.add(want);
+  // אין מסך הגדרות כללי: כל קבוצה היא עמוד משלה שנפתח מ"עוד". כתובת בלי קבוצה (קישור ישן) – הלימוד
+  const want = arg === 'tts' ? 'read' : SET_T[arg] ? arg : 'learn';
+  if (arg !== want) fallback('#settings/' + want);
   const st = state.settings;
   const ns = notifState();
   const nsText = { granted: 'פעיל', denied: 'חסום בדפדפן', default: 'לא הופעל', unsupported: 'לא נתמך במכשיר' }[ns];
   const sw = (id, on, title, sub) => `<label class="tog"><span><b>${title}</b><small>${sub}</small></span><input type="checkbox" class="switch" id="${id}" ${on ? 'checked' : ''}></label>`;
-  const sec = (id, icon, title, body) => `<details class="set-sec" data-sec="${id}" ${setOpen.has(id) ? 'open' : ''}><summary>${ic(icon)}<span>${title}</span>${ic('chevron-left', 'chev')}</summary><div class="set-in">${body}</div></details>`;
-  const m = view(`<a href="#more" class="back">${ic('chevron-right')} עוד</a><h1>הגדרות</h1>
+  // כל הקבוצות נבנות (כך כל המטפלים למטה מוצאים את האלמנטים שלהם), ורק הקבוצה המבוקשת מוצגת
+  const sec = (id, icon, title, body) => `<div class="set-page" data-sec="${id}"${id === want ? '' : ' hidden'}><div class="set-in">${body}</div></div>`;
+  const m = view(`<a href="#more" class="back">${ic('chevron-right')} עוד</a><h1>${SET_T[want]}</h1>
     ${sec('learn', 'brain', 'הלימוד', `
     <section class="panel"><div class="rowi" style="padding:0">${ic(GROUP_IC[lic().group])}<span class="t"><b>${lic().name}</b><small>${esc(lic().desc)}</small></span><a class="btn sm ghost" href="#onboarding">החלפה</a></div>
       <a class="rowi lv-set" href="#level">${sg('amber', 'zap')}<span class="t"><b>הרמה שלי</b><small>${fastOn() ? 'המסלול המהיר' : 'המסלול המלא'} · אפשר לשנות</small></span>${ic('chevron-left', 'chev')}</a></section>
@@ -2069,29 +2106,28 @@ function settings(arg) {
       <input type="file" id="bfile" accept="application/json,.json" hidden>
       <p class="hint" id="bmsg" role="status"></p><div class="bconf" id="bconf" hidden></div>
       </section>
-    <section class="panel rst-all"><div class="tog" style="padding-top:0"><span><b>איפוס הכול</b><small>מוחק את כל הלמידה: שאלות, תחנות, מבחנים, כללים, העשרה, טעויות וסימונים. הרישיון וההגדרות נשמרים.</small></span></div>
-      <label class="rst-opt"><input type="checkbox" id="rs-all"> גם היומן והפרופיל (שם, יעד יומי ותאריך המבחן)</label>
-      <button class="btn ghost" id="rs" style="margin-top:8px">${ic('rotate-ccw')} איפוס הכול</button></section>`)}
+`)}
     ${sec('reset', 'rotate-ccw', 'איפוס ומחיקה', `
     <p class="hint" style="margin-top:0">כל חלק מתאפס לבד, וכל השאר נשאר. לוחצים פעמיים: פעם לבחירה ופעם לאישור.</p>
     <section class="panel rst-list">${Object.entries(RESETS).map(([k, r]) => { const has = r.has(); return `<div class="rst-row"><span class="t"><b>${r.t}</b><small>${r.d}${has ? '' : ' · אין כאן נתונים'}</small></span><button class="btn sm ghost rst" type="button" data-reset="${k}"${has ? '' : ' disabled'}>${ic('rotate-ccw')}<span>איפוס</span></button></div>`; }).join('')}</section>
     <p class="hint">${ic('milestone', 'inl')} תחנה אחת: נכנסים לתחנה ← "מה קורה בתחנה?" ← "אפס תחנה".</p>
-    ${topicRstPanel()}`)}
+    ${topicRstPanel()}
+    <section class="panel rst-all"><div class="tog" style="padding-top:0"><span><b>איפוס הכול</b><small>מוחק את כל הלמידה: שאלות, תחנות, מבחנים, כללים, העשרה, טעויות וסימונים. הרישיון וההגדרות נשמרים.</small></span></div>
+      <label class="rst-opt"><input type="checkbox" id="rs-all"> גם היומן והפרופיל (שם, יעד יומי ותאריך המבחן)</label>
+      <button class="btn ghost" id="rs" style="margin-top:8px">${ic('rotate-ccw')} איפוס הכול</button></section>`)}
     ${sec('about', 'info', 'על האפליקציה', `
     <section class="panel grow-panel">${installSlot('settings')}${shareAppBtns()}</section>
     <section class="panel"><p class="hint">שאלות, תשובות ותמונות: <a href="https://data.gov.il/dataset/tqhe" target="_blank" rel="noopener">מאגר השאלות הרשמי של משרד התחבורה</a>, data.gov.il, ברישיון CC BY. הנוסח ומספרי השאלות לא שונו. שאלון A3: data.gov.il.</p>
       <p class="hint">עקרונות-העל מבוססים על "חוברת חינוך תעבורתי" של משרד התחבורה והרלב"ד. עובדות רגולטוריות נבדקו מול gov.il ב-26.11.2026. ההסברים, האבחונים וההמחשות הם של האפליקציה, אינם רשמיים ואינם תחליף לתקנות התעבורה. במקרה של סתירה, המאגר הרשמי קובע.</p>
       <p class="hint">גופנים: Secular One ו-Assistant (SIL OFL). אייקונים: Lucide (ISC).</p></section>`)}`);
-  // אילו קבוצות פתוחות: נשמר לאורך הביקור (המסך מצויר מחדש אחרי חלק מהפעולות)
-  m.querySelectorAll('details.set-sec').forEach(d => d.addEventListener('toggle', () => { d.open ? setOpen.add(d.dataset.sec) : setOpen.delete(d.dataset.sec); }));
   const bind = (id, fn) => m.querySelector('#' + id)?.addEventListener('change', e => { fn(e.target.checked); save(); });
-  m.querySelectorAll('[data-imgnotes]').forEach(b => b.onclick = () => { st.imgNotes = b.dataset.imgnotes; save(); settings(); app.querySelector(`[data-imgnotes="${b.dataset.imgnotes}"]`)?.focus(); });
-  m.querySelectorAll('[data-theme-set]').forEach(b => b.onclick = () => { setTheme(b.dataset.themeSet); settings(); app.querySelector(`[data-theme-set="${b.dataset.themeSet}"]`)?.focus(); });
+  m.querySelectorAll('[data-imgnotes]').forEach(b => b.onclick = () => { st.imgNotes = b.dataset.imgnotes; save(); settings(want); app.querySelector(`[data-imgnotes="${b.dataset.imgnotes}"]`)?.focus(); });
+  m.querySelectorAll('[data-theme-set]').forEach(b => b.onclick = () => { setTheme(b.dataset.themeSet); settings(want); app.querySelector(`[data-theme-set="${b.dataset.themeSet}"]`)?.focus(); });
   bind('tf', v => st.thinkFirst = v); bind('cf', v => st.confidence = v); bind('ft', v => st.focusTimer = v); bind('rd', v => st.readDelay = v); bind('wm', v => st.writeMode = v);
   bind('snd', v => { st.sound = v; if (v) sfx('ok'); }); bind('vib', v => { st.vibrate = v; if (v) navigator.vibrate?.(30); });
   m.querySelector('#vol').addEventListener('change', e => { st.volume = +e.target.value; save(); sfx('ok'); });
   m.querySelector('#t-ok').onclick = () => sfx('ok'); m.querySelector('#t-bad').onclick = () => sfx('bad'); m.querySelector('#t-pass').onclick = () => sfx('pass');
-  m.querySelector('#perm')?.addEventListener('click', async () => { const r = await askNotifications(); toast(r === 'granted' ? 'התראות הופעלו.' : 'ההתראות לא אושרו.', r === 'granted' ? 'info' : 'warn'); settings(); });
+  m.querySelector('#perm')?.addEventListener('click', async () => { const r = await askNotifications(); toast(r === 'granted' ? 'התראות הופעלו.' : 'ההתראות לא אושרו.', r === 'granted' ? 'info' : 'warn'); settings(want); });
   m.querySelector('#t-notif')?.addEventListener('click', async () => { const ok = await notify('בדיקת התראה', 'ככה תיראה תזכורת הלימוד שלך.'); if (!ok) toast('ההתראה לא נשלחה. בדוק הרשאות.', 'warn'); });
   m.querySelector('#rtime').addEventListener('change', e => { st.remindAt = e.target.value; save(); });
   const offTts = mountTtsSettings(m.querySelector('#rdset')); // הקראה בקול: say.js
@@ -2247,7 +2283,8 @@ document.addEventListener('click', e => {
 });
 
 
-// ---------------------------------------------------------------- "עוד": רשימה אחת לכל מה שלא בבית, במסלול או במבחנים
+// ---------------------------------------------------------------- "עוד": כל מה שלא בבית, במסלול או במבחנים, בקבוצות לפי נושא.
+// אין מסך "הגדרות" כללי: ההגדרות השכיחות (תצוגה, צלילים) ישירות כאן, וכל קבוצת הגדרות נפתחת כעמוד משלה (#settings/<קבוצה>)
 function more() {
   const L = lic(), P = pool(), due = dueCount(P), mv = maneuversFor(L.group), hz = state.hz.slice(-6), J = state.journal;
   const f = focusPath(), bad = P.filter(q => state.items[q.id]?.bad).length, min = lessonMin(), done = nn(J.prior) + J.lessons.length;
@@ -2260,37 +2297,61 @@ function more() {
   const glN = A.g.filter(t => own(GLOSSARY, t)).length, numP = P.filter(isNumQ), numN = numP.filter(q => numDone(q.id)).length;
   const fc = focusConcepts(), lN = fc.filter(c => cDone(c, P).done).length, en = enrichOrder(L.group), enN = en.filter(id => state.tracks?.en?.[id]?.d).length;
   const acqN = glN + lN + numN + enN + A.t.filter(k => ACQ_TOOL(k) && TOOLS[k] && toolOk(k, ctx)).length;
-  view(`${themeBtn()}<h1>עוד</h1><p class="sub">כל הכלים במקום אחד</p>
-    ${sec('h-learn', 'ללמוד', [
+  // קבוצות מתקפלות: רואים רק את שמות הנושאים, לוחצים ונפתח מה ששייך. מה שנפתח נשאר פתוח לאורך הביקור
+  const grp = (id, icon, t, rows, badge = '') => { const r = rows.filter(Boolean); if (!r.length) return '';
+    return `<details class="set-sec mo-sec" data-mo="${id}"${moreOpen.has(id) ? ' open' : ''}><summary>${ic(icon)}<span>${t}</span>${badge ? `<span class="badge">${badge}</span>` : ''}${ic('chevron-left', 'chev')}</summary><div class="rows hub">${r.join('')}</div></details>`; };
+  const st = state.settings, snd = st.sound !== false && themeNow() !== 'night';
+  const thm = `<div class="mo-quick"><div class="seg thm-seg" role="radiogroup" aria-label="מצב תצוגה">${Object.entries(THEME_UI).map(([k, [i, t]]) => { const on = themeNow() === k; return `<button type="button" role="radio" data-mo-theme="${k}" aria-checked="${on}" class="${on ? 'on' : ''}">${ic(i)}<span>${t}</span></button>`; }).join('')}</div>
+    <label class="tog"><span><b>צלילים</b><small>${themeNow() === 'night' ? 'במצב לילה הצלילים כבויים' : 'צליל קצר לתשובה נכונה ושגויה'}</small></span><input type="checkbox" class="switch" id="mo-snd" ${snd ? 'checked' : ''}${themeNow() === 'night' ? ' disabled' : ''}></label></div>`;
+  const m = view(`${themeBtn()}<h1>עוד</h1><p class="sub">לוחצים על נושא והוא נפתח</p>
+    ${grp('learn', 'play', 'ללמוד ולתרגל', [
       row('#practice', 'circle', 'play', 'תרגול חופשי', due ? `<span class="badge">${due}</span>` : ''),
       f.rows.length ? row('#focus', 'circle', 'route', 'מסלול הכללים', `<bdi>${f.done}/${f.rows.length}</bdi>`) : '',
       f.rows.length ? row('#rulegame', 'amber', 'dices', 'משחק הכללים') : '',
       row('#learn', 'circle', 'lightbulb', 'כל הכללים, בהסבר פשוט', got(lN, fc.length)),
       row('#lab', 'amber', 'microscope', 'הטעויות שלי', bad || ''),
+      row('#numbers', 'square', 'hash', 'מספרים שחשוב לזכור', got(numN, numP.length)),
+    ], due || '')}
+    ${grp('deep', 'sparkles', 'להבין לעומק', [
       row('#enrich', 'circle', 'sparkles', 'להבין יותר לעומק', got(enN, en.length)),
       row('#sims', 'circle', 'flask-conical', 'המחשות: משחקים עם הפיזיקה', got(simN, simT)),
-      mv.length ? row('#parking', 'square', 'square-parking', 'חנייה ותמרון', usedK('parking')) : '',
       row('#hazard', 'tri', 'siren', 'לזהות סכנות בכביש', hz.length ? `${avg(hz.map(h => h.score)).toFixed(1)}/5` : ''),
+      mv.length ? row('#parking', 'square', 'square-parking', 'חנייה ותמרון', usedK('parking')) : '',
       row('#glossary', 'square', 'book-open', 'מילון מונחים', got(glN, Object.keys(GLOSSARY).length)),
-      row('#numbers', 'square', 'hash', 'מספרים שחשוב לזכור', got(numN, numP.length)),
-      row('#acquired', 'green', 'circle-check', 'מה שכבר רכשת', acqN || ''),
     ])}
-    ${sec('h-road', 'הדרך לרישיון', [
+    ${grp('road', 'badge-check', 'הדרך לרישיון', [
       row('#exammap/steps', 'circle', 'list-checks', 'שלבי ההכנה למבחן'),
       row('#journal', 'square', 'notebook-pen', 'יומן שיעורי נהיגה', min ? `<bdi>${done}/${min}</bdi>` : done || ''),
       PRETRIP_FOR(L) ? row('#pretrip', 'square', 'clipboard-check', 'בדיקה לפני נסיעה', pretripDone() || usedK('pretrip')) : '',
       roadtestFor(RT_GROUP[L.group]) ? row('#roadtest', 'green', 'badge-check', 'הטסט המעשי') : '',
       row('#examday', 'green', 'calendar-check', 'יום המבחן'),
     ])}
-    ${sec('h-me', 'אני', [
+    ${grp('me', 'gauge', 'ההתקדמות שלי', [
       row('#me', 'circle', 'gauge', 'ההתקדמות שלי'),
+      row('#acquired', 'green', 'circle-check', 'מה שכבר רכשת', acqN || ''),
       row('#level', 'amber', 'zap', 'הרמה שלי והמסלול המהיר', fastOn() ? 'מהיר' : ''),
-      act('data-spread', 'circle', 'share-2', 'לשתף עם חברים'),
-      row('#settings', 'square', 'settings', 'הגדרות'),
       row('#start', 'circle', 'map', 'איך לומדים כאן'),
-      act('data-about', 'circle', 'info', 'על האפליקציה'),
+    ])}
+    ${grp('look', 'sun-moon', 'תצוגה, הקראה וצלילים', [
+      thm,
+      row('#settings/read', 'circle', 'volume-2', 'הקראה בקול: קול ומהירות'),
+      row('#settings/sound', 'square', 'bell', 'צלילים, רטט ותזכורות'),
+    ])}
+    ${grp('how', 'brain', 'אופן הלימוד', [
+      row('#onboarding', 'circle', GROUP_IC[L.group], 'סוג הרישיון', esc(L.id)),
+      row('#settings/learn', 'circle', 'sliders-horizontal', 'אפשרויות בתרגול', 'חשוב קודם, הערות לתמונות'),
+    ])}
+    ${grp('data', 'download', 'גיבוי, איפוס ומידע', [
+      row('#settings/data', 'square', 'download', 'גיבוי, העברה לטלפון אחר ושימוש בלי קליטה'),
+      row('#settings/reset', 'square', 'rotate-ccw', 'איפוס ומחיקה'),
+      act('data-spread', 'circle', 'share-2', 'לשתף עם חברים'),
+      row('#settings/about', 'circle', 'info', 'על האפליקציה והמקורות'),
     ])}`);
+  m.querySelectorAll('details.mo-sec').forEach(d => d.addEventListener('toggle', () => { d.open ? moreOpen.add(d.dataset.mo) : moreOpen.delete(d.dataset.mo); }));
+  m.querySelectorAll('[data-mo-theme]').forEach(b => b.onclick = () => { const k = b.dataset.moTheme; setTheme(k); sfx('tap'); const y = scrollY; more(); scrollTo(0, y); app.querySelector(`[data-mo-theme="${k}"]`)?.focus(); });
+  m.querySelector('#mo-snd')?.addEventListener('change', e => { st.sound = e.target.checked; save(); if (st.sound) sfx('ok'); });
 }
+const moreOpen = new Set();
 // #tools הישן: אותו מרכז, כתובת חדשה
 function tools() { history.replaceState(null, '', '#more'); more(); }
 const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
@@ -2991,7 +3052,7 @@ function termPopover(btn) {
   const isField = t => t?.matches?.('input[type=text], input[type=search], input[type=password], input[type=number], input:not([type]), textarea');
   document.addEventListener('focusin', e => { if (isField(e.target)) document.body.classList.add('kb'); });
   document.addEventListener('focusout', e => { if (isField(e.target)) document.body.classList.remove('kb'); });
-  addEventListener('teoria:storage-full', () => toast('האחסון במכשיר מלא, וחלק מההתקדמות לא נשמר. ייצא גיבוי בהגדרות ופנה מקום בדפדפן.', 'warn', 0));
+  addEventListener('teoria:storage-full', () => toast('האחסון במכשיר מלא, וחלק מההתקדמות לא נשמר. ייצא גיבוי (עוד ← גיבוי, איפוס ומידע) ופנה מקום בדפדפן.', 'warn', 0));
   addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelector('.pop')?.remove(); });
   // קישור לאותו hash (למשל "סשן נוסף" כשכבר ב-#practice) לא מפעיל hashchange – מנתבים ידנית
   // הקשה כפולה (detail ≥ 2) מיד אחרי החלפת מסך: הלחיצה השנייה שייכת למסך הקודם – לא מפעילים בה כלום

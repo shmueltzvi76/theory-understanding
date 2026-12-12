@@ -110,7 +110,7 @@ let warned = false;
 function warnVoice() {
   if (warned || hebrewVoices().length) return;
   warned = true;
-  toast('לא נמצא קול עברי במכשיר, ולכן ההקראה עלולה להישמע במבטא זר. אפשר להוסיף קול עברי בהגדרות הטלפון (פרטים בהגדרות ← הקראה בקול).', 'warn', 6000);
+  toast('לא נמצא קול עברי במכשיר, ולכן ההקראה עלולה להישמע במבטא זר. אפשר להוסיף קול עברי בהגדרות הטלפון (פרטים ב"עוד" ← הקראה בקול).', 'warn', 6000);
 }
 // מקריא את מה שהכפתור מצביע עליו. נגיעה שנייה באותו כפתור – עוצרת
 export function sayFrom(btn, override) {
@@ -151,7 +151,7 @@ function popHTML() {
     <div class="rdp-l" id="rdp-p">גובה הקול</div>
     <div class="seg rdp-seg" role="group" aria-labelledby="rdp-p">${PITCHES.map(([v, t]) => `<button type="button" data-set="ttsPitch" data-v="${v}" aria-pressed="${v === p}" class="${v === p ? 'on' : ''}">${t}</button>`).join('')}</div>
     <label class="rdp-l" for="rdp-v">סוג הקול</label>
-    ${vs.length ? `<select id="rdp-v" class="field rdp-v">${voiceOptions()}</select>` : '<p class="hint">לא נמצא קול עברי במכשיר. אפשר להוסיף אחד בהגדרות הטלפון – ההוראות בהגדרות ← הקראה בקול.</p>'}
+    ${vs.length ? `<select id="rdp-v" class="field rdp-v">${voiceOptions()}</select>` : '<p class="hint">לא נמצא קול עברי במכשיר. אפשר להוסיף אחד בהגדרות הטלפון – ההוראות ב"עוד" ← הקראה בקול.</p>'}
     ${isOffline() ? '<p class="hint rdp-off">אין רשת: משתמשים רק בקול שמותקן במכשיר.</p>' : ''}
     <a class="rdp-more" href="#settings/tts">כל הגדרות ההקראה ${ic('chevron-left')}</a>`;
 }

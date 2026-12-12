@@ -87,7 +87,7 @@ const FINE = {
   data: ['על הנתונים', `<p><b>השאלות והתמונות</b> לקוחות מהמאגר הרשמי של משרד התחבורה (<bdi>data.gov.il</bdi>), ברישיון <bdi>CC BY</bdi>.</p>
     <p><b>הסיכוי לעבור</b> מחושב בהתפלגות בינומית על 30 שאלות: לכל שאלה ההסתברות שתענה נכון לפי מה שתרגלת, ושאלה שעוד לא ראית נספרת כ-55%. הוא מוצג רק אחרי המבחן המלא הראשון, כי לפני כן הוא נשען בעיקר על ניחוש.</p>
     <p><b>ההסברים, האבחונים וההמחשות</b> נכתבו לאפליקציה ואינם רשמיים. במבחן, התשובה המחייבת היא של המאגר הרשמי.</p>
-    <p><a href="#settings">כל המקורות והרישיונות בהגדרות</a></p>`],
+    <p><a href="#settings/about">כל המקורות והרישיונות</a></p>`],
   sims: ['על ההמחשות', '<p>ההמחשות מבוססות על נוסחאות פיזיקליות מקורבות, כדי להבין את הכלל ואת הסדר-גודל. במבחן התשובה המחייבת היא של המאגר הרשמי.</p>'],
   hazard: ['על התרחישים', '<p>התרחישים הם הדמיה במבט-על, לא מבחן רשמי. המטרה: לאמן את העין לחפש רמזים מוקדמים – כדור, פנסי בלימה, גלגלים שפונים, דלת שנפתחת.</p>'],
   journal: ['על היומן', '<p>היומן נשמר במכשיר בלבד ונכלל בקובץ הגיבוי.</p><p>מינימום השיעורים הוא לפי משרד התחבורה, וייתכנו שינויים. המורה ומשרד הרישוי קובעים.</p>'],
@@ -113,7 +113,7 @@ document.addEventListener('click', e => {
   if (t.matches('#gsheet a[href^="#"]')) { document.getElementById('gsheet')?.close(); return; }
   if (t.dataset.fine) { const f = FINE[t.dataset.fine]; if (f) sheet(f[0], f[1]); }
   else if (t.hasAttribute('data-install')) install();
-  else if (t.hasAttribute('data-inst-off')) { state.ui.instOff = Date.now(); save(); fillInstall(); toast('בסדר. אפשר להתקין בכל עת מההגדרות.'); }
+  else if (t.hasAttribute('data-inst-off')) { state.ui.instOff = Date.now(); save(); fillInstall(); toast('בסדר. אפשר להתקין בכל עת: עוד ← על האפליקציה.'); }
   else if (t.hasAttribute('data-share-app')) shareText(SHARE_TEXT);
   else if (t.hasAttribute('data-spread')) spread();
   else if (t.dataset.spShare) shareText(SPREAD[+t.dataset.spShare]?.[2] || SHARE_TEXT);

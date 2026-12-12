@@ -1685,3 +1685,13 @@ details.acq-fold[open] > summary .chev { transform: rotate(-90deg); }
 .jr-save .ic { width: 15px; height: 15px; color: var(--amber-ink); }
 @media (min-width: 700px) { .lv-opts { grid-template-columns: 1fr 1fr; } .lv-in { grid-template-columns: repeat(4, auto); justify-content: start; } }
 /* ========================= סוף: רמה ומסלול מהיר ========================= */
+
+/* ---------- "עוד" בקבוצות מתקפלות; עמודי ההגדרות (קבוצה אחת בכל עמוד) */
+.mo-sec > summary .badge { margin-inline-start: auto; }
+.mo-sec > .rows.hub { margin: 0; box-shadow: none; background: transparent; border-top: 1px solid var(--line); border-radius: 0 0 var(--r) var(--r); }
+.mo-sec > .rows.hub > * + * { border-top: 1px solid var(--line); }
+.mo-quick { padding: 12px 16px 4px; }
+.mo-quick .thm-seg { margin: 0; }
+.mo-quick .tog { padding-inline: 0; }
+.set-page .set-in { padding: 0; }
+.set-page .set-in > .panel { box-shadow: var(--sh-1); background: var(--surface); }

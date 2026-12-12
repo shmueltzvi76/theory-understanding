@@ -313,7 +313,7 @@ export function loadExamDraft(now = Date.now()) {
   if (!ids || d.lic !== S.license || !Number.isFinite(d.end)) { clearExamDraft(); return null; }
   if (d.end <= now || d.end > now + (trk ? 81 : 41) * 60000) { clearExamDraft(); return null; }
   const n = ids.length, arr = (a, f) => Array.from({ length: n }, (_, k) => f(Array.isArray(a) ? a[k] : undefined));
-  return { lic: d.lic, ids, end: d.end, i: int(d.i, 0, 0, n - 1), audio: d.audio === true, kind: trk ? 'trk' : d.kind === 'eve' || d.kind === 'cp' ? d.kind : 'exam', ...(trk ? { cp: d.cp } : d.kind === 'cp' && /^w\d$/.test(d.cp) ? { cp: d.cp } : {}),
+  return { lic: d.lic, ids, end: d.end, i: int(d.i, 0, 0, n - 1), audio: d.audio === true, kind: trk ? 'trk' : d.kind === 'eve' || d.kind === 'cp' || d.kind === 'lvl' ? d.kind : 'exam', ...(trk ? { cp: d.cp } : d.kind === 'cp' && /^w\d$/.test(d.cp) ? { cp: d.cp } : {}),
     ans: arr(d.ans, v => int(v, null, 0, 3)), flags: arr(d.flags, v => v === true) };
 }
 // החלפת כל המצב (שחזור מגיבוי). היומן והפרופיל נשמרים מהגיבוי.
