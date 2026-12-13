@@ -80,18 +80,26 @@ const emit = on => listeners.forEach(fn => { try { fn(on); } catch {} });
 
 // ---- קול טבעי מוקלט מראש (Phonikud + Piper): כל השאלות והתשובות במאגר.
 // לכל קטע הקראה מחושב מפתח (voiceKeys ב-speechtext.js); אם יש הקלטה – מנגנים אותה, אחרת קול המכשיר.
-export const REC_BASE = 'voice/v1/';
+// גרסת התוכן בנתיב: הקלטה חדשה = תיקייה חדשה (v2…), כך שמטמון ישן לא נשאר לנצח
+export const REC_BASE = 'voice/v2/';
 let recSet = null, recLoading = null;
 const canOpus = () => { try { return typeof Audio !== 'undefined' && !!new Audio().canPlayType('audio/ogg; codecs=opus'); } catch { return false; } };
 export const recSupported = () => canOpus();
 // ברירת מחדל: קול מוקלט (אם הדפדפן מנגן Opus). המשתמש יכול לבחור "קול המכשיר"
 export const recOn = () => state.settings.ttsSrc !== 'device' && canOpus();
+// רשימת ההקלטות. כישלון (בלי רשת, 404, תשובה שאינה JSON) = null, ואפשר לנסות שוב אחרי 30 שניות או כשהרשת חוזרת
+let recFailAt = 0;
 export function loadRec() {
-  if (recSet || recLoading) return recLoading || Promise.resolve(recSet);
-  recLoading = fetch(REC_BASE + 'index.json').then(r => r.ok ? r.json() : []).then(a => { recSet = new Set(Array.isArray(a) ? a.filter(x => typeof x === 'string') : []); return recSet; })
-    .catch(() => { recLoading = null; return null; });
+  if (recSet) return Promise.resolve(recSet);
+  if (recLoading) return recLoading;
+  recLoading = fetch(REC_BASE + 'index.json').then(r => { if (!r.ok) throw new Error('index ' + r.status); return r.json(); })
+    .then(a => { if (!Array.isArray(a)) throw new Error('index'); recSet = new Set(a.filter(x => typeof x === 'string')); return recSet; })
+    .catch(() => { recFailAt = Date.now(); return null; })
+    .finally(() => { recLoading = null; });
   return recLoading;
 }
+const recRetryOk = () => Date.now() - recFailAt > 30000;
+if (typeof addEventListener === 'function') addEventListener('online', () => { recFailAt = 0; });
 export const recCount = () => recSet ? recSet.size : 0;
 // הקלטות לקטע (רשימת מפתחות), או null אם חסרה הקלטה כלשהי
 export function clipsFor(chunk) {
@@ -104,24 +112,26 @@ const stopAudio = () => { if (audioEl) { try { audioEl.onended = audioEl.onerror
 // מנגן רשימת הקלטות ברצף. ok() בסוף, fail() אם קובץ לא נטען (למשל בלי רשת ובלי מטמון)
 function playClips(keys, o, g, ok, fail) {
   if (!audioEl) audioEl = new Audio();
-  const a = audioEl; let j = 0;
+  const a = audioEl; let j = 0, dead = false;
+  // onerror וגם הדחייה של play() יכולים לירות על אותו קובץ – fail פעם אחת בלבד
+  const f = () => { if (dead || g !== gen) return; dead = true; fail(); };
   const one = () => {
-    if (g !== gen) return;
+    if (g !== gen || dead) return;
     if (j >= keys.length) return ok();
     a.onended = () => { j++; one(); };
-    a.onerror = () => { if (g === gen) fail(); };
+    a.onerror = f;
     a.src = REC_BASE + keys[j] + '.opus';
     a.playbackRate = o.rate; a.defaultPlaybackRate = o.rate; try { a.preservesPitch = true; } catch {}
     a.volume = o.volume;
-    const p = a.play(); if (p && p.catch) p.catch(e => { if (g === gen && e?.name !== 'AbortError') fail(); });
+    const p = a.play(); if (p && p.catch) p.catch(e => { if (e?.name !== 'AbortError') f(); });
   };
   one();
 }
 
 // קטעים מוכנים להקראה, אחד אחרי השני (לא תור אחד ארוך): עוקף את הקטיעה של כרום אחרי ~15 שניות,
 // ומאפשר לדעת איזה קטע מוקרא כרגע (להדגשה). onchunk(i) לפני כל קטע; onend בסוף הרגיל בלבד.
-export function speakChunks(chunks, { onend, onchunk, voice, rate, pitch, volume } = {}) {
-  const useRec = recOn() && !voice;
+export function speakChunks(chunks, { onend, onchunk, voice, rate, pitch, volume, forceRec } = {}) {
+  const useRec = (forceRec ? canOpus() : recOn()) && !voice;
   if (!synth && !useRec) return false;
   const g = ++gen;
   synth?.cancel(); stopAudio();
@@ -129,7 +139,7 @@ export function speakChunks(chunks, { onend, onchunk, voice, rate, pitch, volume
   chunks = (chunks || []).filter(c => typeof c === 'string' && c.trim());
   active = true; emit(true);
   const o = ttsOpts();
-  let i = 0, retried = -1, dog = null;
+  let i = 0, retried = -1, dog = null, asked = false;
   const done = () => { clearTimeout(dog); if (g !== gen) return; active = false; emit(false); onend?.(); };
   const next = () => {
     clearTimeout(dog);
@@ -138,7 +148,7 @@ export function speakChunks(chunks, { onend, onchunk, voice, rate, pitch, volume
     const txt = chunks[i], at = i;
     if (useRec) {
       // הרשימה עוד לא נטענה: טוענים פעם אחת וממשיכים (בלי רשת – ממשיכים מיד בקול המכשיר)
-      if (!recSet && recLoading !== false) { const L = loadRec(); if (!recSet) { L.then(() => { if (g === gen && i === at) { if (!recSet) recLoading = false; next(); } }); return; } }
+      if (!recSet && !asked && (recLoading || recRetryOk())) { asked = true; loadRec().then(() => { if (g === gen && i === at) next(); }); return; }
       const ks = clipsFor(txt);
       if (ks) {
         onchunk?.(at);

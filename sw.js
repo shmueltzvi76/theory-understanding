@@ -5,7 +5,7 @@ const V = 'teoria-v25';
 // תמונות שהורדו לשימוש בלי רשת ופונטים: שם קבוע – לא נמחקים בכל עדכון גרסה
 const IMG = 'teoria-img';
 // הקלטות הקול הטבעי: שם קבוע, cache-first (קובץ לפי hash של הטקסט – לא משתנה)
-const VOICE = 'teoria-voice-v1';
+const VOICE = 'teoria-voice-v2'; // תואם לתיקייה voice/v2 – מטמון של גרסה קודמת נמחק ב-activate
 const KEEP = [V, IMG, VOICE, 'teoria-meta'];
 // עוקף את מטמון ה-HTTP של הדפדפן (data עם max-age): גרסה חדשה לא תשמור questions.json ישן
 const fresh = u => new Request(u, { cache: 'reload' });
@@ -33,12 +33,14 @@ self.addEventListener('activate', e => {
 // הורדת כל תמונות השאלות לשימוש בלי רשת – רק לפי בקשת המשתמש (כ-4.5MB)
 self.addEventListener('message', e => {
   if (e.data?.type === 'cache-voice' && Array.isArray(e.data.urls)) {
-    const urls = e.data.urls.filter(u => typeof u === 'string' && /^voice\/v1\/(index\.json|[a-z0-9]{1,12}\.opus)$/.test(u)).slice(0, 20000);
+    const urls = e.data.urls.filter(u => typeof u === 'string' && /^voice\/v2\/(index\.json|[a-z0-9]{1,12}\.opus)$/.test(u)).slice(0, 20000);
     e.waitUntil((async () => {
-      const c = await caches.open(VOICE); let done = 0, i = 0;
-      // 6 הורדות במקביל
-      const worker = async () => { while (i < urls.length) { const u = urls[i++]; if (!(await c.match(u))) await c.add(u).catch(() => {}); done++;
-        if (done % 100 === 0 || done === urls.length) (await clients.matchAll()).forEach(w => w.postMessage({ type: 'voice-progress', done, total: urls.length })); } };
+      const c = await caches.open(VOICE); let done = 0, failed = 0, i = 0;
+      const post = async () => (await clients.matchAll()).forEach(w => w.postMessage({ type: 'voice-progress', done, failed, total: urls.length }));
+      // 6 הורדות במקביל. כישלון נספר בנפרד – לא מדווחים "נשמר" על מה שלא נשמר
+      const worker = async () => { while (i < urls.length) { const u = urls[i++];
+        if (!(await c.match(u))) { try { const r = await fetch(u, { cache: 'reload' }); if (r.status !== 200) throw 0; await c.put(u, r); } catch { failed++; } }
+        done++; if (done % 200 === 0 || done === urls.length) await post(); } };
       await Promise.all(Array.from({ length: 6 }, worker));
     })());
     return;
@@ -62,9 +64,19 @@ self.addEventListener('fetch', e => {
     e.respondWith(caches.match(e.request).then(hit => hit || caches.open(IMG).then(c => fetch(e.request).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; }))));
     return;
   }
-  if (u.pathname.includes('/voice/v1/') && u.pathname.endsWith('.opus')) {
-    e.respondWith(caches.match(e.request).then(hit => hit || caches.open(VOICE).then(c => fetch(e.request).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; }))));
-    return;
+  if (u.pathname.includes('/voice/v2/')) {
+    // רשימת ההקלטות: רשת קודם (עדכונים), גיבוי מכל מטמון. ההקלטות: מטמון קודם.
+    // <audio> שולח Range ומקבל 206 שאי אפשר לשמור – לכן מביאים את הקובץ המלא בבקשה נפרדת ושומרים רק 200
+    const key = u.origin + u.pathname;
+    if (u.pathname.endsWith('/index.json')) {
+      e.respondWith(caches.open(VOICE).then(c => fetch(key, { cache: 'no-cache' }).then(r => { if (r.status === 200) c.put(key, r.clone()); return r; })
+        .catch(() => caches.match(key).then(hit => hit || Response.error()))));
+      return;
+    }
+    if (u.pathname.endsWith('.opus')) {
+      e.respondWith(caches.match(key).then(hit => hit || caches.open(VOICE).then(c => fetch(key).then(r => { if (r.status === 200) c.put(key, r.clone()).catch(() => {}); return r; }))));
+      return;
+    }
   }
   const nav = e.request.mode === 'navigate';
   e.respondWith((async () => {

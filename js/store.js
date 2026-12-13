@@ -44,7 +44,7 @@ function sanitizeTyped(o) {
     focusMin: v => fin(v, undefined, 5, 120),
     ttsRate: v => fin(v, undefined, 0.5, 2),
     // הקראה: קול (שם מהדפדפן), גובה, עוצמה, הקראה אוטומטית של אפשרויות/הסבר, הדגשת המשפט המוקרא
-    ttsVoice: v => str(v, 100), ttsPitch: v => fin(v, undefined, 0.5, 2), ttsVol: v => fin(v, undefined, 0, 1),
+    ttsVoice: v => str(v, 100), ttsSrc: v => v === 'device' || v === 'rec' ? v : undefined, ttsPitch: v => fin(v, undefined, 0.5, 2), ttsVol: v => fin(v, undefined, 0, 1),
     readOpts: bool, readFb: bool, ttsHi: bool,
     volume: v => fin(v, undefined, 0, 1), remindAt: v => str(v, 5, HM),
     // הערות מתחת לתמונות (always / practice / auto) ומצב תצוגה (auto / day / dark / night / car): רק ערכים מהרשימה
