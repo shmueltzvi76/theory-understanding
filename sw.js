@@ -1,10 +1,12 @@
 // Service worker
 // מעטפת: network-first עם timeout (העדכני כשיש רשת, מהמטמון כשאין או כשהרשת תקועה).
 // תמונות ופונטים: cache-first. תזכורת לימוד יומית: periodicsync. לחיצה על התראה: פותחת את האפליקציה.
-const V = 'teoria-v24';
+const V = 'teoria-v25';
 // תמונות שהורדו לשימוש בלי רשת ופונטים: שם קבוע – לא נמחקים בכל עדכון גרסה
 const IMG = 'teoria-img';
-const KEEP = [V, IMG, 'teoria-meta'];
+// הקלטות הקול הטבעי: שם קבוע, cache-first (קובץ לפי hash של הטקסט – לא משתנה)
+const VOICE = 'teoria-voice-v1';
+const KEEP = [V, IMG, VOICE, 'teoria-meta'];
 // עוקף את מטמון ה-HTTP של הדפדפן (data עם max-age): גרסה חדשה לא תשמור questions.json ישן
 const fresh = u => new Request(u, { cache: 'reload' });
 // מעטפת קריטית בלבד: ההתקנה מהירה גם בגלישה סלולרית
@@ -30,6 +32,17 @@ self.addEventListener('activate', e => {
 
 // הורדת כל תמונות השאלות לשימוש בלי רשת – רק לפי בקשת המשתמש (כ-4.5MB)
 self.addEventListener('message', e => {
+  if (e.data?.type === 'cache-voice' && Array.isArray(e.data.urls)) {
+    const urls = e.data.urls.filter(u => typeof u === 'string' && /^voice\/v1\/(index\.json|[a-z0-9]{1,12}\.opus)$/.test(u)).slice(0, 20000);
+    e.waitUntil((async () => {
+      const c = await caches.open(VOICE); let done = 0, i = 0;
+      // 6 הורדות במקביל
+      const worker = async () => { while (i < urls.length) { const u = urls[i++]; if (!(await c.match(u))) await c.add(u).catch(() => {}); done++;
+        if (done % 100 === 0 || done === urls.length) (await clients.matchAll()).forEach(w => w.postMessage({ type: 'voice-progress', done, total: urls.length })); } };
+      await Promise.all(Array.from({ length: 6 }, worker));
+    })());
+    return;
+  }
   if (e.data?.type !== 'cache-images' || !Array.isArray(e.data.urls)) return;
   const urls = e.data.urls.filter(u => typeof u === 'string' && /^img\/q\/[\w-]+\.webp$/.test(u));
   e.waitUntil((async () => {
@@ -47,6 +60,10 @@ self.addEventListener('fetch', e => {
   if (u.pathname.includes('/img/q/') || u.pathname.includes('/fonts/')) {
     // כל המטמונים: פונטים שנשמרו בהתקנה (במטמון הגרסה) נמצאים גם בלי רשת
     e.respondWith(caches.match(e.request).then(hit => hit || caches.open(IMG).then(c => fetch(e.request).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; }))));
+    return;
+  }
+  if (u.pathname.includes('/voice/v1/') && u.pathname.endsWith('.opus')) {
+    e.respondWith(caches.match(e.request).then(hit => hit || caches.open(VOICE).then(c => fetch(e.request).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; }))));
     return;
   }
   const nav = e.request.mode === 'navigate';

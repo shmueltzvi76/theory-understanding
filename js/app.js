@@ -96,7 +96,8 @@ const fallback = h => { if (location.hash !== h) history.replaceState(null, '', 
 function markTab() {
   const name = location.hash.slice(1).split('/')[0];
   const tab = '#' + (own(TAB_OF, name) || (own(routes, name) ? 'more' : 'home'));
-  document.querySelectorAll('.tabs a').forEach(a => { const on = a.getAttribute('href') === tab; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  const qsB = document.querySelector('.tabs [data-qs]'); if (qsB) qsB.classList.toggle('on', name === 'settings');
+  document.querySelectorAll('.tabs a').forEach(a => { const on = name !== 'settings' && a.getAttribute('href') === tab; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
 }
 // הקשה כפולה: הלחיצה השנייה לא "נופלת" על כפתור במסך החדש שהופיע מתחתיה (למשל "על המפתח" בתחתית)
 let viewAt = 0;
@@ -105,7 +106,7 @@ const FOOT = `<footer class="foot">
   <div class="foot-fine">${fine('data', 'מקורות ורישיון: המאגר הרשמי, <bdi>CC BY</bdi>')}</div></footer>`;
 function view(html, nav = true, foot = true) {
   app.innerHTML = `${nav ? '<a class="skip" href="#main" data-skip>דילוג לתוכן</a>' : ''}<main id="main" tabindex="-1">${html}${foot ? FOOT : ''}</main>` + (nav ? `<nav class="tabs" aria-label="ניווט ראשי">
-    <a href="#home">${ic('house')}בית</a><a href="#map">${ic('map')}המסלול</a><a href="#exammap">${ic('flag')}מבחנים</a><a href="#more">${ic('layout-grid')}עוד</a></nav>` : '');
+    <a href="#home">${ic('house')}בית</a><a href="#map">${ic('map')}המסלול</a><a href="#exammap">${ic('flag')}מבחנים</a><a href="#more">${ic('layout-grid')}עוד</a><button type="button" class="tab-qs" data-qs aria-haspopup="dialog">${ic('settings')}הגדרות</button></nav>` : '');
   const main = app.querySelector('main');
   viewAt = performance.now();
   decorateTool(main);
@@ -114,6 +115,46 @@ function view(html, nav = true, foot = true) {
 }
 // הסבר ארוך: מקופל תחת "איך זה עובד?" כדי שהמסך יישאר נקי
 const how = (html, label = 'איך זה עובד?') => `<details class="how"><summary>${ic('circle-help')}<span>${label}</span>${ic('chevron-left', 'chev')}</summary><div class="how-in">${html}</div></details>`;
+// הגדרות מהירות: גלגל השיניים בתפריט התחתון, בכל דף. רק מה שמשנים הרבה; כל השאר ב"כל ההגדרות"
+const QS_RATES = [0.85, 1, 1.15, 1.3];
+let setFrom = '#home'; // מאיזה דף נכנסו ל"כל ההגדרות" – לשם חוזרים
+function quickSettings() {
+  let d = document.getElementById('qs');
+  if (!d) {
+    d = document.createElement('dialog'); d.id = 'qs'; d.className = 'sheet'; d.setAttribute('aria-labelledby', 'qs-h');
+    document.body.appendChild(d);
+    d.addEventListener('click', e => {
+      if (e.target === d || e.target.closest('.x')) return d.close();
+      const st = state.settings, b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.qsTheme) { setTheme(b.dataset.qsTheme); sfx('tap'); document.querySelectorAll('.thm').forEach(h => h.outerHTML = themeBtn()); }
+      else if (b.dataset.qsRate) { st.ttsRate = +b.dataset.qsRate; save(); if (hasHebrewVoice()) speak('כך נשמעת ההקראה במהירות הזו.'); }
+      else if (b.id === 'qs-all') { d.close(); if (!location.hash.startsWith('#settings')) setFrom = location.hash || '#home'; go('#settings'); return; }
+      else return;
+      fill(); d.querySelector(`[data-qs-theme="${b.dataset.qsTheme}"], [data-qs-rate="${b.dataset.qsRate}"]`)?.focus();
+    });
+    d.addEventListener('change', e => {
+      const st = state.settings, k = e.target.dataset.qsTog; if (!k) return;
+      st[k] = e.target.checked; save(); if (k === 'sound' && st.sound) sfx('ok'); if (k === 'vibrate' && st.vibrate) navigator.vibrate?.(30);
+    });
+    d.addEventListener('close', () => stopSpeech());
+  }
+  const fill = () => {
+    const st = state.settings, night = themeNow() === 'night', r = Number.isFinite(st.ttsRate) ? st.ttsRate : 1;
+    const tog = (k, t, sub, on, dis = false) => `<label class="tog"><span><b>${t}</b><small>${sub}</small></span><input type="checkbox" class="switch" data-qs-tog="${k}" ${on ? 'checked' : ''}${dis ? ' disabled' : ''}></label>`;
+    const again = !!d.firstChild;
+    d.innerHTML = `<div class="sheet-in qs-in${again ? ' still' : ''}">
+      <button class="x" type="button" aria-label="סגירה">${ic('x')}</button>
+      <h2 id="qs-h">${ic('settings')} הגדרות מהירות</h2>
+      <p class="qs-l">מצב תצוגה</p>
+      <div class="seg thm-seg" role="radiogroup" aria-label="מצב תצוגה">${Object.entries(THEME_UI).map(([k, [i, t]]) => { const on = themeNow() === k; return `<button type="button" role="radio" data-qs-theme="${k}" aria-checked="${on}" class="${on ? 'on' : ''}">${ic(i)}<span>${t}</span></button>`; }).join('')}</div>
+      ${tog('sound', 'צלילים', night ? 'במצב לילה הצלילים כבויים' : 'צליל קצר לתשובה נכונה ושגויה', st.sound !== false && !night, night)}
+      ${'vibrate' in navigator ? tog('vibrate', 'רטט', night ? 'במצב לילה הרטט כבוי' : 'רטט קצר בתשובה', st.vibrate !== false && !night, night) : ''}
+      ${ttsSupported() ? `<p class="qs-l" id="qs-rl">מהירות ההקראה</p><div class="seg" role="radiogroup" aria-labelledby="qs-rl">${QS_RATES.map(v => `<button type="button" role="radio" data-qs-rate="${v}" aria-checked="${v === r}" class="${v === r ? 'on' : ''}"><bdi>×${v}</bdi></button>`).join('')}</div>` : ''}
+      ${tog('thinkFirst', 'חשוב קודם', 'קודם עונים בראש, ורק אחר כך רואים את התשובות', !!st.thinkFirst)}
+      <button class="btn ghost wide" id="qs-all" type="button">${ic('sliders-horizontal')} כל ההגדרות</button></div>`;
+  };
+  fill(); if (!d.open) d.showModal(); sfx('tap');
+}
 // חלון "על המפתח"
 function about() {
   let d = document.getElementById('about');
@@ -165,7 +206,7 @@ function onboarding() {
   const groups = {};
   LICENSES.slice().sort((a, b) => gi(a.group) - gi(b.group)).forEach(l => (groups[l.group] ||= []).push(l));
   const code = l => l.id === 'CE' ? 'C+E' : l.id === 'T1' ? '1' : l.id;
-  const m = view(`${lic() ? `<a href="#more" class="back">${ic('chevron-right')} עוד</a>` : ''}<header class="ob-hero">
+  const m = view(`${lic() ? `<a href="#settings" class="back">${ic('chevron-right')} חזרה להגדרות</a>` : ''}<header class="ob-hero">
       <div class="ob-sign ob-compact"><span class="ob-mark" aria-hidden="true">${ic('route')}</span>
         <h1>תאוריה בהבנה</h1></div>
       <p class="ob-lede">לא לשנן תשובות. להבין את ההיגיון של כל כלל, ולתקן את החשיבה איפה שהיא נשברת.</p>
@@ -1142,7 +1183,7 @@ function exam() {
   const m = view(`<a href="#exammap" class="back">${ic('chevron-right')} מבחנים</a><h1>מבחן מלא</h1><p class="sub">30 שאלות, 40 דקות. עוברים ב-26.</p>
     ${draft ? resumePlate(draft) : ''}
     <button class="plate green" id="go">${ic('flag')}<span><b>התחל מבחן</b><small>השעון מתחיל ברגע הלחיצה</small></span></button>
-    ${how(`<p>כמו במבחן האמיתי: אין משוב בזמן המבחן. בסוף רואים הסבר לכל טעות.</p><p>${ic('bell')} תזכורות זמן: 10, 5 ודקה לסיום. ${notifState() === 'granted' ? 'יופיעו גם אם תצא מהמסך.' : 'כדי לקבל אותן גם מחוץ לאפליקציה, הפעל התראות: עוד ← תצוגה, הקראה וצלילים ← צלילים, רטט ותזכורות.'}</p>`)}
+    ${how(`<p>כמו במבחן האמיתי: אין משוב בזמן המבחן. בסוף רואים הסבר לכל טעות.</p><p>${ic('bell')} תזכורות זמן: 10, 5 ודקה לסיום. ${notifState() === 'granted' ? 'יופיעו גם אם תצא מהמסך.' : 'כדי לקבל אותן גם מחוץ לאפליקציה, הפעל התראות: הגדרות ← כל ההגדרות ← צלילים ותזכורות.'}</p>`)}
     <section class="panel audio-intro"><h2 class="h3">${ic('headphones')} מבחן בשמע</h2>
       <p>כל שאלה והתשובות מוקראות בקול. מומלץ עם אוזניות.</p>
       ${ttsSupported() ? `<button class="btn wide ghost" id="go-audio">${ic('headphones')} התחל מבחן בשמע</button><div id="voicehelp"></div>`
@@ -1360,7 +1401,7 @@ function lab() {
     <h2>הכללים החלשים שלך</h2>
     ${weak.length ? `<div class="rows">${weak.map(([k, , s, b]) => `<a class="rowi" href="#concept/${k}">${topicSg(C[k].topic)}<span class="t"><b>${esc(C[k].title)}</b><small>${nn(b) === 1 ? 'טעות אחת' : `${nn(b)} טעויות`} מתוך ${nn(s)}</small><span class="meter red"><i style="width:${pct(b / s)}"></i></span></span>${ic('chevron-left', 'chev')}</a>`).join('')}</div>` : '<p class="hint">עוד אין נתונים.</p>'}
     ${rstFoot('lab')}`);
-  m.querySelectorAll('[data-set]').forEach(b => b.onclick = () => { state.settings[b.dataset.set] = true; save(); toast('הופעל. אפשר לכבות ב"עוד" ← אופן הלימוד.'); lab(); });
+  m.querySelectorAll('[data-set]').forEach(b => b.onclick = () => { state.settings[b.dataset.set] = true; save(); toast('הופעל. אפשר לכבות בהגדרות ← כל ההגדרות ← הלימוד.'); lab(); });
 }
 function dxAdvice(t) {
   return {
@@ -2050,19 +2091,19 @@ function fastOffer(res) {
 }
 
 // ---------------------------------------------------------------- settings
-const SET_T = { learn: 'אפשרויות בתרגול', display: 'מצב תצוגה', read: 'הקראה בקול', sound: 'צלילים, רטט ותזכורות', data: 'גיבוי ושימוש בלי קליטה', reset: 'איפוס ומחיקה', about: 'על האפליקציה' };
+// הקבוצה שהכי בשימוש פתוחה כברירת מחדל
+const setOpen = new Set(['learn']);
 function settings(arg) {
   // #settings/tts (מחלון ההקראה) או #settings/<קבוצה>: פותחים את הקבוצה הזו
-  // אין מסך הגדרות כללי: כל קבוצה היא עמוד משלה שנפתח מ"עוד". כתובת בלי קבוצה (קישור ישן) – הלימוד
-  const want = arg === 'tts' ? 'read' : SET_T[arg] ? arg : 'learn';
-  if (arg !== want) fallback('#settings/' + want);
+  const want = arg === 'tts' ? 'read' : arg;
+  if (['learn', 'display', 'read', 'sound', 'data', 'reset', 'about'].includes(want)) setOpen.add(want);
   const st = state.settings;
   const ns = notifState();
   const nsText = { granted: 'פעיל', denied: 'חסום בדפדפן', default: 'לא הופעל', unsupported: 'לא נתמך במכשיר' }[ns];
   const sw = (id, on, title, sub) => `<label class="tog"><span><b>${title}</b><small>${sub}</small></span><input type="checkbox" class="switch" id="${id}" ${on ? 'checked' : ''}></label>`;
-  // כל הקבוצות נבנות (כך כל המטפלים למטה מוצאים את האלמנטים שלהם), ורק הקבוצה המבוקשת מוצגת
-  const sec = (id, icon, title, body) => `<div class="set-page" data-sec="${id}"${id === want ? '' : ' hidden'}><div class="set-in">${body}</div></div>`;
-  const m = view(`<a href="#more" class="back">${ic('chevron-right')} עוד</a><h1>${SET_T[want]}</h1>
+  const sec = (id, icon, title, body) => `<details class="set-sec" data-sec="${id}" ${setOpen.has(id) ? 'open' : ''}><summary>${ic(icon)}<span>${title}</span>${ic('chevron-left', 'chev')}</summary><div class="set-in">${body}</div></details>`;
+  const from = own(routes, (setFrom || '').slice(1).split('/')[0]) && !setFrom.startsWith('#settings') && !setFrom.startsWith('#onboarding') ? setFrom : '#home';
+  const m = view(`<a href="${esc(from)}" class="back">${ic('chevron-right')} חזרה</a><h1>הגדרות</h1>
     ${sec('learn', 'brain', 'הלימוד', `
     <section class="panel"><div class="rowi" style="padding:0">${ic(GROUP_IC[lic().group])}<span class="t"><b>${lic().name}</b><small>${esc(lic().desc)}</small></span><a class="btn sm ghost" href="#onboarding">החלפה</a></div>
       <a class="rowi lv-set" href="#level">${sg('amber', 'zap')}<span class="t"><b>הרמה שלי</b><small>${fastOn() ? 'המסלול המהיר' : 'המסלול המלא'} · אפשר לשנות</small></span>${ic('chevron-left', 'chev')}</a></section>
@@ -2120,14 +2161,16 @@ function settings(arg) {
     <section class="panel"><p class="hint">שאלות, תשובות ותמונות: <a href="https://data.gov.il/dataset/tqhe" target="_blank" rel="noopener">מאגר השאלות הרשמי של משרד התחבורה</a>, data.gov.il, ברישיון CC BY. הנוסח ומספרי השאלות לא שונו. שאלון A3: data.gov.il.</p>
       <p class="hint">עקרונות-העל מבוססים על "חוברת חינוך תעבורתי" של משרד התחבורה והרלב"ד. עובדות רגולטוריות נבדקו מול gov.il ב-26.11.2026. ההסברים, האבחונים וההמחשות הם של האפליקציה, אינם רשמיים ואינם תחליף לתקנות התעבורה. במקרה של סתירה, המאגר הרשמי קובע.</p>
       <p class="hint">גופנים: Secular One ו-Assistant (SIL OFL). אייקונים: Lucide (ISC).</p></section>`)}`);
+  // אילו קבוצות פתוחות: נשמר לאורך הביקור (המסך מצויר מחדש אחרי חלק מהפעולות)
+  m.querySelectorAll('details.set-sec').forEach(d => d.addEventListener('toggle', () => { d.open ? setOpen.add(d.dataset.sec) : setOpen.delete(d.dataset.sec); }));
   const bind = (id, fn) => m.querySelector('#' + id)?.addEventListener('change', e => { fn(e.target.checked); save(); });
-  m.querySelectorAll('[data-imgnotes]').forEach(b => b.onclick = () => { st.imgNotes = b.dataset.imgnotes; save(); settings(want); app.querySelector(`[data-imgnotes="${b.dataset.imgnotes}"]`)?.focus(); });
-  m.querySelectorAll('[data-theme-set]').forEach(b => b.onclick = () => { setTheme(b.dataset.themeSet); settings(want); app.querySelector(`[data-theme-set="${b.dataset.themeSet}"]`)?.focus(); });
+  m.querySelectorAll('[data-imgnotes]').forEach(b => b.onclick = () => { st.imgNotes = b.dataset.imgnotes; save(); settings(); app.querySelector(`[data-imgnotes="${b.dataset.imgnotes}"]`)?.focus(); });
+  m.querySelectorAll('[data-theme-set]').forEach(b => b.onclick = () => { setTheme(b.dataset.themeSet); settings(); app.querySelector(`[data-theme-set="${b.dataset.themeSet}"]`)?.focus(); });
   bind('tf', v => st.thinkFirst = v); bind('cf', v => st.confidence = v); bind('ft', v => st.focusTimer = v); bind('rd', v => st.readDelay = v); bind('wm', v => st.writeMode = v);
   bind('snd', v => { st.sound = v; if (v) sfx('ok'); }); bind('vib', v => { st.vibrate = v; if (v) navigator.vibrate?.(30); });
   m.querySelector('#vol').addEventListener('change', e => { st.volume = +e.target.value; save(); sfx('ok'); });
   m.querySelector('#t-ok').onclick = () => sfx('ok'); m.querySelector('#t-bad').onclick = () => sfx('bad'); m.querySelector('#t-pass').onclick = () => sfx('pass');
-  m.querySelector('#perm')?.addEventListener('click', async () => { const r = await askNotifications(); toast(r === 'granted' ? 'התראות הופעלו.' : 'ההתראות לא אושרו.', r === 'granted' ? 'info' : 'warn'); settings(want); });
+  m.querySelector('#perm')?.addEventListener('click', async () => { const r = await askNotifications(); toast(r === 'granted' ? 'התראות הופעלו.' : 'ההתראות לא אושרו.', r === 'granted' ? 'info' : 'warn'); settings(); });
   m.querySelector('#t-notif')?.addEventListener('click', async () => { const ok = await notify('בדיקת התראה', 'ככה תיראה תזכורת הלימוד שלך.'); if (!ok) toast('ההתראה לא נשלחה. בדוק הרשאות.', 'warn'); });
   m.querySelector('#rtime').addEventListener('change', e => { st.remindAt = e.target.value; save(); });
   const offTts = mountTtsSettings(m.querySelector('#rdset')); // הקראה בקול: say.js
@@ -2283,8 +2326,7 @@ document.addEventListener('click', e => {
 });
 
 
-// ---------------------------------------------------------------- "עוד": כל מה שלא בבית, במסלול או במבחנים, בקבוצות לפי נושא.
-// אין מסך "הגדרות" כללי: ההגדרות השכיחות (תצוגה, צלילים) ישירות כאן, וכל קבוצת הגדרות נפתחת כעמוד משלה (#settings/<קבוצה>)
+// ---------------------------------------------------------------- "עוד": רשימה אחת לכל מה שלא בבית, במסלול או במבחנים
 function more() {
   const L = lic(), P = pool(), due = dueCount(P), mv = maneuversFor(L.group), hz = state.hz.slice(-6), J = state.journal;
   const f = focusPath(), bad = P.filter(q => state.items[q.id]?.bad).length, min = lessonMin(), done = nn(J.prior) + J.lessons.length;
@@ -2300,9 +2342,6 @@ function more() {
   // קבוצות מתקפלות: רואים רק את שמות הנושאים, לוחצים ונפתח מה ששייך. מה שנפתח נשאר פתוח לאורך הביקור
   const grp = (id, icon, t, rows, badge = '') => { const r = rows.filter(Boolean); if (!r.length) return '';
     return `<details class="set-sec mo-sec" data-mo="${id}"${moreOpen.has(id) ? ' open' : ''}><summary>${ic(icon)}<span>${t}</span>${badge ? `<span class="badge">${badge}</span>` : ''}${ic('chevron-left', 'chev')}</summary><div class="rows hub">${r.join('')}</div></details>`; };
-  const st = state.settings, snd = st.sound !== false && themeNow() !== 'night';
-  const thm = `<div class="mo-quick"><div class="seg thm-seg" role="radiogroup" aria-label="מצב תצוגה">${Object.entries(THEME_UI).map(([k, [i, t]]) => { const on = themeNow() === k; return `<button type="button" role="radio" data-mo-theme="${k}" aria-checked="${on}" class="${on ? 'on' : ''}">${ic(i)}<span>${t}</span></button>`; }).join('')}</div>
-    <label class="tog"><span><b>צלילים</b><small>${themeNow() === 'night' ? 'במצב לילה הצלילים כבויים' : 'צליל קצר לתשובה נכונה ושגויה'}</small></span><input type="checkbox" class="switch" id="mo-snd" ${snd ? 'checked' : ''}${themeNow() === 'night' ? ' disabled' : ''}></label></div>`;
   const m = view(`${themeBtn()}<h1>עוד</h1><p class="sub">לוחצים על נושא והוא נפתח</p>
     ${grp('learn', 'play', 'ללמוד ולתרגל', [
       row('#practice', 'circle', 'play', 'תרגול חופשי', due ? `<span class="badge">${due}</span>` : ''),
@@ -2332,24 +2371,13 @@ function more() {
       row('#level', 'amber', 'zap', 'הרמה שלי והמסלול המהיר', fastOn() ? 'מהיר' : ''),
       row('#start', 'circle', 'map', 'איך לומדים כאן'),
     ])}
-    ${grp('look', 'sun-moon', 'תצוגה, הקראה וצלילים', [
-      thm,
-      row('#settings/read', 'circle', 'volume-2', 'הקראה בקול: קול ומהירות'),
-      row('#settings/sound', 'square', 'bell', 'צלילים, רטט ותזכורות'),
-    ])}
-    ${grp('how', 'brain', 'אופן הלימוד', [
-      row('#onboarding', 'circle', GROUP_IC[L.group], 'סוג הרישיון', esc(L.id)),
-      row('#settings/learn', 'circle', 'sliders-horizontal', 'אפשרויות בתרגול', 'חשוב קודם, הערות לתמונות'),
-    ])}
-    ${grp('data', 'download', 'גיבוי, איפוס ומידע', [
-      row('#settings/data', 'square', 'download', 'גיבוי, העברה לטלפון אחר ושימוש בלי קליטה'),
-      row('#settings/reset', 'square', 'rotate-ccw', 'איפוס ומחיקה'),
+    ${grp('info', 'info', 'שיתוף ומידע', [
       act('data-spread', 'circle', 'share-2', 'לשתף עם חברים'),
+      row('#settings/data', 'square', 'download', 'גיבוי ושימוש בלי קליטה'),
       row('#settings/about', 'circle', 'info', 'על האפליקציה והמקורות'),
-    ])}`);
+    ])}
+    <p class="hint mo-set">${ic('settings', 'inl')} ההגדרות: בכפתור "הגדרות" בתפריט למטה, בכל דף.</p>`);
   m.querySelectorAll('details.mo-sec').forEach(d => d.addEventListener('toggle', () => { d.open ? moreOpen.add(d.dataset.mo) : moreOpen.delete(d.dataset.mo); }));
-  m.querySelectorAll('[data-mo-theme]').forEach(b => b.onclick = () => { const k = b.dataset.moTheme; setTheme(k); sfx('tap'); const y = scrollY; more(); scrollTo(0, y); app.querySelector(`[data-mo-theme="${k}"]`)?.focus(); });
-  m.querySelector('#mo-snd')?.addEventListener('change', e => { st.sound = e.target.checked; save(); if (st.sound) sfx('ok'); });
 }
 const moreOpen = new Set();
 // #tools הישן: אותו מרכז, כתובת חדשה
@@ -3052,7 +3080,7 @@ function termPopover(btn) {
   const isField = t => t?.matches?.('input[type=text], input[type=search], input[type=password], input[type=number], input:not([type]), textarea');
   document.addEventListener('focusin', e => { if (isField(e.target)) document.body.classList.add('kb'); });
   document.addEventListener('focusout', e => { if (isField(e.target)) document.body.classList.remove('kb'); });
-  addEventListener('teoria:storage-full', () => toast('האחסון במכשיר מלא, וחלק מההתקדמות לא נשמר. ייצא גיבוי (עוד ← גיבוי, איפוס ומידע) ופנה מקום בדפדפן.', 'warn', 0));
+  addEventListener('teoria:storage-full', () => toast('האחסון במכשיר מלא, וחלק מההתקדמות לא נשמר. ייצא גיבוי (הגדרות ← כל ההגדרות ← נתונים וגיבוי) ופנה מקום בדפדפן.', 'warn', 0));
   addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelector('.pop')?.remove(); });
   // קישור לאותו hash (למשל "סשן נוסף" כשכבר ב-#practice) לא מפעיל hashchange – מנתבים ידנית
   // הקשה כפולה (detail ≥ 2) מיד אחרי החלפת מסך: הלחיצה השנייה שייכת למסך הקודם – לא מפעילים בה כלום
@@ -3062,6 +3090,7 @@ function termPopover(btn) {
   document.addEventListener('click', e => {
     if (e.target.closest?.('[data-skip]')) { e.preventDefault(); document.getElementById('main')?.focus(); return; }
     if (e.target.closest?.('[data-about]')) { about(); return; }
+    if (e.target.closest?.('[data-qs]')) { quickSettings(); return; }
     const vid = e.target.closest?.('[data-vid]');
     if (vid) { e.preventDefault(); openVideo(vid.dataset.vid, vid.dataset.title); return; }
     const term = e.target.closest?.('.term');

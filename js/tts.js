@@ -2,7 +2,7 @@
 // הקול העברי תלוי במכשיר ובדפדפן. קול "מקומי" (localService) עובד גם בלי רשת; קול רשת (למשל
 // Microsoft … Online (Natural) ב-Edge, או Google עברית בכרום למחשב) נשמע טבעי יותר אבל דורש חיבור.
 import { state } from './store.js';
-import { speechChunks } from './speechtext.js';
+import { speechChunks, voiceKeys } from './speechtext.js';
 
 const synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
 const isHe = v => /^(he|iw)([-_]|$)/i.test(v.lang || '');
@@ -44,7 +44,7 @@ let netFailed = false;
 if (typeof window !== 'undefined') window.addEventListener('online', () => { netFailed = false; subs.forEach(fn => { try { fn(); } catch {} }); });
 if (typeof window !== 'undefined') window.addEventListener('offline', () => subs.forEach(fn => { try { fn(); } catch {} }));
 
-export const ttsSupported = () => !!synth;
+export const ttsSupported = () => !!synth || canOpus();
 export const onVoices = fn => { subs.add(fn); return () => subs.delete(fn); };
 export const hebrewVoices = () => { if (!voices.length) load(); return voices.slice(); };
 export const hasHebrewVoice = () => hebrewVoices().length > 0;
@@ -78,13 +78,54 @@ const listeners = new Set();
 export const onSpeechState = fn => { listeners.add(fn); return () => listeners.delete(fn); };
 const emit = on => listeners.forEach(fn => { try { fn(on); } catch {} });
 
+// ---- קול טבעי מוקלט מראש (Phonikud + Piper): כל השאלות והתשובות במאגר.
+// לכל קטע הקראה מחושב מפתח (voiceKeys ב-speechtext.js); אם יש הקלטה – מנגנים אותה, אחרת קול המכשיר.
+export const REC_BASE = 'voice/v1/';
+let recSet = null, recLoading = null;
+const canOpus = () => { try { return typeof Audio !== 'undefined' && !!new Audio().canPlayType('audio/ogg; codecs=opus'); } catch { return false; } };
+export const recSupported = () => canOpus();
+// ברירת מחדל: קול מוקלט (אם הדפדפן מנגן Opus). המשתמש יכול לבחור "קול המכשיר"
+export const recOn = () => state.settings.ttsSrc !== 'device' && canOpus();
+export function loadRec() {
+  if (recSet || recLoading) return recLoading || Promise.resolve(recSet);
+  recLoading = fetch(REC_BASE + 'index.json').then(r => r.ok ? r.json() : []).then(a => { recSet = new Set(Array.isArray(a) ? a.filter(x => typeof x === 'string') : []); return recSet; })
+    .catch(() => { recLoading = null; return null; });
+  return recLoading;
+}
+export const recCount = () => recSet ? recSet.size : 0;
+// הקלטות לקטע (רשימת מפתחות), או null אם חסרה הקלטה כלשהי
+export function clipsFor(chunk) {
+  if (!recSet) return null;
+  const ks = voiceKeys(chunk);
+  return ks.length && ks.every(k => recSet.has(k)) ? ks : null;
+}
+let audioEl = null;
+const stopAudio = () => { if (audioEl) { try { audioEl.onended = audioEl.onerror = null; audioEl.pause(); audioEl.removeAttribute('src'); audioEl.load(); } catch {} } };
+// מנגן רשימת הקלטות ברצף. ok() בסוף, fail() אם קובץ לא נטען (למשל בלי רשת ובלי מטמון)
+function playClips(keys, o, g, ok, fail) {
+  if (!audioEl) audioEl = new Audio();
+  const a = audioEl; let j = 0;
+  const one = () => {
+    if (g !== gen) return;
+    if (j >= keys.length) return ok();
+    a.onended = () => { j++; one(); };
+    a.onerror = () => { if (g === gen) fail(); };
+    a.src = REC_BASE + keys[j] + '.opus';
+    a.playbackRate = o.rate; a.defaultPlaybackRate = o.rate; try { a.preservesPitch = true; } catch {}
+    a.volume = o.volume;
+    const p = a.play(); if (p && p.catch) p.catch(e => { if (g === gen && e?.name !== 'AbortError') fail(); });
+  };
+  one();
+}
+
 // קטעים מוכנים להקראה, אחד אחרי השני (לא תור אחד ארוך): עוקף את הקטיעה של כרום אחרי ~15 שניות,
 // ומאפשר לדעת איזה קטע מוקרא כרגע (להדגשה). onchunk(i) לפני כל קטע; onend בסוף הרגיל בלבד.
 export function speakChunks(chunks, { onend, onchunk, voice, rate, pitch, volume } = {}) {
-  if (!synth) return false;
+  const useRec = recOn() && !voice;
+  if (!synth && !useRec) return false;
   const g = ++gen;
-  synth.cancel();
-  try { synth.resume(); } catch {}
+  synth?.cancel(); stopAudio();
+  try { synth?.resume(); } catch {}
   chunks = (chunks || []).filter(c => typeof c === 'string' && c.trim());
   active = true; emit(true);
   const o = ttsOpts();
@@ -95,6 +136,22 @@ export function speakChunks(chunks, { onend, onchunk, voice, rate, pitch, volume
     if (g !== gen) return;
     if (i >= chunks.length) return done();
     const txt = chunks[i], at = i;
+    if (useRec) {
+      // הרשימה עוד לא נטענה: טוענים פעם אחת וממשיכים (בלי רשת – ממשיכים מיד בקול המכשיר)
+      if (!recSet && recLoading !== false) { const L = loadRec(); if (!recSet) { L.then(() => { if (g === gen && i === at) { if (!recSet) recLoading = false; next(); } }); return; } }
+      const ks = clipsFor(txt);
+      if (ks) {
+        onchunk?.(at);
+        const adv = () => { if (g !== gen || i !== at) return; i++; next(); };
+        // הקלטה שלא נטענה: אותו קטע בקול המכשיר (אם יש), אחרת ממשיכים
+        playClips(ks, { rate: rate ?? o.rate, volume: volume ?? o.volume }, g, adv, () => { if (g !== gen || i !== at) return; stopAudio(); if (synth) speakSynth(txt, at); else adv(); });
+        return;
+      }
+    }
+    if (!synth) { i++; return next(); }
+    speakSynth(txt, at);
+  };
+  const speakSynth = (txt, at) => {
     const u = new SpeechSynthesisUtterance(txt);
     const v = voice || currentVoice();
     u.lang = v?.lang || 'he-IL'; if (v) u.voice = v;
@@ -120,7 +177,7 @@ export function speakChunks(chunks, { onend, onchunk, voice, rate, pitch, volume
 }
 // טקסט חופשי: מעובד להקראה טבעית ומפוצל למשפטים
 export function speak(text, opts = {}) { return speakChunks(speechChunks(text), opts); }
-export function stop() { const was = active; gen++; active = false; synth?.cancel(); if (was) emit(false); }
+export function stop() { const was = active; gen++; active = false; synth?.cancel(); stopAudio(); if (was) emit(false); }
 export const speaking = () => active;
 // טקסט שאלה מלא להקראה, כולל אותיות האפשרויות
 export function questionText(q, order) {

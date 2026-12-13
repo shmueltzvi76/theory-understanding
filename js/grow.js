@@ -113,7 +113,7 @@ document.addEventListener('click', e => {
   if (t.matches('#gsheet a[href^="#"]')) { document.getElementById('gsheet')?.close(); return; }
   if (t.dataset.fine) { const f = FINE[t.dataset.fine]; if (f) sheet(f[0], f[1]); }
   else if (t.hasAttribute('data-install')) install();
-  else if (t.hasAttribute('data-inst-off')) { state.ui.instOff = Date.now(); save(); fillInstall(); toast('בסדר. אפשר להתקין בכל עת: עוד ← על האפליקציה.'); }
+  else if (t.hasAttribute('data-inst-off')) { state.ui.instOff = Date.now(); save(); fillInstall(); toast('בסדר. אפשר להתקין בכל עת: הגדרות ← כל ההגדרות ← על האפליקציה.'); }
   else if (t.hasAttribute('data-share-app')) shareText(SHARE_TEXT);
   else if (t.hasAttribute('data-spread')) spread();
   else if (t.dataset.spShare) shareText(SPREAD[+t.dataset.spShare]?.[2] || SHARE_TEXT);

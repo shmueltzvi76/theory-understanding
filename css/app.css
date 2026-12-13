@@ -1686,12 +1686,25 @@ details.acq-fold[open] > summary .chev { transform: rotate(-90deg); }
 @media (min-width: 700px) { .lv-opts { grid-template-columns: 1fr 1fr; } .lv-in { grid-template-columns: repeat(4, auto); justify-content: start; } }
 /* ========================= סוף: רמה ומסלול מהיר ========================= */
 
-/* ---------- "עוד" בקבוצות מתקפלות; עמודי ההגדרות (קבוצה אחת בכל עמוד) */
+/* ---------- "עוד" בקבוצות מתקפלות */
 .mo-sec > summary .badge { margin-inline-start: auto; }
 .mo-sec > .rows.hub { margin: 0; box-shadow: none; background: transparent; border-top: 1px solid var(--line); border-radius: 0 0 var(--r) var(--r); }
 .mo-sec > .rows.hub > * + * { border-top: 1px solid var(--line); }
-.mo-quick { padding: 12px 16px 4px; }
-.mo-quick .thm-seg { margin: 0; }
-.mo-quick .tog { padding-inline: 0; }
-.set-page .set-in { padding: 0; }
-.set-page .set-in > .panel { box-shadow: var(--sh-1); background: var(--surface); }
+.mo-set { text-align: center; }
+
+/* ---------- גלגל השיניים בתפריט + הגדרות מהירות */
+.tabs .tab-qs { flex: 1; max-width: 120px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 9px 0 8px; font: inherit; font-size: .74rem; font-weight: 700; color: var(--mute); background: none; border: 0; cursor: pointer; }
+.tabs .tab-qs .ic { width: 24px; height: 24px; }
+.tabs .tab-qs.on { color: var(--blue); }
+@media (min-width: 1024px) {
+  .tabs .tab-qs { flex: none; max-width: none; padding: 12px 4px 10px; border-radius: 14px; font-size: .8rem; gap: 4px; line-height: 1.2; margin-top: auto; }
+  .tabs .tab-qs:hover { background: var(--sunk); color: var(--ink); }
+  .tabs .tab-qs.on { background: var(--blue-soft); }
+}
+.qs-in h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font-size: 1.2rem; padding-inline-end: 40px; }
+.qs-in .qs-l { margin: 14px 0 6px; font-weight: 700; font-size: .9rem; color: var(--mute); }
+.qs-in .seg { margin: 0; }
+.qs-in .tog { padding-inline: 0; }
+.qs-in #qs-all { margin-top: 16px; }
+dialog.sheet[open] .qs-in.still { animation: none; }
+@media (max-height: 500px) { .tabs .tab-qs { padding: 4px 0 3px; } }

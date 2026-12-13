@@ -101,3 +101,21 @@ export function splitSentences(raw, max = 180) {
 
 // טקסט → קטעים מוכנים להקראה
 export const speechChunks = raw => splitSentences(raw).map(r => speechText(String(raw).slice(r.start, r.end))).filter(x => /[\p{L}\p{N}]/u.test(x));
+
+// ---- מפתחות להקלטות המוכנות (קול טבעי). אותה פונקציה בדפדפן ובסקריפט ההקלטה.
+// הטקסט מנורמל (בלי סימני פיסוק בסוף, רווח אחד), כך ש"שאלה?" ו"שאלה?." מקבלים אותה הקלטה.
+// "אפשרות א: תשובה" = שתי הקלטות (האות + התשובה), כי סדר התשובות מתערבב בכל הצגה.
+export function cyrb53(str, seed = 0) {
+  let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
+  for (let i = 0, ch; i < str.length; i++) { ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507); h1 ^= Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507); h2 ^= Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+export const voiceNorm = t => String(t).replace(/\s+/g, ' ').replace(/[\s.,;:!?]+$/u, '').trim();
+const OPT_RX = /^אפשרות ([אבגד])\s*[.:,]?\s*([\s\S]*)$/;
+export function voiceKeys(chunk) {
+  const m = String(chunk).trim().match(OPT_RX);
+  const parts = m ? ['אפשרות ' + m[1], m[2]] : [chunk];
+  return parts.map(voiceNorm).filter(Boolean).map(t => cyrb53(t));
+}
