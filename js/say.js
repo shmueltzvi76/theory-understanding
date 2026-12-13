@@ -110,7 +110,7 @@ let warned = false;
 function warnVoice() {
   if (warned || hebrewVoices().length) return;
   warned = true;
-  toast('לא נמצא קול עברי במכשיר, ולכן ההקראה עלולה להישמע במבטא זר. אפשר להוסיף קול עברי בהגדרות הטלפון (פרטים בהגדרות ← כל ההגדרות ← הקראה בקול).', 'warn', 6000);
+  toast('לא נמצא קול עברי במכשיר, ולכן ההקראה עלולה להישמע במבטא זר. אפשר להוסיף קול עברי בהגדרות הטלפון (ההוראות באפליקציה: הגדרות ← כל ההגדרות ← הקראה בקול).', 'warn', 6000);
 }
 // מקריא את מה שהכפתור מצביע עליו. נגיעה שנייה באותו כפתור – עוצרת
 export function sayFrom(btn, override) {
@@ -151,7 +151,7 @@ function popHTML() {
     <div class="rdp-l" id="rdp-p">גובה הקול</div>
     <div class="seg rdp-seg" role="group" aria-labelledby="rdp-p">${PITCHES.map(([v, t]) => `<button type="button" data-set="ttsPitch" data-v="${v}" aria-pressed="${v === p}" class="${v === p ? 'on' : ''}">${t}</button>`).join('')}</div>
     <label class="rdp-l" for="rdp-v">סוג הקול</label>
-    ${vs.length ? `<select id="rdp-v" class="field rdp-v">${voiceOptions()}</select>` : '<p class="hint">לא נמצא קול עברי במכשיר. אפשר להוסיף אחד בהגדרות הטלפון – ההוראות בהגדרות ← כל ההגדרות ← הקראה בקול.</p>'}
+    ${vs.length ? `<select id="rdp-v" class="field rdp-v">${voiceOptions()}</select>` : '<p class="hint">לא נמצא קול עברי במכשיר. אפשר להוסיף אחד בהגדרות הטלפון. ההוראות באפליקציה: הגדרות ← כל ההגדרות ← הקראה בקול.</p>'}
     ${isOffline() ? '<p class="hint rdp-off">אין רשת: משתמשים רק בקול שמותקן במכשיר.</p>' : ''}
     <a class="rdp-more" href="#settings/tts">כל הגדרות ההקראה ${ic('chevron-left')}</a>`;
 }
@@ -221,36 +221,53 @@ const slider = (id, label, min, max, step, v, fmt) => `<label class="sl rds-sl">
 const F = { rate: v => `×${(+v).toFixed(2).replace(/0$/, '')}`, pitch: v => (+v).toFixed(2).replace(/0$/, ''), vol: v => Math.round(v * 100) + '%' };
 // דוגמה לקול המוקלט: שאלה אמיתית מהמאגר (השאלות מוקלטות; משפט חופשי – לא)
 const REC_SAMPLE = ['מהי המהירות המרבית המותרת לרכב משא שמשקלו הכולל המותר מעל 12,000 ק"ג בדרך שאינה עירונית?'];
+// forceRec: הדוגמה מנגנת את הקול המוכן גם כשנבחר "קול המכשיר"
 async function speakRecSample() {
   await loadRec();
-  try { const Q = await (await fetch('data/questions.json')).json(); const q = Q.find(x => /מהירות/.test(x.q) && /\d/.test(x.q)) || Q[0]; speak(`${q.q} אפשרות א. ${q.a[0]}`); }
-  catch { speak(REC_SAMPLE[0]); }
+  try { const Q = await (await fetch('data/questions.json')).json(); const q = Q.find(x => /מהירות/.test(x.q) && /\d/.test(x.q)) || Q[0]; speak(`${q.q} אפשרות א. ${q.a[0]}`, { forceRec: true }); }
+  catch { speak(REC_SAMPLE[0], { forceRec: true }); }
 }
-// שמירת כל ההקלטות במטמון של ה-Service Worker, לשימוש בלי קליטה
+// שמירת כל ההקלטות במטמון של ה-Service Worker, לשימוש בלי קליטה.
+// נעילה מיידית (לחיצה כפולה לא מורידה פעמיים), זמן קצוב לשירות, ודיווח כנה על קבצים שלא נשמרו
+let voiceBusy = false;
 async function cacheVoice(host) {
   const out = host.querySelector('#rds-dlp'), btn = host.querySelector('#rds-dl');
-  const reg = await navigator.serviceWorker?.ready.catch(() => null);
+  const say = t => { if (out) out.textContent = t; };
+  if (voiceBusy) return;
+  voiceBusy = true; if (btn) btn.disabled = true;
+  const free = () => { voiceBusy = false; if (btn?.isConnected) btn.disabled = false; };
+  const reg = navigator.serviceWorker ? await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(() => r(null), 4000))]).catch(() => null) : null;
+  if (!reg?.active) { say('אי אפשר לשמור בדפדפן הזה כרגע. נסה שוב בעוד רגע, או מהאפליקציה המותקנת.'); return free(); }
   const set = await loadRec();
-  if (!reg?.active || !set) { if (out) out.textContent = 'אין חיבור כרגע. נסה שוב כשיש רשת.'; return; }
-  if (btn) btn.disabled = true;
-  const urls = [...set].map(h => REC_BASE + h + '.opus');
-  const onMsg = e => { if (e.data?.type !== 'voice-progress') return; if (out) out.textContent = `נשמרו ${e.data.done} מתוך ${e.data.total} הקלטות${e.data.done === e.data.total ? '. הקול הטבעי יעבוד גם בלי קליטה.' : '…'}`; if (e.data.done === e.data.total) { navigator.serviceWorker.removeEventListener('message', onMsg); if (btn) btn.disabled = false; } };
+  if (!set?.size) { say('אי אפשר לשמור כרגע. נסה שוב כשיש רשת.'); return free(); }
+  const urls = [REC_BASE + 'index.json', ...[...set].map(h => REC_BASE + h + '.opus')], total = urls.length - 1;
+  let quiet = null;
+  const onMsg = e => {
+    if (e.data?.type !== 'voice-progress') return;
+    const { done, failed } = e.data, fin = done >= urls.length;
+    clearTimeout(quiet); quiet = setTimeout(() => { navigator.serviceWorker.removeEventListener('message', onMsg); say('השמירה נעצרה באמצע. אפשר ללחוץ שוב – מה שכבר נשמר לא יורד שוב.'); free(); }, 60000);
+    if (!fin) { if (btn) btn.textContent = `שומר… ${Math.round(100 * done / urls.length)}%`; return; }
+    clearTimeout(quiet); navigator.serviceWorker.removeEventListener('message', onMsg);
+    if (btn) btn.innerHTML = `${ic('download')} שמירת הקול לשימוש בלי קליטה`;
+    say(failed ? `נשמרו ${total - failed} מתוך ${total} הקלטות. חלק לא נשמרו – אפשר ללחוץ שוב כשיש רשת.` : 'הקול נשמר. הוא יעבוד גם בלי קליטה.');
+    free();
+  };
   navigator.serviceWorker.addEventListener('message', onMsg);
-  reg.active.postMessage({ type: 'cache-voice', urls: [REC_BASE + 'index.json', ...urls] });
-  if (out) out.textContent = 'מתחיל לשמור…';
+  reg.active.postMessage({ type: 'cache-voice', urls });
+  say('שומר את הקול ברקע. אפשר להמשיך ללמוד.');
 }
 function settingsHTML() {
   const st = state.settings, o = ttsOpts(), vs = hebrewVoices(), now = currentVoice(), sel = st.ttsVoice || '';
   const missing = sel && !vs.some(v => v.name === sel);
   const off = isOffline();
-  if (recOn()) return `<div class="rds-now">${ic('volume-2')}<span><b>מקריא עכשיו: קול טבעי מוקלט</b><small>שאלות ותשובות מהמאגר. שאר הטקסטים: ${now ? escA(prettyName(now.name)) : 'קול ברירת המחדל של המכשיר'}</small></span></div>` + body();
+  if (recOn()) return `<div class="rds-now">${ic('volume-2')}<span><b>מקריא עכשיו: קול טבעי</b><small>שאלות ותשובות מהמאגר. שאר הטקסטים: ${now ? escA(prettyName(now.name)) : 'קול ברירת המחדל של המכשיר'}</small></span></div>` + body();
   return `<div class="rds-now">${ic('volume-2')}<span>${now ? `<b>מקריא עכשיו: ${escA(prettyName(now.name))}</b><small>${voiceTag(now)}${off ? ' · אין רשת כרגע' : ''}</small>` : `<b>אין קול עברי זמין${off && vs.length ? ' בלי רשת' : ''}</b><small>${vs.length ? 'הקולות העבריים במכשיר דורשים רשת. ההקראה תחזור כשתתחבר.' : 'ההקראה תשתמש בקול ברירת המחדל של המכשיר.'}</small>`}</span></div>` + body();
   function body() { return `    ${recSupported() ? `<h3 class="rds-h">מקור הקול</h3>
     <div class="rd-voices" role="radiogroup" aria-label="מקור הקול">
-      <div class="rd-v"><label><input type="radio" name="rdsrc" value="rec" ${recOn() ? 'checked' : ''}><span><b>קול טבעי מוקלט (מומלץ)</b><small>כל השאלות והתשובות במאגר הוקלטו מראש בקול נוירלי, עם ניקוד והגייה נכונה של מספרים ויחידות. הסברים וטקסטים אחרים מוקראים בקול המכשיר.</small></span></label><button class="rdprev" type="button" data-prev-rec aria-label="השמעת דוגמה: קול טבעי">${ic('play')}</button></div>
+      <div class="rd-v"><label><input type="radio" name="rdsrc" value="rec" ${recOn() ? 'checked' : ''}><span><b>קול טבעי (מומלץ)</b><small>כל השאלות והתשובות במאגר הוכנו מראש בקול טבעי עם ניקוד, כך שגם מספרים ויחידות נשמעים נכון. הסברים וטקסטים אחרים מוקראים בקול המכשיר. גובה הקול לא משפיע עליו.</small></span></label><button class="rdprev" type="button" data-prev-rec aria-label="השמעת דוגמה של הקול הטבעי">${ic('play')}</button></div>
       <div class="rd-v"><label><input type="radio" name="rdsrc" value="device" ${recOn() ? '' : 'checked'}><span><b>קול המכשיר</b><small>הקול שמותקן בטלפון או בדפדפן. האיכות תלויה במכשיר.</small></span></label></div>
     </div>
-    <div class="row"><button class="btn sm ghost" type="button" id="rds-dl">${ic('download')} שמירת הקול לשימוש בלי קליטה (כ-85 מגה)</button></div><p class="hint" id="rds-dlp" aria-live="polite"></p>` : ''}
+    <div class="row"><button class="btn sm ghost" type="button" id="rds-dl">${ic('download')} שמירת הקול לשימוש בלי קליטה (כ-80 מגה)</button></div><p class="hint" id="rds-dlp" role="status"></p>` : ''}
     <h3 class="rds-h">${recSupported() ? 'קול המכשיר' : 'סוג הקול'}</h3>
     ${vs.length ? `<div class="rd-voices" role="radiogroup" aria-label="סוג הקול">
       <div class="rd-v"><label><input type="radio" name="rdv" value="" ${sel ? '' : 'checked'}><span><b>אוטומטי</b><small>הקול הטוב ביותר שזמין כרגע. בלי רשת – עובר לבד לקול מקומי.</small></span></label><button class="rdprev" type="button" data-prev="" aria-label="השמעת דוגמה: אוטומטי">${ic('play')}</button></div>
@@ -297,7 +314,7 @@ export function mountTtsSettings(host) {
     }
   });
   host.addEventListener('click', e => {
-    if (e.target.closest('[data-prev-rec]')) { const was = st.ttsSrc; st.ttsSrc = 'rec'; speakRecSample(); st.ttsSrc = was; return; }
+    if (e.target.closest('[data-prev-rec]')) { speakRecSample(); return; }
     if (e.target.closest('#rds-dl')) { cacheVoice(host); return; }
     const p = e.target.closest('[data-prev]');
     if (p) {

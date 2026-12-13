@@ -1427,7 +1427,7 @@ details.acq-fold[open] > summary .chev { transform: rotate(-90deg); }
 :where([data-scheme=dark]) :is(.panel, .rows, .block, .set-sec, .vcard, .ans button, .hcard.done, .thm-b, .thm-menu, .sbar .x) { background-image: linear-gradient(180deg, rgba(160, 195, 245, .045), rgba(160, 195, 245, 0) 70%); }
 :where([data-scheme=dark]) .plate:not(.outline) { background-image: linear-gradient(160deg, rgba(255, 255, 255, .12), rgba(0, 0, 0, .14)); }
 :where([data-scheme=dark]) .tabs { background: color-mix(in srgb, #0F1721 90%, transparent); box-shadow: 0 -1px 0 rgba(110, 150, 215, .16), 0 -12px 28px -18px rgba(0, 6, 20, .9); }
-:where([data-scheme=dark]) .tabs a.on .ic { filter: drop-shadow(0 0 6px rgba(90, 154, 245, .45)); }
+:where([data-scheme=dark]) .tabs :is(a, .tab-qs).on .ic { filter: drop-shadow(0 0 6px rgba(90, 154, 245, .45)); }
 :where([data-scheme=dark]) .qimg { background: #E9EEF4; }
 :where([data-scheme=dark]) .toast { background: #E3EAF3; color: #0B1118; }
 
@@ -1455,7 +1455,7 @@ details.acq-fold[open] > summary .chev { transform: rotate(-90deg); }
 :where([data-theme=night]) :is(.hcard:not(.done), .jr-plate-n, .ob-sign, .av) { background-color: #3A4A60; }
 :where([data-theme=night]) .hcard:not(.done) .hc-go { color: #3A4A60; background: #F0DDBE; }
 :where([data-theme=night]) .tabs { background: color-mix(in srgb, #1A130D 92%, transparent); box-shadow: 0 -1px 0 var(--line); }
-:where([data-theme=night]) .tabs a.on .ic { filter: none; }
+:where([data-theme=night]) .tabs :is(a, .tab-qs).on .ic { filter: none; }
 :where([data-theme=night]) .toast { background: #EBCFA6; color: #140E09; }
 :where([data-theme=night]) .ans button.right .l, :where([data-theme=night]) .ans button.wrong .l { color: #140E09; }
 :where([data-theme=night]) .sg { color: #F0DDBE; }
@@ -1708,3 +1708,12 @@ details.acq-fold[open] > summary .chev { transform: rotate(-90deg); }
 .qs-in #qs-all { margin-top: 16px; }
 dialog.sheet[open] .qs-in.still { animation: none; }
 @media (max-height: 500px) { .tabs .tab-qs { padding: 4px 0 3px; } }
+/* תיקוני QA: תג בכותרת קבוצה, גלגל השיניים במצב רכב ובמסך נמוך, מתג מושבת */
+.set-sec > summary > span.badge { flex: none; }
+.tabs .tab-qs.on .ic { stroke-width: 2.4; }
+:where([data-theme=car]) .tabs .tab-qs { padding: 11px 0 10px; font-size: .82rem; }
+:where([data-theme=car]) .tabs .tab-qs .ic { width: 28px; height: 28px; }
+@media (max-height: 500px) { :where([data-theme=car]) .tabs :is(a, .tab-qs) { padding: 4px 0 3px; } }
+.switch:disabled { opacity: .45; cursor: not-allowed; }
+.tog:has(.switch:disabled) { cursor: default; }
+@media (max-width: 360px) { .rd-v > label { flex-wrap: wrap; } }

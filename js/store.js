@@ -81,17 +81,19 @@ function sanitizeTyped(o) {
     }
     return st;
   };
-  for (const [lic, v] of ents(J0.fast).filter(([k, v]) => ID.test(k) && plainObj(v)).slice(0, 16)) {
-    const pl = int(v.pl, undefined, 0, 100);
-    o.journey.fast[lic] = { st: stOf(v.st), ...(v.on === 1 ? { on: 1 } : {}), ...(pl !== undefined ? { pl } : {}) };
-  }
-  for (const [lic, v] of ents(J0.by).filter(([k, v]) => ID.test(k) && plainObj(v)).slice(0, 16)) {
-    const st = stOf(v.st), cp = {};
-    for (const [k, r] of ents(v.cp)) if (/^w\d$/.test(k) && plainObj(r)) {
+  // בחנים שבועיים (w1..w4) – לכל מסלול בנפרד (המלא והמהיר)
+  const cpOf = c => { const cp = {};
+    for (const [k, r] of ents(c)) if (/^w\d$/.test(k) && plainObj(r)) {
       const e = pick(r, { s: x => int(x, undefined, 0, 30), n: x => int(x, undefined, 1, 30), b: x => int(x, undefined, 0, 30), t: x => fin(x) });
       if ('s' in e && 'n' in e && 't' in e && e.s <= e.n) cp[k] = { ...e, b: Math.min(e.n, Math.max(e.b ?? 0, e.s)) };
     }
-    o.journey.by[lic] = { st, cp };
+    return cp; };
+  for (const [lic, v] of ents(J0.fast).filter(([k, v]) => ID.test(k) && plainObj(v)).slice(0, 16)) {
+    const pl = int(v.pl, undefined, 0, 100), cp = cpOf(v.cp);
+    o.journey.fast[lic] = { st: stOf(v.st), ...(Object.keys(cp).length ? { cp } : {}), ...(v.on === 1 ? { on: 1 } : {}), ...(pl !== undefined ? { pl } : {}) };
+  }
+  for (const [lic, v] of ents(J0.by).filter(([k, v]) => ID.test(k) && plainObj(v)).slice(0, 16)) {
+    o.journey.by[lic] = { st: stOf(v.st), cp: cpOf(v.cp) };
   }
   // מסלול המבחנים הנוסף (לפי רישיון ותחנה) ומסלול ההעשרה (סימון "סיימתי" וציון הבדיקה העצמית). מזהים ומספרים בלבד
   const T0 = o.tracks;

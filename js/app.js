@@ -9,7 +9,7 @@ import { LURES, NUMBER_FACTS } from './lures.js';
 import { prefetchLogic, logicFor, prefetchImgRoles, imgRoleFor } from './logic.js';
 import { MANEUVERS, maneuversFor, renderManeuver } from './parking.js';
 import { SCENARIOS, runScenario } from './hazard.js';
-import { ttsSupported, hasHebrewVoice, speak, stop as stopSpeech } from './tts.js';
+import { ttsSupported, hasHebrewVoice, speak, stop as stopSpeech, ttsOpts } from './tts.js';
 import { sayBtn, tuneBtn, autoSay, mountTtsSettings } from './say.js';
 import { exportBackup, readBackup } from './backup.js';
 import { roadtestFor } from './roadtest.js';
@@ -85,18 +85,24 @@ function route() {
   stopSpeech(); document.querySelector('dialog[open]')?.close(); flowRet = null; TK = trackOfHash();
   if (!lic() && !location.hash.startsWith('#onboarding')) { state.license = null; return go('#onboarding'); }
   const [name, ...rest] = location.hash.slice(1).split('/');
+  // מאיזה דף נכנסו להגדרות (כפתור "חזרה"): כל כניסה מדף אחר, לא רק מהחלונית
+  if (name === 'settings' && lastRoute && !/^(settings|onboarding)$/.test(lastRoute.slice(1).split('/')[0])) setFrom = lastRoute;
+  lastRoute = location.hash || '#home';
   let arg; if (rest.length) { arg = rest.join('/'); try { arg = decodeURIComponent(arg); } catch {} }
   try { (own(routes, name) || home)(arg); }
   catch (e) { console.error(e); view(`<h1>משהו השתבש במסך הזה</h1><p class="lede">הנתונים שלך שמורים. חזור למסך הבית ונסה שוב.</p><a class="btn" href="#home">${ic('house')} למסך הבית</a>`); }
   window.scrollTo(0, 0);
+  // קישור לקבוצה מסוימת בהגדרות (#settings/read וכו'): גוללים אליה
+  if (name === 'settings' && arg) app.querySelector(`[data-sec="${arg === 'tts' ? 'read' : CSS.escape(arg)}"]`)?.scrollIntoView({ block: 'start' });
 }
+let lastRoute = '';
 // כתובת עמוקה לא תקינה (#station/99, #rule/zzz): הכתובת מתעדכנת למסך שמוצג בפועל
 const fallback = h => { if (location.hash !== h) history.replaceState(null, '', h); };
 // הלשונית המסומנת: לפי הכתובת הנוכחית. נקרא מכל view() – גם מסכים שמוצגים בלי ניתוב (סוף חלק, סוף משחק)
 function markTab() {
   const name = location.hash.slice(1).split('/')[0];
   const tab = '#' + (own(TAB_OF, name) || (own(routes, name) ? 'more' : 'home'));
-  const qsB = document.querySelector('.tabs [data-qs]'); if (qsB) qsB.classList.toggle('on', name === 'settings');
+  const qsB = document.querySelector('.tabs [data-qs]'); if (qsB) { qsB.classList.toggle('on', name === 'settings'); name === 'settings' ? qsB.setAttribute('aria-current', 'page') : qsB.removeAttribute('aria-current'); }
   document.querySelectorAll('.tabs a').forEach(a => { const on = name !== 'settings' && a.getAttribute('href') === tab; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
 }
 // הקשה כפולה: הלחיצה השנייה לא "נופלת" על כפתור במסך החדש שהופיע מתחתיה (למשל "על המפתח" בתחתית)
@@ -117,18 +123,20 @@ function view(html, nav = true, foot = true) {
 const how = (html, label = 'איך זה עובד?') => `<details class="how"><summary>${ic('circle-help')}<span>${label}</span>${ic('chevron-left', 'chev')}</summary><div class="how-in">${html}</div></details>`;
 // הגדרות מהירות: גלגל השיניים בתפריט התחתון, בכל דף. רק מה שמשנים הרבה; כל השאר ב"כל ההגדרות"
 const QS_RATES = [0.85, 1, 1.15, 1.3];
-let setFrom = '#home'; // מאיזה דף נכנסו ל"כל ההגדרות" – לשם חוזרים
+let setFrom = '#home', qsAt = 0; // setFrom: מאיזה דף נכנסו להגדרות – לשם חוזרים
 function quickSettings() {
   let d = document.getElementById('qs');
   if (!d) {
     d = document.createElement('dialog'); d.id = 'qs'; d.className = 'sheet'; d.setAttribute('aria-labelledby', 'qs-h');
     document.body.appendChild(d);
     d.addEventListener('click', e => {
+      // הקשה כפולה על גלגל השיניים: הלחיצה השנייה לא נופלת על "כל ההגדרות" שמתחתיו
+      if (performance.now() - qsAt < 450) return;
       if (e.target === d || e.target.closest('.x')) return d.close();
       const st = state.settings, b = e.target.closest('button'); if (!b) return;
       if (b.dataset.qsTheme) { setTheme(b.dataset.qsTheme); sfx('tap'); document.querySelectorAll('.thm').forEach(h => h.outerHTML = themeBtn()); }
       else if (b.dataset.qsRate) { st.ttsRate = +b.dataset.qsRate; save(); if (hasHebrewVoice()) speak('כך נשמעת ההקראה במהירות הזו.'); }
-      else if (b.id === 'qs-all') { d.close(); if (!location.hash.startsWith('#settings')) setFrom = location.hash || '#home'; go('#settings'); return; }
+      else if (b.id === 'qs-all') { d.close(); if (!location.hash.startsWith('#settings')) go('#settings'); return; }
       else return;
       fill(); d.querySelector(`[data-qs-theme="${b.dataset.qsTheme}"], [data-qs-rate="${b.dataset.qsRate}"]`)?.focus();
     });
@@ -136,10 +144,12 @@ function quickSettings() {
       const st = state.settings, k = e.target.dataset.qsTog; if (!k) return;
       st[k] = e.target.checked; save(); if (k === 'sound' && st.sound) sfx('ok'); if (k === 'vibrate' && st.vibrate) navigator.vibrate?.(30);
     });
-    d.addEventListener('close', () => stopSpeech());
+    // סגירה: אם מתחת פתוח מסך ההגדרות – מציירים אותו מחדש עם הערכים החדשים
+    d.addEventListener('close', () => { stopSpeech(); if (location.hash.startsWith('#settings')) { const y = scrollY; settings(location.hash.split('/')[1]); scrollTo(0, y); } });
   }
   const fill = () => {
-    const st = state.settings, night = themeNow() === 'night', r = Number.isFinite(st.ttsRate) ? st.ttsRate : 1;
+    // המהירות בפועל (ברירת המחדל 0.95), ומסומן הערך הקרוב ביותר ברשימה
+    const st = state.settings, night = themeNow() === 'night', rr = ttsOpts().rate, r = QS_RATES.reduce((a, v) => Math.abs(v - rr) < Math.abs(a - rr) ? v : a);
     const tog = (k, t, sub, on, dis = false) => `<label class="tog"><span><b>${t}</b><small>${sub}</small></span><input type="checkbox" class="switch" data-qs-tog="${k}" ${on ? 'checked' : ''}${dis ? ' disabled' : ''}></label>`;
     const again = !!d.firstChild;
     d.innerHTML = `<div class="sheet-in qs-in${again ? ' still' : ''}">
@@ -153,7 +163,7 @@ function quickSettings() {
       ${tog('thinkFirst', 'חשוב קודם', 'קודם עונים בראש, ורק אחר כך רואים את התשובות', !!st.thinkFirst)}
       <button class="btn ghost wide" id="qs-all" type="button">${ic('sliders-horizontal')} כל ההגדרות</button></div>`;
   };
-  fill(); if (!d.open) d.showModal(); sfx('tap');
+  fill(); if (!d.open) { d.showModal(); qsAt = performance.now(); d.querySelector('.x')?.focus(); } sfx('tap');
 }
 // חלון "על המפתח"
 function about() {
@@ -1254,7 +1264,7 @@ function runExam(qs, opt = {}) {
   const render = (autoAdvanced = false) => {
     armed = false; stopSpeech();
     const answered = ans.filter(a => a != null).length, fl = flagged();
-    const mm = view(`<div class="sbar"><button class="x" id="quit" aria-label="יציאה מהמבחן">${ic('x')}</button><span class="title">${opt.audio ? 'מבחן בשמע' : kind === 'lvl' ? 'אתגר הרמה' : 'מבחן'} · <bdi>${answered}/${qs.length}</bdi> נענו</span><span class="clock" id="clock" aria-live="off"></span>
+    const mm = view(`<div class="sbar"><button class="x" id="quit" aria-label="${kind === 'lvl' ? 'יציאה מהאתגר' : 'יציאה מהמבחן'}">${ic('x')}</button><span class="title">${opt.audio ? 'מבחן בשמע' : kind === 'lvl' ? 'אתגר הרמה' : 'מבחן'} · <bdi>${answered}/${qs.length}</bdi> נענו</span><span class="clock" id="clock" aria-live="off"></span>
       <span class="track"><i style="width:${pct(answered / qs.length)}"></i></span></div>
       <div class="ex-top"><details class="dotsd" ${dotsOpen ? 'open' : ''}><summary aria-label="מעבר בין שאלות: שאלה ${i + 1} מתוך ${qs.length}"><bdi>${i + 1}/${qs.length}</bdi>${ic('chevron-left', 'chev')}</summary>
       <div class="dots" role="navigation" aria-label="מעבר בין שאלות">${qs.map((_, k) => `<button data-i="${k}" class="${k === i ? 'cur' : ''} ${ans[k] != null ? 'done' : ''} ${flags[k] ? 'flag' : ''}" aria-label="שאלה ${k + 1}${ans[k] != null ? ', נענתה' : ''}${flags[k] ? ', מסומנת לחזרה' : ''}">${k + 1}</button>`).join('')}</div></details>
@@ -1311,11 +1321,11 @@ function runExam(qs, opt = {}) {
     const s = res.filter(r => r.ok).length, need = opt.review?.need ?? 26;
     if (opt.onResult) opt.onResult(s, qs.length); else state.exams.push({ t: Date.now(), s, lic: state.license, ...(opt.audio ? { audio: 1 } : {}) }); save();
     sfx(s >= need ? 'pass' : 'fail');
-    if (document.hidden) notify('המבחן הסתיים', `${s}/${qs.length} – ${s >= need ? 'עברת' : 'לא עברת'}.`, 'exam');
+    if (document.hidden) notify(kind === 'lvl' ? 'אתגר הרמה הסתיים' : 'המבחן הסתיים', `${s}/${qs.length} – ${s >= need ? 'עברת' : 'לא עברת'}.`, 'exam');
     examReview(res, s, timeout, opt.after, opt.review);
   };
   // יציאה בלי אישור (חזרה בדפדפן/אנדרואיד): שואלים. המבחן נשאר שמור וניתן להמשיך
-  navGuard = { hash: location.hash, ask: () => !anyAns() || confirm('לצאת מהמבחן?\nהתשובות והשעון נשמרים: אפשר להמשיך מהמסך "מבחן מלא" או מהבית, כל עוד הזמן לא נגמר.') };
+  navGuard = { hash: location.hash, ask: () => !anyAns() || confirm(kind === 'lvl' ? 'לצאת מהאתגר?\nהתשובות והשעון נשמרים: אפשר להמשיך ממסך "אתגר הרמה" או מהבית, כל עוד הזמן לא נגמר.' : 'לצאת מהמבחן?\nהתשובות והשעון נשמרים: אפשר להמשיך מהמסך "מבחן מלא" או מהבית, כל עוד הזמן לא נגמר.') };
   setCleanup(() => { clearInterval(timer); document.onkeydown = null; stopSpeech(); navGuard = null; leave(); });
   persist();
   timer = setInterval(tick, 1000);
@@ -1978,7 +1988,7 @@ function start(arg) {
 // ---------- שאלת הרמה (#level), המסלול המהיר (#level/fast) ובדיקת רמה (#level/test)
 // מתי: אחרי בחירת רישיון ללומד חדש (לפני ההכוונה), ושוב מ"עוד" ומההגדרות. 4 תשובות, מסך אחד
 const LEVELS_UI = [['zero', 'signpost', 'מתחיל מאפס', 'לומדים הכול, מהקל לקשה'], ['some', 'book-open', 'יש לי קצת ידע', 'המסלול המלא, בקצב שלך'],
-  ['prior', 'badge-check', 'יש לי רישיון אחר / למדתי בעבר', 'למשל: יש לך B ואתה לומד C1'], ['test', 'gauge', 'רוצה לבדוק את עצמי', 'אתגר: 30 שאלות קשות, 30 דקות']];
+  ['prior', 'badge-check', 'יש לי רישיון אחר / למדתי בעבר', 'למשל: יש לך B ואתה לומד C1'], ['test', 'gauge', 'רוצה לבדוק את עצמי', 'אתגר קשה: 30 שאלות ב-30 דקות']];
 // אתגר הרמה: קשה מהמבחן האמיתי – 30 שאלות מרמה בינונית ומעלה, 30 דקות (במבחן: 40), בלי הערות לתמונות.
 // 24 נכונות (80%) על שאלות קשות = בסיס חזק → הצעת המסלול המהיר
 const PLACE_N = 30, PLACE_MIN = 30, PLACE_NEED = 24;
@@ -1990,12 +2000,12 @@ function setTrack(tk) {
 function level(arg, fresh = false) {
   if (arg === 'fast') return fastOffer();
   if (arg === 'test' || arg === 'test/go') return placement(arg === 'test/go' ? 'go' : '');
-  if (arg === 'full') { setTrack('full'); return go('#start/how'); }
+  if (arg === 'full') { setTrack('full'); history.replaceState(null, '', '#start/how'); return route(); }
   const cur = state.journey?.lvl;
   const m = view(`${fresh ? '' : `<a href="#more" class="back">${ic('chevron-right')} עוד</a>`}
     <header class="lv-head"><span class="sg amber lg" aria-hidden="true">${ic('zap')}</span><h1>מה הרמה שלך?</h1></header>
     <p class="lede">ככה נדע מאיפה להתחיל. אפשר לשנות אחר כך ב"עוד".</p>
-    <div class="lv-opts" role="list">${LEVELS_UI.map(([k, i, t, d]) => `<button class="lv-opt${cur === k ? ' on' : ''}" type="button" role="listitem" data-lvl="${k}">${sg(k === 'prior' || k === 'test' ? 'amber' : 'circle', i)}<span class="t"><b>${t}</b><small>${d}</small></span>${ic(cur === k ? 'check' : 'chevron-left', 'chev')}</button>`).join('')}</div>
+    <div class="lv-opts">${LEVELS_UI.map(([k, i, t, d]) => `<button class="lv-opt${cur === k ? ' on' : ''}" type="button" data-lvl="${k}">${sg(k === 'prior' || k === 'test' ? 'amber' : 'circle', i)}<span class="t"><b>${t}</b><small>${d}</small></span>${ic(cur === k ? 'check' : 'chevron-left', 'chev')}</button>`).join('')}</div>
     ${fresh ? '<a class="btn quiet wide" id="start-skip" href="#home">דילוג: למסך הבית</a>' : ''}`);
   m.querySelectorAll('[data-lvl]').forEach(b => b.onclick = () => {
     const k = b.dataset.lvl; state.journey.lvl = k; save(); sfx('tap');
@@ -2028,7 +2038,7 @@ function placementQs() {
     let have = out.filter(test).length;
     while (have < k && out.length < n) { const q = pickOf(test, pref); if (!q) break; take(q); have++; }
   }
-  while (out.length < n) { const q = pickOf(() => true); if (!q) break; take(q); }
+  while (out.length < n) { const q = pickOf(() => true) || band.find(q => !used.has(q.id)); if (!q) break; take(q); }
   return shuffle(out);
 }
 const placeOpts = (n, prev) => {
@@ -2037,32 +2047,40 @@ const placeOpts = (n, prev) => {
     onResult: (s, total) => {
       const F = (state.journey.fast ||= {}), r = F[state.license] ||= { st: {} }; r.pl = Math.round(100 * s / Math.max(1, total));
       const pass = s >= review.need && jOf('fast').S;
-      review.okText = 'עברת אתגר קשה מהמבחן האמיתי. המסלול המהיר מתאים לך.';
+      review.okText = jOf('fast').S ? 'עברת אתגר קשה מהמבחן האמיתי. המסלול המהיר מתאים לך.' : 'עברת אתגר קשה מהמבחן האמיתי. יש לך בסיס חזק.';
       review.failText = 'השאלות כאן קשות מהמבחן האמיתי, אז זו לא תוצאה רעה. כדאי לך המסלול המלא: מה שענית נכון לא יחזור כחדש.';
       Object.assign(review, pass ? { backHref: '#level/fast', backLabel: 'למסלול המהיר' } : { backHref: '#level/full', backLabel: 'למסלול המלא' });
     } };
 };
 function placement(arg) {
   const d = loadExamDraft(), lvlD = d && d.kind === 'lvl' ? d : null;
-  if (arg === 'go') {
-    history.replaceState(null, '', '#level/test'); // רענון/חזרה לא מתחילים אתגר חדש
-    if (lvlD) return resumeExam();
-    const qs = placementQs(); if (!qs.length) return go('#map'); return runExam(qs, placeOpts(qs.length));
-  }
+  // כניסה ישירה ל-#level/test/go (קישור, סימנייה) כשיש מבחן אחר מושהה: מציגים קודם את הפתיחה עם האישור
+  if (arg === 'go' && (lvlD || !d)) return startPlacement(lvlD);
+  if (arg === 'go') fallback('#level/test');
+  // מספר השאלות והסף לפי המאגר בפועל (ברישיון עם מאגר קטן – פחות מ-30)
+  const n = lvlD ? lvlD.ids.length : Math.min(PLACE_N, placementQs().length), need = Math.min(PLACE_NEED, Math.ceil(n * 0.8)), L = lic();
+  const code = L.id === 'CE' ? 'C+E' : L.id === 'T1' ? '1' : L.id;
   const m = view(`<a href="#level" class="back">${ic('chevron-right')} הרמה שלי</a>
     <header class="lv-head"><span class="sg amber lg" aria-hidden="true">${ic('gauge')}</span><h1>אתגר הרמה</h1></header>
     <p class="lede">קשה יותר מהמבחן האמיתי. אם תעבור אותו, יש לך בסיס חזק.</p>
     <ul class="lv-in">
-      <li>${ic('trending-up')}<span>${PLACE_N} שאלות מרמה בינונית ומעלה, בלי שאלות קלות</span></li>
-      <li>${ic('layers')}<span>מכל סוגי הידע: ${lic().bank === 'B' ? '' : `מה שמיוחד ל-${esc(lic().id)}, `}מספרים, תמרורים נדירים, תמונות מצב וניסוחים מכשילים</span></li>
+      <li>${ic('trending-up')}<span>${n} שאלות מרמה בינונית ומעלה, בלי שאלות קלות</span></li>
+      <li>${ic('layers')}<span>מכל סוגי הידע: ${L.bank === 'B' ? '' : `מה שמיוחד לרישיון ${esc(code)}, `}מספרים, תמרורים נדירים, תמונות מצב וניסוחים מכשילים</span></li>
       <li>${ic('clock')}<span>${PLACE_MIN} דקות במקום 40, בלי הערות על התמונות</span></li>
-      <li>${ic('target')}<span>${PLACE_NEED} נכונות ומעלה: מוצע לך המסלול המהיר</span></li></ul>
+      <li>${ic('target')}<span>${need} נכונות ומעלה${jOf('fast').S ? ': מוצע לך המסלול המהיר' : ''}. במבחן האמיתי צריך 26 מ-30, אבל כאן כל השאלות קשות</span></li></ul>
     <button class="plate" id="go" type="button">${ic('play')}<span><b>${lvlD ? 'להמשיך את האתגר' : 'להתחיל את האתגר'}</b><small>${lvlD ? `נענו <bdi>${lvlD.ans.filter(a => a != null).length}/${lvlD.ids.length}</bdi>` : 'התשובות נרשמות: מה שתענה נכון לא יחזור כחדש'}</small></span>${ic('chevron-left')}</button>`);
   m.querySelector('#go').onclick = () => {
     const dr = loadExamDraft();
     if (dr && dr.kind !== 'lvl' && !confirm('יש מבחן מושהה. התחלת האתגר תחליף אותו כשתענה על השאלה הראשונה. להמשיך?')) return;
-    go('#level/test/go');
+    startPlacement(dr && dr.kind === 'lvl' ? dr : null);
   };
+}
+// הכתובת נשארת #level/test (בלי רשומה נוספת בהיסטוריה): רענון/חזרה לא מתחילים אתגר חדש
+function startPlacement(lvlD) {
+  fallback('#level/test');
+  if (lvlD) return resumeExam();
+  const qs = placementQs(); if (!qs.length) return go('#map');
+  return runExam(qs, placeOpts(qs.length));
 }
 // הצעת המסלול המהיר: מסומן מראש. כמה שאלות במקום כמה, ומה יש בו
 function fastOffer(res) {
@@ -2237,7 +2255,7 @@ function settings(arg) {
 // כל איפוס חלקי נוגע רק בשדות של החלק שלו, ולרישיון הנוכחי כשהנתונים נשמרים לפי רישיון (מסלול, מבחנים)
 const trk = () => { const T = state.tracks && typeof state.tracks === 'object' ? state.tracks : (state.tracks = {}); T.ex ||= {}; T.en ||= {}; return T; };
 // לקריאה בלבד (בלי ליצור רשומה ריקה במצב, כמו jrec): מסך ההגדרות לא משנה את הנתונים רק כי הוצג
-const jpeek = () => { const r = state.journey?.by?.[state.license]; return { st: r?.st || {}, cp: r?.cp || {} }; };
+const jpeek = () => { const r = state.journey?.by?.[state.license], f = state.journey?.fast?.[state.license]; return { st: r?.st || {}, cp: { ...(f?.cp || {}), ...(r?.cp || {}) } }; };
 const brDrop = pre => { const W = wst(); for (const k of Object.keys(W.br)) if (k.startsWith(pre)) delete W.br[k]; };
 // משוב פתוח שנשמר לחזרה מכלי (sessionStorage): נמחק אם הוא שייך למה שאופס
 const pendDrop = pre => { try { const p = JSON.parse(sessionStorage.getItem(PEND_KEY) || 'null'); if (p && (!pre || String(p.href).startsWith(pre))) clearPend(); } catch { clearPend(); } };
@@ -2246,7 +2264,7 @@ const RESETS = {
     run: () => { jrec('full').st = {}; const F = state.journey?.fast?.[state.license]; if (F) F.st = {}; brDrop(state.license + '-f:'); brDrop(state.license + ':'); for (const k of Object.keys(warmed)) delete warmed[k]; pendDrop('#station/'); }, ok: 'המסלול אופס. מתחילים מתחנה 1.' },
   exams: { t: 'המבחנים', d: 'מלאים, בוחני שבוע, תרגול ומושהה',
     has: () => !!(myExams().length || Object.keys(jpeek().cp).length || Object.keys(state.tracks?.ex?.[state.license] || {}).length || state.plan?.diag || state.plan?.eve || loadExamDraft()),
-    run: () => { state.exams = state.exams.filter(e => e.lic && e.lic !== state.license); jrec().cp = {}; delete trk().ex[state.license];
+    run: () => { state.exams = state.exams.filter(e => e.lic && e.lic !== state.license); jrec('full').cp = {}; if (state.journey?.fast?.[state.license]) jrec('fast').cp = {}; delete trk().ex[state.license];
       if (state.plan) { delete state.plan.diag; delete state.plan.eve; } if (loadExamDraft()) clearExamDraft(); delete state.ui.noteGone; }, ok: 'היסטוריית המבחנים נמחקה.' },
   rules: { t: 'מסלול הכללים', d: 'כללים שלמדת ושיא המשחק', has: () => !!(state.learned.length || Object.keys(state.weave?.rq || {}).length || state.weave?.best),
     run: () => { state.learned = []; const W = wst(); W.rq = {}; delete W.best; }, ok: 'מסלול הכללים אופס.' },
@@ -2352,7 +2370,7 @@ function more() {
       row('#numbers', 'square', 'hash', 'מספרים שחשוב לזכור', got(numN, numP.length)),
     ], due || '')}
     ${grp('deep', 'sparkles', 'להבין לעומק', [
-      row('#enrich', 'circle', 'sparkles', 'להבין יותר לעומק', got(enN, en.length)),
+      row('#enrich', 'circle', 'sparkles', 'העשרה: להבין יותר', got(enN, en.length)),
       row('#sims', 'circle', 'flask-conical', 'המחשות: משחקים עם הפיזיקה', got(simN, simT)),
       row('#hazard', 'tri', 'siren', 'לזהות סכנות בכביש', hz.length ? `${avg(hz.map(h => h.score)).toFixed(1)}/5` : ''),
       mv.length ? row('#parking', 'square', 'square-parking', 'חנייה ותמרון', usedK('parking')) : '',
@@ -2365,7 +2383,7 @@ function more() {
       roadtestFor(RT_GROUP[L.group]) ? row('#roadtest', 'green', 'badge-check', 'הטסט המעשי') : '',
       row('#examday', 'green', 'calendar-check', 'יום המבחן'),
     ])}
-    ${grp('me', 'gauge', 'ההתקדמות שלי', [
+    ${grp('me', 'gauge', 'אני והמסלול שלי', [
       row('#me', 'circle', 'gauge', 'ההתקדמות שלי'),
       row('#acquired', 'green', 'circle-check', 'מה שכבר רכשת', acqN || ''),
       row('#level', 'amber', 'zap', 'הרמה שלי והמסלול המהיר', fastOn() ? 'מהיר' : ''),
@@ -2373,10 +2391,10 @@ function more() {
     ])}
     ${grp('info', 'info', 'שיתוף ומידע', [
       act('data-spread', 'circle', 'share-2', 'לשתף עם חברים'),
-      row('#settings/data', 'square', 'download', 'גיבוי ושימוש בלי קליטה'),
-      row('#settings/about', 'circle', 'info', 'על האפליקציה והמקורות'),
+      row('#settings/data', 'square', 'download', 'נתונים וגיבוי'),
+      row('#settings/about', 'circle', 'info', 'על האפליקציה'),
     ])}
-    <p class="hint mo-set">${ic('settings', 'inl')} ההגדרות: בכפתור "הגדרות" בתפריט למטה, בכל דף.</p>`);
+    <p class="hint mo-set">${ic('settings', 'inl')} ההגדרות: בכפתור "הגדרות" בתפריט, בכל דף.</p>`);
   m.querySelectorAll('details.mo-sec').forEach(d => d.addEventListener('toggle', () => { d.open ? moreOpen.add(d.dataset.mo) : moreOpen.delete(d.dataset.mo); }));
 }
 const moreOpen = new Set();
