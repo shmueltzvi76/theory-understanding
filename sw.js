@@ -1,11 +1,11 @@
 // Service worker
 // מעטפת: network-first עם timeout (העדכני כשיש רשת, מהמטמון כשאין או כשהרשת תקועה).
 // תמונות ופונטים: cache-first. תזכורת לימוד יומית: periodicsync. לחיצה על התראה: פותחת את האפליקציה.
-const V = 'teoria-v30';
+const V = 'teoria-v31';
 // תמונות שהורדו לשימוש בלי רשת ופונטים: שם קבוע – לא נמחקים בכל עדכון גרסה
 const IMG = 'teoria-img';
 // הקלטות הקול הטבעי: שם קבוע, cache-first (קובץ לפי hash של הטקסט – לא משתנה)
-const VOICE = 'teoria-voice-v2'; // תואם לתיקייה voice/v2 – מטמון של גרסה קודמת נמחק ב-activate
+const VOICE = 'teoria-voice-v3'; // voice/v3/<קול>/ – מטמון של גרסה קודמת נמחק ב-activate
 const KEEP = [V, IMG, VOICE, 'teoria-meta'];
 // עוקף את מטמון ה-HTTP של הדפדפן (data עם max-age): גרסה חדשה לא תשמור questions.json ישן
 const fresh = u => new Request(u, { cache: 'reload' });
@@ -33,7 +33,7 @@ self.addEventListener('activate', e => {
 // הורדת כל תמונות השאלות לשימוש בלי רשת – רק לפי בקשת המשתמש (כ-4.5MB)
 self.addEventListener('message', e => {
   if (e.data?.type === 'cache-voice' && Array.isArray(e.data.urls)) {
-    const urls = e.data.urls.filter(u => typeof u === 'string' && /^voice\/v2\/(index\.json|[a-z0-9]{1,12}\.opus)$/.test(u)).slice(0, 20000);
+    const urls = e.data.urls.filter(u => typeof u === 'string' && /^voice\/v3\/[a-z]{2,12}\/(index\.json|[a-z0-9]{1,12}\.opus)$/.test(u)).slice(0, 20000);
     e.waitUntil((async () => {
       const c = await caches.open(VOICE); let done = 0, failed = 0, i = 0;
       const post = async () => (await clients.matchAll()).forEach(w => w.postMessage({ type: 'voice-progress', done, failed, total: urls.length }));
@@ -64,7 +64,7 @@ self.addEventListener('fetch', e => {
     e.respondWith(caches.match(e.request).then(hit => hit || caches.open(IMG).then(c => fetch(e.request).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; }))));
     return;
   }
-  if (u.pathname.includes('/voice/v2/')) {
+  if (u.pathname.includes('/voice/v3/')) {
     // רשימת ההקלטות: רשת קודם (עדכונים), גיבוי מכל מטמון. ההקלטות: מטמון קודם.
     // <audio> שולח Range ומקבל 206 שאי אפשר לשמור – לכן מביאים את הקובץ המלא בבקשה נפרדת ושומרים רק 200
     const key = u.origin + u.pathname;

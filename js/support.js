@@ -61,12 +61,14 @@ const OTHER = `<svg viewBox="0 0 120 120" aria-hidden="true">
   <path d="M40 44 C36 50 38 58 44 62" fill="none" stroke="#fff3c4" stroke-width="5" stroke-linecap="round"/>
 </svg>`;
 
+// תמונות אמיתיות (רקע לבן, 360px WebP) במקום האיורים
+const IMG = k => `<img src="img/support/${k}.webp" alt="" width="360" height="360" decoding="async">`;
 export const MENU = [
-  { k: 'roll', svg: ROLL, t: 'לחמנייה ושוקו', p: 12, d: 'הקלאסיקה של הבוקר.' },
-  { k: 'falafel', svg: FALAFEL, t: 'חצי מנה פלאפל', p: 18, d: 'עם הכול, כולל חריף.' },
-  { k: 'shawarma', svg: SHAWARMA, t: 'שווארמה + משקה', p: 50, d: 'בלאפה, עם כל התוספות.' },
-  { k: 'pizza', svg: PIZZA, t: 'מגש פיצה', p: 60, d: 'עם גבינה שנמתחת. בשביל ערב של עבודה על האפליקציה.' },
-  { k: 'other', svg: OTHER, t: 'אחר', p: 0, d: 'כל סכום שמתאים לך.' },
+  { k: 'roll', svg: IMG('roll'), t: 'לחמנייה ושוקו', p: 12, d: 'ארוחת הבוקר הרשמית של מי שמתקן באגים בשתיים בלילה.' },
+  { k: 'falafel', svg: IMG('falafel'), t: 'חצי מנה פלאפל', p: 18, d: 'עם חריף. דלק מספיק לעוד 50 שאלות על זכות קדימה.' },
+  { k: 'shawarma', svg: IMG('shawarma'), t: 'שווארמה + משקה', p: 50, d: 'בלאפה. כמו במבחן – התשובה הנכונה היא "עם הכול".' },
+  { k: 'pizza', svg: IMG('pizza'), t: 'מגש פיצה', p: 60, d: 'ערב שלם של שיפורים לאפליקציה, עם גבינה שנמתחת יותר מעצירה על אדום.' },
+  { k: 'other', svg: IMG('other'), t: 'קפה, או כל סכום', p: 0, d: 'גם חמישה שקלים זה פי אינסוף מאפס. מתמטיקה.' },
 ];
 
 // טקסט להעתקה לכל אמצעי תשלום

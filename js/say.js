@@ -7,7 +7,7 @@
 import { state, save } from './store.js';
 import { ic } from './icons.js';
 import { toast } from './fx.js';
-import { speakChunks, speak, stop, speaking, onSpeechState, onVoices, hebrewVoices, currentVoice, voiceGender, isOffline, ttsSupported, ttsOpts, recSupported, recOn, loadRec, REC_BASE } from './tts.js';
+import { speakChunks, speak, stop, speaking, onSpeechState, onVoices, hebrewVoices, currentVoice, voiceGender, isOffline, ttsSupported, ttsOpts, recSupported, recOn, loadRec, recBase, recVoice, REC_VOICES, REC_ROOT, playVoiceSample } from './tts.js';
 import { speechText, splitSentences } from './speechtext.js';
 
 const escA = s => String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -222,6 +222,9 @@ const F = { rate: v => `×${(+v).toFixed(2).replace(/0$/, '')}`, pitch: v => (+v
 // דוגמה לקול המוקלט: שאלה אמיתית מהמאגר (השאלות מוקלטות; משפט חופשי – לא)
 const REC_SAMPLE = ['מהי המהירות המרבית המותרת לרכב משא שמשקלו הכולל המותר מעל 12,000 ק"ג בדרך שאינה עירונית?'];
 // forceRec: הדוגמה מנגנת את הקול המוכן גם כשנבחר "קול המכשיר"
+async function dropOtherVoices(keep) {
+  try { const c = await caches.open('teoria-voice-v3'); for (const r of await c.keys()) { const m = new URL(r.url).pathname.match(/\/voice\/v3\/([a-z]+)\//); if (m && m[1] !== keep && !/sample-\d\.opus$/.test(r.url)) await c.delete(r); } } catch {}
+}
 export async function speakRecSample() {
   await loadRec();
   try { const Q = await (await fetch('data/questions.json')).json(); const q = Q.find(x => /מהירות/.test(x.q) && /\d/.test(x.q)) || Q[0]; speak(`${q.q} אפשרות א. ${q.a[0]}`, { forceRec: true }); }
@@ -241,7 +244,7 @@ async function cacheVoice(host) {
   if (!reg?.active) { say('אי אפשר לשמור בדפדפן הזה כרגע. נסה שוב בעוד רגע, או מהאפליקציה המותקנת.'); return free(); }
   const set = await loadRec();
   if (!set?.size) { say('אי אפשר לשמור כרגע. נסה שוב כשיש רשת.'); return free(); }
-  const urls = [REC_BASE + 'index.json', ...[...set].map(h => REC_BASE + h + '.opus')], total = urls.length - 1;
+  const base = recBase(), urls = [base + 'index.json', ...[...set].map(h => base + h + '.opus')], total = urls.length - 1;
   let quiet = null;
   const stall = () => { clearTimeout(quiet); quiet = setTimeout(() => { navigator.serviceWorker.removeEventListener('message', onMsg); say('השמירה נעצרה באמצע. אפשר ללחוץ שוב – מה שכבר נשמר לא יורד שוב.'); free(); }, 60000); };
   const onMsg = e => {
@@ -265,7 +268,9 @@ function settingsHTML() {
   return `<div class="rds-now">${ic('volume-2')}<span>${now ? `<b>מקריא עכשיו: ${escA(prettyName(now.name))}</b><small>${voiceTag(now)}${off ? ' · אין רשת כרגע' : ''}</small>` : `<b>אין קול עברי זמין${off && vs.length ? ' בלי רשת' : ''}</b><small>${vs.length ? 'הקולות העבריים במכשיר דורשים רשת. ההקראה תחזור כשתתחבר.' : 'ההקראה תשתמש בקול ברירת המחדל של המכשיר.'}</small>`}</span></div>` + body();
   function body() { return `    ${recSupported() ? `<h3 class="rds-h">מקור הקול</h3>
     <div class="rd-voices" role="radiogroup" aria-label="מקור הקול">
-      <div class="rd-v"><label><input type="radio" name="rdsrc" value="rec" ${recOn() ? 'checked' : ''}><span><b>קול טבעי (מומלץ)</b><small>כל השאלות והתשובות במאגר הוכנו מראש בקול טבעי עם ניקוד, כך שגם מספרים ויחידות נשמעים נכון. הסברים וטקסטים אחרים מוקראים בקול המכשיר. גובה הקול לא משפיע עליו.</small></span></label><button class="rdprev" type="button" data-prev-rec aria-label="השמעת דוגמה של הקול הטבעי">${ic('play')}</button></div>
+      ${REC_VOICES.map(v => { const on = recOn() && recVoice() === v.id; return `<div class="rd-v${v.ready ? '' : ' soon'}"><label><input type="radio" name="rdsrc" value="rec:${v.id}" ${on ? 'checked' : ''}${v.ready ? '' : ' disabled'}><span><b>${v.name}${v.id === REC_VOICES[0].id ? ' (מומלץ)' : ''}</b><small>${v.ready ? `קול ${v.g === 'f' ? 'נשי' : 'גברי'} טבעי. כל השאלות והתשובות הוקלטו מראש, עם ניקוד והגייה נכונה של מספרים, יחידות וראשי תיבות.` : `קול ${v.g === 'f' ? 'נשי' : 'גברי'} טבעי · בקרוב. אפשר לשמוע דוגמה.`}</small></span></label>
+        <span class="rd-smp"><button class="rdprev" type="button" data-smp="${v.id}:1" aria-label="דוגמה 1 של הקול ${v.name}">${ic('play')}<small>1</small></button><button class="rdprev" type="button" data-smp="${v.id}:2" aria-label="דוגמה 2 של הקול ${v.name}">${ic('play')}<small>2</small></button></span></div>`; }).join('')}
+      <p class="hint">הסברים וטקסטים אחרים מוקראים בקול המכשיר. גובה הקול לא משפיע על הקולות המוקלטים.</p>
       <div class="rd-v"><label><input type="radio" name="rdsrc" value="device" ${recOn() ? '' : 'checked'}><span><b>קול המכשיר</b><small>הקול שמותקן בטלפון או בדפדפן. האיכות תלויה במכשיר.</small></span></label></div>
     </div>
     <div class="row"><button class="btn sm ghost" type="button" id="rds-dl"${voiceBusy ? ' disabled' : ''}>${ic('download')} שמירת הקול לשימוש בלי קליטה (כ-90 מגה)</button></div><p class="hint" id="rds-dlp" role="status"></p>` : ''}
@@ -301,7 +306,13 @@ export function mountTtsSettings(host) {
   host.addEventListener('change', e => {
     const t = e.target;
     if (t.name === 'rdv') { setVoice(t.value); speak(SAMPLE); render(); return; }
-    if (t.name === 'rdsrc') { st.ttsSrc = t.value === 'device' ? 'device' : 'rec'; save(); render(); speakRecSample(); return; }
+    if (t.name === 'rdsrc') {
+      if (t.value === 'device') { st.ttsSrc = 'device'; save(); render(); return; }
+      const id = t.value.slice(4), prev = recVoice(); st.ttsSrc = 'rec'; st.ttsRecVoice = id; save(); render(); speakRecSample();
+      // קול אחר: ההקלטות של הקול הקודם נמחקות מהמכשיר (מקום), והקול החדש יורד לפי הצורך
+      if (prev !== id) dropOtherVoices(id);
+      return;
+    }
     if (t.type === 'range') {
       const v = +t.value;
       if (t.id === 'rds-rate') st.ttsRate = Math.min(2, Math.max(0.5, v));
@@ -315,7 +326,7 @@ export function mountTtsSettings(host) {
     }
   });
   host.addEventListener('click', e => {
-    if (e.target.closest('[data-prev-rec]')) { speakRecSample(); return; }
+    const smp = e.target.closest('[data-smp]')?.dataset.smp; if (smp) { const [id, n] = smp.split(':'); playVoiceSample(id, +n); return; }
     if (e.target.closest('#rds-dl')) { cacheVoice(host); return; }
     const p = e.target.closest('[data-prev]');
     if (p) {

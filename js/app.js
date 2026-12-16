@@ -185,7 +185,7 @@ function afterExamAsk() {
       <div class="duo"><button class="btn" type="button" data-e="y">${ic('heart')} כן, מאוד</button><button class="btn ghost" type="button" data-e="n">לא במיוחד</button></div>`);
     d.querySelectorAll('[data-e]').forEach(b => b.onclick = () => {
       out(passed ? 'p' : 'f', b.dataset.e);
-      if (b.dataset.e === 'n') return step(`<h2 id="aft-h">תודה על הכנות</h2><p>מה היה חסר או מפריע? כל הערה עוזרת לשפר.</p><a class="btn" href="#settings/about" data-close>${ic('mail')} לכתוב לי</a>`);
+      if (b.dataset.e === 'n') return step(`<h2 id="aft-h">תודה על הכנות</h2><p>מה היה חסר או מפריע? כל הערה עוזרת לשפר.</p><a class="btn" href="mailto:${REPORT_TO}?subject=${encodeURIComponent('משוב על ' + APP_NAME)}">${ic('mail')} לכתוב לי</a>`);
       if (!passed) return step(`<h2 id="aft-h">שמח לשמוע</h2><p>במבחן הבא זה יעבוד. ההתקדמות שלך שמורה, וכדאי להתחיל מהטעויות.</p><a class="btn" href="#lab" data-close>${ic('target')} לתרגל את הטעויות</a>`);
       if (!canAsk()) return step(`<h2 id="aft-h">שמח לשמוע!</h2><p>${inPlay ? 'הדרך הכי טובה לעזור: דירוג בחנות, וסיפור לחבר שלומד לתאוריה.' : 'הדרך הכי טובה לעזור: לספר לחבר שלומד לתאוריה.'}</p>${inPlay ? rateHTML() : ''}<button class="btn${inPlay ? ' ghost' : ''}" type="button" data-spread>${ic('share-2')} לשתף עם חברים</button>`);
       supRec().p = Date.now(); save();
@@ -216,25 +216,43 @@ function support(arg) {
   const pre = sup.k && MENU.some(x => x.k === sup.k) ? sup.k : ctx === 'mid' ? 'falafel' : ctx === 'pass' ? 'shawarma' : 'falafel';
   const o = jOverview(), answered = Object.keys(state.items || {}).length, days = new Set(Object.keys(state.log || {})).size;
   const facts = [[answered, 'שאלות שענית עליהן'], [o.done, o.done === 1 ? 'תחנה שהשלמת' : 'תחנות שהשלמת'], [days, days === 1 ? 'יום לימוד' : 'ימי לימוד']].filter(f => f[0] > 0);
-  const head = ctx === 'pass' ? 'עברת! רוצה להזמין אותי לחגוג?' : ctx === 'mid' ? 'חצי דרך! רוצה להזמין אותי למשהו קטן?' : 'תזמין אותי ל…';
+  const head = ctx === 'pass' ? 'עברת! עכשיו אפשר לחגוג.' : ctx === 'mid' ? 'חצי דרך. הגיע הזמן להפסקת אוכל.' : 'השף מקבל טיפים';
+  const sub = ctx === 'pass' ? 'הרישיון אצלך. נשאר רק לסגור חשבון – והוא יוצא, איך לומר, זול במיוחד:' : ctx === 'mid' ? 'עשית חצי מסלול. זה החשבון עד עכשיו:' : 'זה מה שקיבלת עד עכשיו, וזה מה שזה עלה לך:';
   // בגרסת Play: בלי "סכום חופשי" (רק מוצרים מוגדרים), ומחיר מ-Google בפורמט המקומי
-  const order = playOk() ? ['pizza', 'shawarma', 'falafel', 'roll'] : ['pizza', 'shawarma', 'falafel', 'roll', 'other'];
+  const order = playOk() ? ['roll', 'falafel', 'shawarma', 'pizza'] : ['roll', 'falafel', 'shawarma', 'pizza', 'other'];
   const price = x => (playOk() && playPrice[PLAY_SKU[x.k]]) || `${x.p} ₪`;
-  const item = x => `<button class="menu-i${x.k === 'pizza' ? ' star' : ''}${x.k === pre ? ' on' : ''}" type="button" role="radio" aria-checked="${x.k === pre}" data-item="${x.k}">
-      ${x.k === pre && ctx ? `<span class="menu-tag">${ctx === 'mid' ? 'מתאים לחצי הדרך' : 'מתאים לחגיגה'}</span>` : ''}
-      <span class="menu-art">${x.svg}</span><span class="menu-tx"><b>${x.t}</b><span class="menu-p">${x.p ? `<bdi>${esc(price(x))}</bdi>` : 'סכום חופשי'}</span></span></button>`;
+  const no = Math.max(1, answered) % 10000;
+  // קבלה: מה קיבלת בחינם (מספרים אמיתיים), סה"כ 0 ₪, חתום ע"י המפתח
+  const rows = [...facts.map(([n, t]) => [`${n.toLocaleString('he-IL')} ${t}`, 'חינם']), ['פרסומות', '0'], ["פיצ'רים נעולים", '0']];
   const m = view(`<a href="${ctx ? '#home' : '#more'}" class="back">${ic('chevron-right')} ${ctx ? 'לבית' : 'עוד'}</a>
-    <h1>${head}</h1>
-    ${sup.d ? `<p class="aft-thx">${ic('heart', 'inl')} כבר תמכת – תודה רבה! אפשר כמובן שוב.</p>` : ''}
-    ${facts.length ? `<div class="sup-facts">${facts.map(([n, t]) => `<div><b><bdi>${n.toLocaleString('he-IL')}</bdi></b><small>${t}</small></div>`).join('')}</div>` : ''}
-    <p class="lede">אני שמואל, בניתי את ${esc(APP_NAME)} לבד, בערבים. היא חינמית, בלי פרסומות ובלי פיצ'רים נעולים, ותישאר כך גם אם לא תשלם כלום. מי שהאפליקציה עזרה לו יכול להזמין אותי למשהו קטן – זה מממן את השרת ואת הזמן לשפר אותה.</p>
-    <div class="menu-g" role="radiogroup" aria-label="מה להזמין">${order.map(k => item(MENU.find(x => x.k === k))).join('')}</div>
+    <h1 class="sup-h">${head}</h1>
+    ${sup.d ? `<p class="aft-thx">${ic('heart', 'inl')} כבר השארת טיפ – תודה! השף עדיין מרגש מזה.</p>` : ''}
+    <p class="sup-sub">${sub}</p>
+    <figure class="rcpt" aria-label="קבלה">
+      <header><b>${esc(APP_NAME)}</b><small>הזמנה <bdi>#${no}</bdi> · שולחן: הספה שלך</small></header>
+      <ul>${rows.map(([a, b]) => `<li><span>${esc(a)}</span><i></i><bdi>${b}</bdi></li>`).join('')}</ul>
+      <p class="rcpt-tot"><span>סה״כ לתשלום</span><bdi>0 ₪</bdi></p>
+      <footer><span class="rcpt-stamp">חינם<br><small>תמיד</small></span><small>השף: <b>שמואל צבי</b><br>בונה את האפליקציה לבד, בערבים (ובעיקר בלילות). היא תישאר חינמית גם אם תסגור את הדף הזה עכשיו.</small></footer>
+    </figure>
+    <h2 class="sup-tip">רוצה להשאיר טיפ לשף?</h2>
+    <p class="sup-why">טיפ קטן מממן את השרת, את הקול המוקלט, ואת הלילות של השיפורים.</p>
+    <div class="tipst" aria-live="polite"><div class="tipst-art"></div><div class="tipst-tx"><b></b><span class="tipst-p"></span><small></small></div></div>
+    <div class="plates" role="radiogroup" aria-label="מה להזמין">${order.map(k => { const x = MENU.find(i => i.k === k); return `<button class="pl${k === pre ? ' on' : ''}" type="button" role="radio" aria-checked="${k === pre}" aria-label="${esc(x.t)}" data-item="${k}"><span>${x.svg}</span><small>${x.p ? `<bdi>${esc(price(x))}</bdi>` : 'כל סכום'}</small></button>`; }).join('')}</div>
     <p class="hint">${playOk() ? 'התשלום דרך Google Play. לא נשמר אצלי שום פרט שלך.' : 'התשלום ישירות אליי, בביט או בהעברה. לא נשמר אצלי שום פרט שלך.'}</p>
-    <div class="sup-bar"><button class="plate" id="sup-go" type="button"></button><button class="btn quiet" id="sup-no" type="button">לא עכשיו</button></div>`);
+    <div class="sup-bar"><button class="plate" id="sup-go" type="button"></button><button class="btn quiet" id="sup-no" type="button">אולי בפעם הבאה</button></div>`);
   let cur = pre;
-  const cta = () => { const x = MENU.find(i => i.k === cur); m.querySelector('#sup-go').innerHTML = `${ic('heart')}<span><b>${x.k === 'other' ? 'לתמוך בסכום שמתאים לי' : `להזמין ${x.t}`}</b><small>${x.p ? `<bdi>${esc(price(x))}</bdi> · ` : ''}${playOk() ? 'דרך Google Play' : 'ביט או העברה בנקאית'}</small></span>${ic('chevron-left')}`; };
+  const cta = () => {
+    const x = MENU.find(i => i.k === cur), st = m.querySelector('.tipst');
+    st.querySelector('.tipst-art').innerHTML = x.svg;
+    st.querySelector('b').textContent = x.t;
+    st.querySelector('.tipst-p').innerHTML = x.p ? `<bdi>${esc(price(x))}</bdi>` : 'סכום חופשי';
+    st.querySelector('small').textContent = x.d;
+    st.classList.remove('bump'); void st.offsetWidth; st.classList.add('bump');
+    m.querySelector('#sup-go').innerHTML = `${ic('heart')}<span><b>${x.k === 'other' ? 'להשאיר טיפ בסכום שלי' : `להזמין לשף ${x.t}`}</b><small>${x.p ? `<bdi>${esc(price(x))}</bdi> · ` : ''}${playOk() ? 'דרך Google Play' : 'ביט או העברה בנקאית'}</small></span>${ic('chevron-left')}`;
+  };
   cta();
   m.querySelectorAll('[data-item]').forEach(b => b.onclick = () => {
+    if (cur === b.dataset.item) return;
     cur = b.dataset.item; m.querySelectorAll('[data-item]').forEach(o => { o.classList.toggle('on', o === b); o.setAttribute('aria-checked', o === b); }); cta(); sfx('tap');
   });
   m.querySelector('#sup-go').onclick = async () => {
@@ -334,7 +352,7 @@ function about() {
       <h3>האפליקציה הזו</h3>
       <p>נבנתה כדי ללמוד למבחן התאוריה דרך הבנה: לכל טעות יש היגיון, ולכל היגיון יש תיקון.</p>
       <div class="contact">
-        <a class="btn" href="mailto:shmueltzvi76@gmail.com?subject=${encodeURIComponent('פנייה מאפליקציית תאוריה בהבנה')}">${ic('mail')} שליחת מייל</a>
+        <a class="btn" href="mailto:${REPORT_TO}?subject=${encodeURIComponent('פנייה מאפליקציית תאוריה בהבנה')}">${ic('mail')} שליחת מייל</a>
         <a class="btn ghost" href="https://github.com/shmueltzvi76" target="_blank" rel="noopener">${ic('code-xml')} GitHub</a>
       </div>
       <p class="hint">shmueltzvi76@gmail.com</p></div>`;
@@ -1180,7 +1198,7 @@ const keyIndex = k => { const i = '1234'.indexOf(k), j = 'אבגד'.indexOf(k); 
 const focusFree = () => { const a = document.activeElement; return !a || a === document.body || a.id === 'main' || a.tagName === 'ARTICLE'; };
 
 // "דווח על בעיה בשאלה": מייל מוכן עם מספר השאלה, המזהה, הנוסח והרישיון. בלי סימון התשובה הנכונה (הקישור קיים גם במבחן)
-const REPORT_TO = 'shmueltzvi76@gmail.com';
+const REPORT_TO = 'theory.app.feedback@gmail.com'; // כתובת ייעודית למשוב ולדיווחים (לא הכתובת הפרטית)
 const reportLink = q => `<a class="qrep" href="${reportHref(q)}">${ic('flag')}<span>דווח על בעיה בשאלה</span></a>`;
 // הערה עדינה מתחת לתמונה (data/imgrole.json): "רקע" – התמונה רק ממחישה; "מרכזית" – התשובה בתמונה. גם במבחן: אותן תמונות במבחן הרשמי
 // במבחן האמיתי אין הערות: ההגדרה "הערות מתחת לתמונות" קובעת אם מוצגות במבחן (examNotes)
@@ -2353,7 +2371,7 @@ function settings(arg) {
     <section class="panel"><p class="hint">שאלות, תשובות ותמונות: <a href="https://data.gov.il/dataset/tqhe" target="_blank" rel="noopener">מאגר השאלות הרשמי של משרד התחבורה</a>, data.gov.il, ברישיון CC BY. הנוסח ומספרי השאלות לא שונו. שאלון A3: data.gov.il.</p>
       <p class="hint">עקרונות-העל מבוססים על "חוברת חינוך תעבורתי" של משרד התחבורה והרלב"ד. עובדות רגולטוריות נבדקו מול gov.il ב-26.11.2026. ההסברים, האבחונים וההמחשות הם של האפליקציה, אינם רשמיים ואינם תחליף לתקנות התעבורה. במקרה של סתירה, המאגר הרשמי קובע.</p>
       <p class="hint">גופנים: Secular One ו-Assistant (SIL OFL). אייקונים: Lucide (ISC).</p>
-      <p class="hint">הקול הטבעי: הופק במנוע Phonikud (ניקוד והגייה, MIT) ובמודל הקול שלו (Piper), בשימוש לא-מסחרי לפי רישיון המודל. האפליקציה חינמית.</p></section>`)}`);
+      <p class="hint">הקול הטבעי: BlueTTS של מקס מליחוב (רישיון MIT). תודה גם לצוות Phonikud – יעקב קולני, מקס מליחוב ומוריס אלפר – על הכלים להגייה עברית.</p></section>`)}`);
   // אילו קבוצות פתוחות: נשמר לאורך הביקור (המסך מצויר מחדש אחרי חלק מהפעולות)
   m.querySelectorAll('details.set-sec').forEach(d => d.addEventListener('toggle', () => { d.open ? setOpen.add(d.dataset.sec) : setOpen.delete(d.dataset.sec); }));
   const bind = (id, fn) => m.querySelector('#' + id)?.addEventListener('change', e => { fn(e.target.checked); save(); });

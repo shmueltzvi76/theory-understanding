@@ -81,8 +81,16 @@ const emit = on => listeners.forEach(fn => { try { fn(on); } catch {} });
 // ---- קול טבעי מוקלט מראש (Phonikud + Piper): כל השאלות והתשובות במאגר.
 // לכל קטע הקראה מחושב מפתח (voiceKeys ב-speechtext.js); אם יש הקלטה – מנגנים אותה, אחרת קול המכשיר.
 // גרסת התוכן בנתיב: הקלטה חדשה = תיקייה חדשה (v2…), כך שמטמון ישן לא נשאר לנצח
-export const REC_BASE = 'voice/v2/';
-let recSet = null, recLoading = null;
+// קולות מוקלטים (BlueTTS, רישיון MIT). ready: כל הקטעים הוקלטו; אחרת יש רק שתי דוגמאות (sample-1/2) והקול "בקרוב"
+export const REC_VOICES = [
+  { id: 'yael', name: 'יעל', g: 'f', ready: true },
+  { id: 'daniel', name: 'דניאל', g: 'm', ready: false },
+  { id: 'ori', name: 'אורי', g: 'm', ready: false },
+];
+export const REC_ROOT = 'voice/v3/';
+export const recVoice = () => { const v = REC_VOICES.find(x => x.id === state.settings.ttsRecVoice && x.ready); return (v || REC_VOICES.find(x => x.ready)).id; };
+export const recBase = () => REC_ROOT + recVoice() + '/';
+let recSet = null, recLoading = null, recFor = '';
 const canOpus = () => { try { return typeof Audio !== 'undefined' && !!new Audio().canPlayType('audio/ogg; codecs=opus'); } catch { return false; } };
 export const recSupported = () => canOpus();
 // ברירת מחדל: קול מוקלט (אם הדפדפן מנגן Opus). המשתמש יכול לבחור "קול המכשיר"
@@ -90,9 +98,11 @@ export const recOn = () => state.settings.ttsSrc !== 'device' && canOpus();
 // רשימת ההקלטות. כישלון (בלי רשת, 404, תשובה שאינה JSON) = null, ואפשר לנסות שוב אחרי 30 שניות או כשהרשת חוזרת
 let recFailAt = 0;
 export function loadRec() {
+  if (recFor !== recVoice()) { recSet = null; recLoading = null; recFor = recVoice(); }
   if (recSet) return Promise.resolve(recSet);
   if (recLoading) return recLoading;
-  recLoading = fetch(REC_BASE + 'index.json').then(r => { if (!r.ok) throw new Error('index ' + r.status); return r.json(); })
+  const base = recBase();
+  recLoading = fetch(base + 'index.json').then(r => { if (!r.ok) throw new Error('index ' + r.status); return r.json(); })
     .then(a => { if (!Array.isArray(a)) throw new Error('index'); recSet = new Set(a.filter(x => typeof x === 'string')); return recSet; })
     .catch(() => { recFailAt = Date.now(); return null; })
     .finally(() => { recLoading = null; });
@@ -101,9 +111,16 @@ export function loadRec() {
 const recRetryOk = () => Date.now() - recFailAt > 30000;
 if (typeof addEventListener === 'function') addEventListener('online', () => { recFailAt = 0; });
 export const recCount = () => recSet ? recSet.size : 0;
+// דוגמה של קול (גם קול שעוד לא הוקלט במלואו)
+export function playVoiceSample(id, n = 1) {
+  stop(); if (!audioEl) audioEl = new Audio();
+  const a = audioEl, o = ttsOpts();
+  a.onended = a.onerror = null; a.src = REC_ROOT + id + '/sample-' + n + '.opus'; a.playbackRate = o.rate; a.volume = o.volume;
+  a.play()?.catch?.(() => {});
+}
 // הקלטות לקטע (רשימת מפתחות), או null אם חסרה הקלטה כלשהי
 export function clipsFor(chunk) {
-  if (!recSet) return null;
+  if (!recSet || recFor !== recVoice()) return null;
   const ks = voiceKeys(chunk);
   return ks.length && ks.every(k => recSet.has(k)) ? ks : null;
 }
@@ -120,7 +137,7 @@ function playClips(keys, o, g, ok, fail) {
     if (j >= keys.length) return ok();
     a.onended = () => { j++; one(); };
     a.onerror = f;
-    a.src = REC_BASE + keys[j] + '.opus';
+    a.src = recBase() + keys[j] + '.opus';
     a.playbackRate = o.rate; a.defaultPlaybackRate = o.rate; try { a.preservesPitch = true; } catch {}
     a.volume = o.volume;
     const p = a.play(); if (p && p.catch) p.catch(e => { if (e?.name !== 'AbortError') f(); });
@@ -148,7 +165,7 @@ export function speakChunks(chunks, { onend, onchunk, voice, rate, pitch, volume
     const txt = chunks[i], at = i;
     if (useRec) {
       // הרשימה עוד לא נטענה: טוענים פעם אחת וממשיכים (בלי רשת – ממשיכים מיד בקול המכשיר)
-      if (!recSet && !asked && (recLoading || recRetryOk())) { asked = true; loadRec().then(() => { if (g === gen && i === at) next(); }); return; }
+      if ((!recSet || recFor !== recVoice()) && !asked && (recLoading || recRetryOk())) { asked = true; loadRec().then(() => { if (g === gen && i === at) next(); }); return; }
       const ks = clipsFor(txt);
       if (ks) {
         onchunk?.(at);
