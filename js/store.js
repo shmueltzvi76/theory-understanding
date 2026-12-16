@@ -59,7 +59,7 @@ function sanitizeTyped(o) {
       goal: v => GOALS.includes(+v) && (typeof v === 'number' || typeof v === 'string') ? +v : undefined });
   } else delete o.profile;
   if (plainObj(o.plan)) {
-    o.plan = pick(o.plan, { date: v => str(v, 10, DATE), diag: v => fin(v), ladder: v => fin(v), numbers: v => fin(v),
+    o.plan = pick(o.plan, { date: v => str(v, 10, DATE), out: v => { const e = pick(v, { d: x => str(x, 10, DATE), r: x => ['p', 'f', 'x'].includes(x) ? x : undefined, e: x => ['y', 'n'].includes(x) ? x : undefined }); return e.d && e.r ? e : undefined; }, diag: v => fin(v), ladder: v => fin(v), numbers: v => fin(v),
       check: v => plainObj(v) ? Object.fromEntries(Object.entries(v).filter(([k, x]) => /^\d{1,2}$/.test(k) && typeof x === 'boolean')) : undefined,
       eve: v => { const e = pick(v, { t: x => fin(x), s: x => int(x, undefined, 0, 30), wrong: x => int(x, undefined, 0, 30), fixed: x => int(x, undefined, 0, 30) }); return 't' in e && 's' in e ? { wrong: 0, fixed: 0, ...e } : undefined; } });
   } else delete o.plan;

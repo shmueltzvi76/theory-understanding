@@ -231,29 +231,30 @@ export async function speakRecSample() {
 // נעילה מיידית (לחיצה כפולה לא מורידה פעמיים), זמן קצוב לשירות, ודיווח כנה על קבצים שלא נשמרו
 let voiceBusy = false;
 async function cacheVoice(host) {
-  const out = host.querySelector('#rds-dlp'), btn = host.querySelector('#rds-dl');
-  const say = t => { if (out) out.textContent = t; };
+  // ההגדרות עלולות להיצייר מחדש באמצע (שינוי קולות/רשת) – מחפשים את האלמנטים מחדש בכל עדכון
+  const el = id => host.querySelector(id), say = t => { const o = el('#rds-dlp'); if (o) o.textContent = t; };
+  const setBtn = (dis, html) => { const b = el('#rds-dl'); if (!b) return; b.disabled = dis; if (html) b.innerHTML = html; };
   if (voiceBusy) return;
-  voiceBusy = true; if (btn) btn.disabled = true;
-  const free = () => { voiceBusy = false; if (btn?.isConnected) btn.disabled = false; };
+  voiceBusy = true; setBtn(true);
+  const free = () => { voiceBusy = false; setBtn(false, `${ic('download')} שמירת הקול לשימוש בלי קליטה`); };
   const reg = navigator.serviceWorker ? await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(() => r(null), 4000))]).catch(() => null) : null;
   if (!reg?.active) { say('אי אפשר לשמור בדפדפן הזה כרגע. נסה שוב בעוד רגע, או מהאפליקציה המותקנת.'); return free(); }
   const set = await loadRec();
   if (!set?.size) { say('אי אפשר לשמור כרגע. נסה שוב כשיש רשת.'); return free(); }
   const urls = [REC_BASE + 'index.json', ...[...set].map(h => REC_BASE + h + '.opus')], total = urls.length - 1;
   let quiet = null;
+  const stall = () => { clearTimeout(quiet); quiet = setTimeout(() => { navigator.serviceWorker.removeEventListener('message', onMsg); say('השמירה נעצרה באמצע. אפשר ללחוץ שוב – מה שכבר נשמר לא יורד שוב.'); free(); }, 60000); };
   const onMsg = e => {
     if (e.data?.type !== 'voice-progress') return;
     const { done, failed } = e.data, fin = done >= urls.length;
-    clearTimeout(quiet); quiet = setTimeout(() => { navigator.serviceWorker.removeEventListener('message', onMsg); say('השמירה נעצרה באמצע. אפשר ללחוץ שוב – מה שכבר נשמר לא יורד שוב.'); free(); }, 60000);
-    if (!fin) { if (btn) btn.textContent = `שומר… ${Math.round(100 * done / urls.length)}%`; return; }
+    stall();
+    if (!fin) { setBtn(true, `שומר… ${Math.round(100 * done / urls.length)}%`); return; }
     clearTimeout(quiet); navigator.serviceWorker.removeEventListener('message', onMsg);
-    if (btn) btn.innerHTML = `${ic('download')} שמירת הקול לשימוש בלי קליטה`;
     say(failed ? `נשמרו ${total - failed} מתוך ${total} הקלטות. חלק לא נשמרו – אפשר ללחוץ שוב כשיש רשת.` : 'הקול נשמר. הוא יעבוד גם בלי קליטה.');
     free();
   };
   navigator.serviceWorker.addEventListener('message', onMsg);
-  reg.active.postMessage({ type: 'cache-voice', urls });
+  reg.active.postMessage({ type: 'cache-voice', urls }); stall();
   say('שומר את הקול ברקע. אפשר להמשיך ללמוד.');
 }
 function settingsHTML() {
@@ -267,7 +268,7 @@ function settingsHTML() {
       <div class="rd-v"><label><input type="radio" name="rdsrc" value="rec" ${recOn() ? 'checked' : ''}><span><b>קול טבעי (מומלץ)</b><small>כל השאלות והתשובות במאגר הוכנו מראש בקול טבעי עם ניקוד, כך שגם מספרים ויחידות נשמעים נכון. הסברים וטקסטים אחרים מוקראים בקול המכשיר. גובה הקול לא משפיע עליו.</small></span></label><button class="rdprev" type="button" data-prev-rec aria-label="השמעת דוגמה של הקול הטבעי">${ic('play')}</button></div>
       <div class="rd-v"><label><input type="radio" name="rdsrc" value="device" ${recOn() ? '' : 'checked'}><span><b>קול המכשיר</b><small>הקול שמותקן בטלפון או בדפדפן. האיכות תלויה במכשיר.</small></span></label></div>
     </div>
-    <div class="row"><button class="btn sm ghost" type="button" id="rds-dl">${ic('download')} שמירת הקול לשימוש בלי קליטה (כ-80 מגה)</button></div><p class="hint" id="rds-dlp" role="status"></p>` : ''}
+    <div class="row"><button class="btn sm ghost" type="button" id="rds-dl"${voiceBusy ? ' disabled' : ''}>${ic('download')} שמירת הקול לשימוש בלי קליטה (כ-90 מגה)</button></div><p class="hint" id="rds-dlp" role="status"></p>` : ''}
     <h3 class="rds-h">${recSupported() ? 'קול המכשיר' : 'סוג הקול'}</h3>
     ${vs.length ? `<div class="rd-voices" role="radiogroup" aria-label="סוג הקול">
       <div class="rd-v"><label><input type="radio" name="rdv" value="" ${sel ? '' : 'checked'}><span><b>אוטומטי</b><small>הקול הטוב ביותר שזמין כרגע. בלי רשת – עובר לבד לקול מקומי.</small></span></label><button class="rdprev" type="button" data-prev="" aria-label="השמעת דוגמה: אוטומטי">${ic('play')}</button></div>

@@ -1560,7 +1560,8 @@ details.acq-fold[open] > summary .chev { transform: rotate(-90deg); }
 .mv-medal .ic { width: 12px; height: 12px; }
 
 /* כרטיס הבית */
-.hprog.mv { display: grid; gap: 10px; }
+.hprog.mv { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.hprog.mv > * { min-width: 0; }
 .hprog.mv .hp-cheer { margin: 0; }
 .mv-ready { display: flex; align-items: center; gap: 12px; color: var(--ink); text-decoration: none; padding: 8px 10px; margin-inline: -6px; border-radius: 14px; background: var(--sunk); }
 .mv-rt { display: grid; gap: 1px; min-width: 0; }
@@ -1720,3 +1721,29 @@ dialog.sheet[open] .qs-in.still { animation: none; }
 /* גלגל השיניים בשורת התרגול והמבחן */
 .sbar .sb-qs { margin-inline-start: auto; }
 .sbar .sb-qs + .count, .sbar .sb-qs + .clock { margin-inline-start: 6px; }
+
+/* ---------- תמיכה: "תזמין אותי ל…" ושאלת אחרי המבחן */
+.menu-g { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 18px 0; }
+.menu-i { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 10px 12px; border: 2px solid transparent; border-radius: 18px; background: var(--surface); box-shadow: var(--sh-1); color: var(--ink); font: inherit; cursor: pointer; text-align: center; transition: transform .15s var(--ease), border-color .15s; }
+.menu-i:active { transform: scale(.97); }
+.menu-i.on { border-color: var(--amber); }
+.menu-i b { font-weight: 700; font-size: .98rem; }
+.menu-art { display: block; width: 84px; height: 84px; }
+.menu-art svg { width: 100%; height: 100%; }
+.menu-p { font: 400 1.15rem var(--display); color: var(--ink2); }
+.menu-i.star { grid-column: 1 / -1; flex-direction: row; justify-content: center; gap: 16px; padding: 16px; background: linear-gradient(160deg, color-mix(in srgb, var(--amber) 22%, var(--surface)), var(--surface) 70%); }
+.menu-i.star .menu-art { width: 120px; height: 120px; transform: rotate(-8deg); }
+.menu-i.star b { font-size: 1.15rem; }
+.menu-i.star .menu-p { font-size: 1.5rem; }
+.menu-i.star > b, .menu-i.star > .menu-p { display: block; }
+.pay h2 { margin-top: 0; }
+.bank { margin-top: 12px; }
+.bank summary { cursor: pointer; font-weight: 700; color: var(--ink2); padding: 8px 0; }
+.bank-d { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 8px 0 12px; }
+.bank-d dt { color: var(--mute); } .bank-d dd { margin: 0; font-weight: 700; }
+.aft-thx { color: var(--green); font-weight: 700; margin: 12px 0 0; }
+.aft h2 { padding-inline-end: 40px; margin-top: 0; }
+.aft .btn { margin-top: 10px; }
+.aft-opts { display: grid; gap: 10px; margin-top: 8px; }
+@media (min-width: 640px) { .menu-g { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.menu-tx { display: flex; flex-direction: column; align-items: center; gap: 2px; }

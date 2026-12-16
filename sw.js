@@ -1,7 +1,7 @@
 // Service worker
 // מעטפת: network-first עם timeout (העדכני כשיש רשת, מהמטמון כשאין או כשהרשת תקועה).
 // תמונות ופונטים: cache-first. תזכורת לימוד יומית: periodicsync. לחיצה על התראה: פותחת את האפליקציה.
-const V = 'teoria-v27';
+const V = 'teoria-v28';
 // תמונות שהורדו לשימוש בלי רשת ופונטים: שם קבוע – לא נמחקים בכל עדכון גרסה
 const IMG = 'teoria-img';
 // הקלטות הקול הטבעי: שם קבוע, cache-first (קובץ לפי hash של הטקסט – לא משתנה)
@@ -11,7 +11,7 @@ const KEEP = [V, IMG, VOICE, 'teoria-meta'];
 const fresh = u => new Request(u, { cache: 'reload' });
 // מעטפת קריטית בלבד: ההתקנה מהירה גם בגלישה סלולרית
 const SHELL = ['index.html', 'css/app.css', 'css/illus.css', 'js/app.js', 'js/knowledge.js', 'js/store.js', 'js/sims.js', 'js/fx.js', 'js/icons.js', 'js/deep.js',
-  'js/insight.js', 'js/freetext.js', 'js/lures.js', 'js/parking.js', 'js/hazard.js', 'js/tts.js', 'js/speechtext.js', 'js/say.js', 'js/backup.js', 'js/logic.js', 'js/pretrip.js', 'js/vehicles.js', 'js/journey.js', 'js/difficulty.js', 'js/roadtest.js', 'js/tracks.js', 'js/enrich.js', 'js/grow.js', 'js/weave.js', 'js/theme.js',
+  'js/insight.js', 'js/freetext.js', 'js/lures.js', 'js/parking.js', 'js/hazard.js', 'js/tts.js', 'js/speechtext.js', 'js/say.js', 'js/backup.js', 'js/logic.js', 'js/pretrip.js', 'js/vehicles.js', 'js/journey.js', 'js/difficulty.js', 'js/support.js', 'js/roadtest.js', 'js/tracks.js', 'js/enrich.js', 'js/grow.js', 'js/weave.js', 'js/theme.js',
   'data/questions.json', 'data/imgrole.json', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'fonts/secular-one-hebrew-400-normal.woff2', 'fonts/assistant-hebrew-400-normal.woff2', 'fonts/assistant-hebrew-600-normal.woff2', 'fonts/assistant-hebrew-700-normal.woff2', 'fonts/assistant-hebrew-800-normal.woff2'];
 // ההיגיון לכל השאלות: נשמר ברקע אחרי ההתקנה, כדי שיעבוד גם בלי רשת
@@ -48,9 +48,9 @@ self.addEventListener('message', e => {
   if (e.data?.type !== 'cache-images' || !Array.isArray(e.data.urls)) return;
   const urls = e.data.urls.filter(u => typeof u === 'string' && /^img\/q\/[\w-]+\.webp$/.test(u));
   e.waitUntil((async () => {
-    const c = await caches.open(IMG); let done = 0;
-    for (const u of urls) { if (!(await c.match(u))) await c.add(u).catch(() => {}); done++;
-      if (done % 25 === 0 || done === urls.length) (await clients.matchAll()).forEach(w => w.postMessage({ type: 'cache-progress', done, total: urls.length })); }
+    const c = await caches.open(IMG); let done = 0, failed = 0;
+    for (const u of urls) { if (!(await c.match(u))) await c.add(u).catch(() => { failed++; }); done++;
+      if (done % 25 === 0 || done === urls.length) (await clients.matchAll()).forEach(w => w.postMessage({ type: 'cache-progress', done, failed, total: urls.length })); }
   })());
 });
 
@@ -89,7 +89,8 @@ self.addEventListener('fetch', e => {
       const have = await cached();
       return await (have ? withTimeout(net, NET_TIMEOUT) : net);
     } catch {
-      return (await cached()) || (await c.match('index.html')) || Response.error();
+      // index.html רק לניווט; קובץ נתונים שחסר – כישלון רשת רגיל (לא HTML במקום JSON)
+      return (await cached()) || (nav ? await c.match('index.html') : null) || Response.error();
     }
   })());
 });
@@ -99,6 +100,19 @@ self.addEventListener('periodicsync', e => {
   if (e.tag !== 'study-reminder') return;
   e.waitUntil((async () => {
     const c = await caches.open('teoria-meta');
+    // אחרי מועד המבחן: "איך היה?" – פעם אחת לכל מועד, מ-15:00 ביום המבחן
+    try {
+      const x = await c.match('/__exam'), ex = x ? await x.json() : null, sent = await c.match('/__exam-notified'), sentFor = sent ? await sent.text() : '';
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ex?.d || ''), now = new Date();
+      if (m && !ex.asked && sentFor !== ex.d) {
+        const day = new Date(+m[1], +m[2] - 1, +m[3], 15), age = now - day;
+        if (age >= 0 && age < 60 * 864e5) {
+          await self.registration.showNotification('איך היה המבחן?', { body: 'ספר לנו אם עברת. לוקח שנייה.', tag: 'after-exam', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', lang: 'he', dir: 'rtl', data: { url: './#home' } });
+          await c.put('/__exam-notified', new Response(ex.d));
+          return;
+        }
+      }
+    } catch {}
     const r = await c.match('/__last-study');
     const last = r ? +(await r.text()) : 0;
     if (new Date(last).toDateString() === new Date().toDateString()) return;
@@ -112,7 +126,8 @@ self.addEventListener('notificationclick', e => {
   e.notification.close();
   e.waitUntil((async () => {
     const all = await clients.matchAll({ type: 'window', includeUncontrolled: true });
-    if (all.length) return all[0].focus();
-    return clients.openWindow('./#practice');
+    const url = e.notification.data?.url || './#practice';
+    if (all.length) { if (e.notification.tag === 'after-exam') all[0].navigate?.(url).catch(() => {}); return all[0].focus(); }
+    return clients.openWindow(url);
   })());
 });

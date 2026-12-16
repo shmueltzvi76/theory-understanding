@@ -11,6 +11,7 @@ import { MANEUVERS, maneuversFor, renderManeuver } from './parking.js';
 import { SCENARIOS, runScenario } from './hazard.js';
 import { ttsSupported, hasHebrewVoice, speak, stop as stopSpeech, ttsOpts, recOn } from './tts.js';
 import { sayBtn, tuneBtn, autoSay, mountTtsSettings, speakRecSample } from './say.js';
+import { MENU, BIT_PHONE, BANK, APP_NAME, bitText, bankText, copy } from './support.js';
 import { exportBackup, readBackup } from './backup.js';
 import { roadtestFor } from './roadtest.js';
 import { sectionsFor, walkSVG, variantOf, airDefault } from './pretrip.js';
@@ -74,7 +75,7 @@ let cleanup = null;
 const setCleanup = fn => { cleanup = fn; };
 // שומר ניווט: בזמן מבחן, "חזרה" של הדפדפן/אנדרואיד או שינוי hash דורשים אישור
 let navGuard = null; // { hash, ask: () => boolean }
-const routes = { home, practice, exam, learn, concept, lab, sims, sim, settings, onboarding, plan, numbers, glossary, me, share, tools, more, parking, hazard, journal, examday, eve, pretrip };
+const routes = { home, support, practice, exam, learn, concept, lab, sims, sim, settings, onboarding, plan, numbers, glossary, me, share, tools, more, parking, hazard, journal, examday, eve, pretrip };
 // איזו לשונית מסומנת לכל מסך. ארבע לשוניות: בית, המסלול, מבחנים, עוד. כל מסך שלא מופיע כאן – תחת "עוד"
 const TAB_OF = { home: 'home', onboarding: 'home', start: 'home', map: 'map', station: 'map', exammap: 'exammap', exam: 'exammap', examtrack: 'exammap', eve: 'exammap', plan: 'exammap' };
 function go(h) { if (location.hash === h) route(); else location.hash = h; }
@@ -121,6 +122,82 @@ function view(html, nav = true, foot = true) {
 }
 // הסבר ארוך: מקופל תחת "איך זה עובד?" כדי שהמסך יישאר נקי
 const how = (html, label = 'איך זה עובד?') => `<details class="how"><summary>${ic('circle-help')}<span>${label}</span>${ic('chevron-left', 'chev')}</summary><div class="how-in">${html}</div></details>`;
+// ---------------------------------------------------------------- אחרי המבחן ותמיכה
+// בקשת התמיכה פעילה רק אחרי אישור יוצרי מודל הקול (רישיון לא-מסחרי). עד אז: אחרי "נהניתי" – הצעה לשתף
+const SUPPORT_LIVE = false;
+// מועד המבחן לשירות הרקע (בלי localStorage שם): כך הוא יכול לשאול "איך היה המבחן?" גם כשהאפליקציה סגורה
+// (Periodic Background Sync – כרום/אנדרואיד באפליקציה מותקנת עם התראות מאושרות)
+function syncExamMeta() {
+  const d = state.plan?.date || '';
+  caches?.open('teoria-meta').then(c => c.put('/__exam', new Response(JSON.stringify({ d, asked: !!d && state.plan.out?.d === d })))).catch(() => {});
+}
+// מועד מבחן שעבר (או היום אחרי 15:00), ולא נשאלנו עליו
+function afterExamDue() {
+  const d = state.plan?.date, dl = daysLeft(); if (!d || dl == null) return false;
+  if (dl > 0 || (dl === 0 && new Date().getHours() < 15) || dl < -60) return false;
+  return state.plan.out?.d !== d;
+}
+function afterExamAsk() {
+  if (document.querySelector('dialog[open]')) return;
+  const d = document.createElement('dialog'); d.className = 'sheet'; d.id = 'aft'; d.setAttribute('aria-labelledby', 'aft-h'); document.body.appendChild(d);
+  const date = state.plan.date, out = (r, e) => { state.plan.out = { d: date, r, ...(e ? { e } : {}) }; save(); syncExamMeta(); };
+  const when = new Date(date + 'T12:00:00').toLocaleDateString('he-IL', { day: 'numeric', month: 'long' });
+  const step = (html) => { d.innerHTML = `<div class="sheet-in aft">${'<button class="x" type="button" aria-label="סגירה">' + ic('x') + '</button>'}${html}</div>`; d.querySelector('.x').onclick = () => d.close(); d.querySelector('button:not(.x), a')?.focus(); };
+  const enjoy = passed => {
+    step(`<h2 id="aft-h">נהנית ללמוד כאן?</h2><p class="hint">התשובה עוזרת לי לדעת אם האפליקציה עושה את מה שהיא אמורה.</p>
+      <div class="duo"><button class="btn" type="button" data-e="y">${ic('heart')} כן, מאוד</button><button class="btn ghost" type="button" data-e="n">לא במיוחד</button></div>`);
+    d.querySelectorAll('[data-e]').forEach(b => b.onclick = () => {
+      out(passed ? 'p' : 'f', b.dataset.e);
+      if (b.dataset.e === 'n') return step(`<h2 id="aft-h">תודה על הכנות</h2><p>מה היה חסר או מפריע? כל הערה עוזרת לשפר.</p><a class="btn" href="mailto:shmueltzvi76@gmail.com?subject=${encodeURIComponent('משוב על ' + APP_NAME)}">${ic('mail')} לכתוב לי</a>`);
+      if (!passed) return step(`<h2 id="aft-h">שמח לשמוע</h2><p>במבחן הבא זה יעבוד. ההתקדמות שלך שמורה, וכדאי להתחיל מהטעויות.</p><a class="btn" href="#lab" data-close>${ic('target')} לתרגל את הטעויות</a>`);
+      if (!SUPPORT_LIVE) return step(`<h2 id="aft-h">שמח לשמוע!</h2><p>הדרך הכי טובה לעזור: לספר לחבר שלומד לתאוריה.</p><button class="btn" type="button" data-spread>${ic('share-2')} לשתף עם חברים</button>`);
+      step(`<h2 id="aft-h">שמח לשמוע!</h2><p>${esc(APP_NAME)} חינמית, פתוחה ובלי פרסומות, ותישאר כך. אם בא לך לעזור לשמור עליה כזאת, אפשר להזמין אותי לפלאפל :)</p>
+        <a class="btn" href="#support" data-close>${ic('heart')} איך אפשר לעזור</a><button class="btn ghost" type="button" data-spread>${ic('share-2')} לשתף עם חברים</button>`);
+    });
+  };
+  step(`<h2 id="aft-h">איך היה המבחן ב-${esc(when)}?</h2>
+    <div class="aft-opts"><button class="btn" type="button" data-r="p">${ic('party-popper')} עברתי!</button><button class="btn ghost" type="button" data-r="f">לא עברתי הפעם</button><button class="btn ghost" type="button" data-r="x">עוד לא נבחנתי</button></div>`);
+  d.addEventListener('click', e => {
+    if (e.target === d) return d.close();
+    if (e.target.closest('[data-close]')) d.close();
+    const r = e.target.closest('[data-r]')?.dataset.r; if (!r) return;
+    if (r === 'x') { out('x'); d.close(); toast('בהצלחה! אפשר לעדכן את התאריך במסך המבחנים.', 'info'); return go('#exammap'); }
+    if (r === 'p') { sfx('ok'); step(`<h2 id="aft-h">מזל טוב! 🎉</h2><p>עבדת על זה, וזה השתלם. נסיעות בטוחות.</p><button class="btn" type="button" data-next>המשך</button>`); d.querySelector('[data-next]').onclick = () => enjoy(true); return; }
+    step(`<h2 id="aft-h">זה קורה להרבה אנשים</h2><p>רוב מי שלא עובר בפעם הראשונה עובר בפעם השנייה. המסלול והטעויות שלך שמורים.</p><button class="btn" type="button" data-next>המשך</button>`);
+    d.querySelector('[data-next]').onclick = () => enjoy(false);
+  });
+  d.addEventListener('close', () => { if (!state.plan.out || state.plan.out.d !== date) out('x'); d.remove(); });
+  d.showModal(); d.querySelector('[data-r]')?.focus();
+}
+// #support: "תזמין אותי ל…" – כל פריט פותח את פרטי התשלום, בלחיצה מעתיקים
+function support() {
+  const m = view(`<a href="#more" class="back">${ic('chevron-right')} עוד</a>
+    <h1>תזמין אותי ל…</h1>
+    <p class="lede">${esc(APP_NAME)} חינמית, פתוחה ובלי פרסומות, ותישאר כך גם בלי תשלום. מי שהאפליקציה עזרה לו ורוצה לעזור לשמור עליה כזאת, יכול להזמין אותי למשהו קטן.</p>
+    <div class="menu-g">${[...MENU].sort((a, b) => (b.k === 'pizza') - (a.k === 'pizza')).map(x => `<button class="menu-i${x.k === 'pizza' ? ' star' : ''}" type="button" data-item="${x.k}"><span class="menu-art">${x.svg}</span><span class="menu-tx"><b>${x.t}</b><span class="menu-p">${x.p ? `<bdi>${x.p} ₪</bdi>` : 'סכום חופשי'}</span></span></button>`).join('')}</div>
+    <div id="pay" hidden></div>
+    <p class="hint">התשלום הולך ישירות אליי (שמואל צבי, המפתח). אין שום פיצ'ר בתשלום, ושום דבר לא נפתח או ננעל בגללו.</p>`);
+  const pay = m.querySelector('#pay');
+  m.querySelectorAll('[data-item]').forEach(b => b.onclick = () => {
+    const x = MENU.find(i => i.k === b.dataset.item);
+    m.querySelectorAll('[data-item]').forEach(o => o.classList.toggle('on', o === b));
+    pay.hidden = false;
+    pay.innerHTML = `<section class="panel pay">
+      <h2>${esc(x.t)}${x.p ? ` · <bdi>${x.p} ₪</bdi>` : ''}</h2><p class="hint">${esc(x.d)}</p>
+      <button class="plate" type="button" data-copy="bit">${ic('smartphone')}<span><b>ביט: <bdi>${BIT_PHONE}</bdi></b><small>לוחצים כדי להעתיק את המספר, ואז מדביקים באפליקציית ביט</small></span>${ic('copy')}</button>
+      <details class="bank"><summary>אין לי ביט: העברה בנקאית</summary>
+        <dl class="bank-d"><dt>בנק</dt><dd>${BANK.bank}</dd><dt>סניף</dt><dd><bdi>${BANK.branch}</bdi></dd><dt>חשבון</dt><dd><bdi>${BANK.account}</bdi></dd><dt>על שם</dt><dd>${BANK.name}</dd><dt>עבור</dt><dd>תמיכה ב"${esc(APP_NAME)}"</dd></dl>
+        <button class="btn ghost" type="button" data-copy="bank">${ic('copy')} העתקת כל הפרטים</button></details>
+      <p class="aft-thx" hidden>תודה רבה! זה באמת עוזר.</p></section>`;
+    pay.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+  pay.addEventListener('click', async e => {
+    const k = e.target.closest('[data-copy]')?.dataset.copy; if (!k) return;
+    const ok = await copy(k === 'bit' ? bitText() : bankText());
+    toast(ok ? (k === 'bit' ? 'המספר הועתק. פתח את ביט והדבק.' : 'הפרטים הועתקו.') : 'לא הצלחתי להעתיק. אפשר לסמן ולהעתיק ידנית.', ok ? 'info' : 'warn');
+    if (ok) pay.querySelector('.aft-thx').hidden = false;
+  });
+}
 // הגדרות מהירות: גלגל השיניים בתפריט התחתון, בכל דף. רק מה שמשנים הרבה; כל השאר ב"כל ההגדרות"
 const QS_RATES = [0.85, 1, 1.15, 1.3];
 let setFrom = '#home', qsAt = 0; // setFrom: מאיזה דף נכנסו להגדרות – לשם חוזרים
@@ -246,6 +323,8 @@ function home() {
     ${homeProgress()}
     ${(o.ss.some(x => x.s.done) || (state.ui.opens || 0) >= 3) ? installSlot('home') : ''}`, true, false);
   m.querySelector('#resume')?.addEventListener('click', () => resumeExam(draft));
+  syncExamMeta();
+  if (afterExamDue()) setTimeout(() => location.hash.startsWith('#home') || !location.hash ? afterExamAsk() : 0, 900);
 }
 // הכרטיס הגדול: התחנה הבאה (או זו שבאמצע). כל הכרטיס לחיץ, ובתוכו כפתור אחד
 function homeCard(o) {
@@ -1940,7 +2019,8 @@ function exammap(arg) {
   const m = view(`<h1>מבחנים</h1><p class="sub">בוחן קצר אחרי כל שלב של 6 תחנות, ומבחנים מלאים בסוף.</p>
     ${draft ? resumePlate(draft) : ''}
     <section class="panel"><div class="stat3"><div><b class="num"><bdi>${o.done}/${o.j.S}</bdi></b><small>תחנות</small></div><div>${myExams().length ? `<b class="num">${pct(pp.pass || 0)}</b><small>סיכוי לעבור היום</small>` : '<b>—</b><small>סיכוי לעבור: אחרי מבחן מלא</small>'}</div><div><b class="num"><bdi>${Math.min(3, fullStreak())}/3</bdi></b><small>מבחנים ברצף ב-26+</small></div></div>
-      <label class="tog"><span><b>תאריך המבחן</b><small>${esc(pace.text)}</small></span><input type="date" id="dt" min="${todayISO()}" value="${esc(state.plan.date || '')}"></label></section>
+      <label class="tog"><span><b>תאריך המבחן</b><small>${esc(pace.text)}</small></span><input type="date" id="dt" min="${todayISO()}" value="${esc(state.plan.date || '')}"></label>
+      ${state.plan.date && notifState() === 'default' && periodicSupported() ? `<button class="btn sm ghost" type="button" id="dt-ntf">${ic('bell')} תזכורת לפני המבחן ושאלה קצרה אחריו</button>` : ''}</section>
     ${np ? nextPlate(np) : ''}
     <div class="jr-map jr-exams" id="jrmap"><svg class="jr-svg" aria-hidden="true"></svg>${rows}</div>
     <a class="plate outline" href="#examtrack">${ic('timer')}<span><b>רוצה עוד מבחני תרגול?</b><small>לפי נושא, שאלות קשות, סבב מהיר ועוד</small></span>${ic('chevron-left')}</a>
@@ -1949,7 +2029,8 @@ function exammap(arg) {
     ${rstFoot('exams')}`);
   drawRoad(m.querySelector('#jrmap'));
   m.querySelector('#resume')?.addEventListener('click', () => resumeExam());
-  m.querySelector('#dt').onchange = e => { state.plan.date = e.target.value || null; save(); const y = scrollY; exammap(m.querySelector('#steps')?.open ? 'steps' : undefined); scrollTo(0, y); };
+  m.querySelector('#dt-ntf')?.addEventListener('click', async e => { const r = await askNotifications(); e.target.closest('button').remove(); toast(r === 'granted' ? 'מעולה. נשאל אותך אחרי המבחן.' : 'בלי התראות: נשאל כשתיכנס לאפליקציה אחרי המבחן.', 'info'); });
+  m.querySelector('#dt').onchange = e => { state.plan.date = e.target.value || null; save(); syncExamMeta(); if (state.plan.date && notifState() === 'granted') registerPeriodic(); const y = scrollY; exammap(m.querySelector('#steps')?.open ? 'steps' : undefined); scrollTo(0, y); };
   m.querySelector('#ics-exam')?.addEventListener('click', () => {
     const d = new Date(state.plan.date + 'T08:00:00');
     downloadICS({ title: `מבחן תאוריה – ${lic().name}`, desc: 'להגיע 15 דקות לפני עם תעודה מזהה בתוקף.\nערב לפני: מבחן אחד מלא + חזרה על הטעויות.', start: d, minutes: 60, alarmMin: 24 * 60, filename: 'מבחן-תאוריה' });
@@ -2213,7 +2294,7 @@ function settings(arg) {
     offBtn.disabled = true; offMsg.textContent = `מוריד 0 מתוך ${urls.length}…`;
     const onMsg = e => {
       if (e.data?.type !== 'cache-progress') return;
-      offMsg.textContent = e.data.done >= e.data.total ? `הושלם: ${e.data.total} תמונות שמורות במכשיר.` : `מוריד ${e.data.done} מתוך ${e.data.total}…`;
+      offMsg.textContent = e.data.done >= e.data.total ? (e.data.failed ? `נשמרו ${e.data.total - e.data.failed} מתוך ${e.data.total} תמונות. חלק לא ירדו – אפשר ללחוץ שוב כשיש רשת.` : `הושלם: ${e.data.total} תמונות שמורות במכשיר.`) : `מוריד ${e.data.done} מתוך ${e.data.total}…`;
       if (e.data.done >= e.data.total) { offBtn.disabled = false; navigator.serviceWorker.removeEventListener('message', onMsg); }
     };
     navigator.serviceWorker.addEventListener('message', onMsg);
@@ -2401,6 +2482,7 @@ function more() {
       row('#start', 'circle', 'map', 'איך לומדים כאן'),
     ])}
     ${grp('info', 'info', 'שיתוף ומידע', [
+      SUPPORT_LIVE ? row('#support', 'amber', 'heart', 'לתמוך באפליקציה') : '',
       act('data-spread', 'circle', 'share-2', 'לשתף עם חברים'),
       row('#settings/data', 'square', 'download', 'נתונים וגיבוי'),
       row('#settings/about', 'circle', 'info', 'על האפליקציה'),
@@ -2442,6 +2524,7 @@ function parking(key) {
 }
 function openVideo(id, title) {
   if (!/^[\w-]{6,20}$/.test(id)) return;
+  if (navigator.onLine === false) { toast('סרטונים צריכים חיבור לאינטרנט.', 'warn'); return; }
   let d = document.getElementById('vdlg');
   if (!d) {
     d = document.createElement('dialog'); d.id = 'vdlg'; d.className = 'vmodal';
@@ -3129,6 +3212,16 @@ function termPopover(btn) {
     if (a && a.getAttribute('href') === location.hash) { e.preventDefault(); route(); }
   });
   route();
+  // תמונת סרטון שלא נטענה (בלי רשת): מסתירים במקום אייקון שבור
+  document.addEventListener('error', e => { if (e.target?.matches?.('.thumb img')) e.target.hidden = true; }, true);
+  // גרסה חדשה נכנסה (skipWaiting + claim): טוענים מחדש כדי להריץ את הקוד החדש – לא באמצע מבחן/סשן.
+  // רק אם כבר היה SW קודם (בביקור הראשון claim הוא לא "עדכון")
+  if ('serviceWorker' in navigator && navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => {
+    const doIt = () => location.reload();
+    if (!navGuard && !document.querySelector('.sbar')) return doIt();
+    toast('יש גרסה חדשה. היא תיטען כשתסיים.', 'info');
+    const t = setInterval(() => { if (!navGuard && !document.querySelector('.sbar')) { clearInterval(t); doIt(); } }, 3000);
+  }, { once: true });
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(() => { if (notifState() === 'granted') registerPeriodic(); }).catch(() => {});
   navigator.storage?.persist?.().catch(() => {});
 })();
