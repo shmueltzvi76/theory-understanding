@@ -115,7 +115,7 @@ function sanitizeTyped(o) {
   const keys = v => Array.isArray(v) ? [...new Set(v.filter(x => typeof x === 'string' && TK.test(x)))].slice(0, 60) : [];
   o.weave = { used: keys(W0.used), seen: keys(W0.seen), br: {}, rq: {} };
   if (int(W0.best, 0, 0, 1e6) > 0) o.weave.best = W0.best;
-  for (const [k, v] of ents(W0.br).filter(([k]) => /^[\w-]{1,24}:\d{1,2}:\d{1,2}$/.test(k)).slice(-300)) if (typeof v === 'string' && /^[a-z]+(:[\w-]{1,24})?[+-]$/.test(v)) o.weave.br[k] = v;
+  for (const [k, v] of ents(W0.br).filter(([k]) => /^[\w-]{1,24}:\d{1,2}:\d{1,2}$/.test(k)).slice(-300)) if (typeof v === 'string' && /^[a-z]+(:[\w-]{1,24})?[+?-]$/.test(v)) o.weave.br[k] = v;
   for (const [k, v] of ents(W0.rq).filter(([k, v]) => /^[\w-]{1,40}$/.test(k) && plainObj(v)).slice(0, 200)) {
     const e = pick(v, { n: x => int(x, undefined, 0, 1e6), ok: x => int(x, undefined, 0, 1e6), m: x => fin(x), g: x => fin(x), t: x => fin(x) });
     if ('n' in e) o.weave.rq[k] = { ok: 0, ...e, ok: Math.min(e.n, e.ok ?? 0) };
@@ -304,7 +304,8 @@ const EXAM_KEY = 'teoria-understand.exam';
 export function saveExamDraft(d) { try { localStorage.setItem(EXAM_KEY, JSON.stringify(d)); } catch {} }
 export function clearExamDraft() { try { localStorage.removeItem(EXAM_KEY); } catch {} }
 // טיוטה תקינה בלבד, לרישיון הנוכחי ולפני תום הזמן; אחרת null (וטיוטה שפגה נמחקת)
-export function loadExamDraft(now = Date.now()) {
+// allowExpired: מבחן שהזמן שלו נגמר כשהאפליקציה הייתה סגורה (עד 7 ימים) – מוחזר עם expired, כדי להגיש ולשמור ציון
+export function loadExamDraft(now = Date.now(), allowExpired = false) {
   let d; try { d = JSON.parse(localStorage.getItem(EXAM_KEY) || 'null'); } catch { d = null; }
   if (!plainObj(d)) return null;
   // מסלול המבחנים (kind 'trk'): עד 60 שאלות ו-80 דקות (מרתון); cp = מזהה התחנה
@@ -313,10 +314,11 @@ export function loadExamDraft(now = Date.now()) {
   // מבחן מושהה של רישיון אחר: לא מוחקים (חזרה לרישיון ההוא תציע להמשיך אותו)
   if (ids && Number.isFinite(d.end) && d.lic !== S.license && typeof d.lic === 'string') return null;
   if (!ids || d.lic !== S.license || !Number.isFinite(d.end)) { clearExamDraft(); return null; }
-  if (d.end <= now || d.end > now + (trk ? 81 : 41) * 60000) { clearExamDraft(); return null; }
+  if (d.end > now + (trk ? 81 : 41) * 60000 || d.end <= now - 7 * 864e5) { clearExamDraft(); return null; }
+  if (d.end <= now && !allowExpired) return null;
   const n = ids.length, arr = (a, f) => Array.from({ length: n }, (_, k) => f(Array.isArray(a) ? a[k] : undefined));
   return { lic: d.lic, ids, end: d.end, i: int(d.i, 0, 0, n - 1), audio: d.audio === true, kind: trk ? 'trk' : d.kind === 'eve' || d.kind === 'cp' || d.kind === 'lvl' ? d.kind : 'exam', ...(trk ? { cp: d.cp } : d.kind === 'cp' && /^w\d$/.test(d.cp) ? { cp: d.cp } : {}),
-    ans: arr(d.ans, v => int(v, null, 0, 3)), flags: arr(d.flags, v => v === true) };
+    ans: arr(d.ans, v => int(v, null, 0, 3)), flags: arr(d.flags, v => v === true), ...(d.end <= now ? { expired: true } : {}) };
 }
 // החלפת כל המצב (שחזור מגיבוי). היומן והפרופיל נשמרים מהגיבוי.
 export function replaceState(n) { const o = normalize(n); for (const k of Object.keys(S)) delete S[k]; Object.assign(S, o); save(); }

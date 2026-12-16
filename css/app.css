@@ -1717,3 +1717,6 @@ dialog.sheet[open] .qs-in.still { animation: none; }
 .switch:disabled { opacity: .45; cursor: not-allowed; }
 .tog:has(.switch:disabled) { cursor: default; }
 @media (max-width: 360px) { .rd-v > label { flex-wrap: wrap; } }
+/* גלגל השיניים בשורת התרגול והמבחן */
+.sbar .sb-qs { margin-inline-start: auto; }
+.sbar .sb-qs + .count, .sbar .sb-qs + .clock { margin-inline-start: 6px; }

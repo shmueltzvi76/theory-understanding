@@ -222,7 +222,7 @@ const F = { rate: v => `×${(+v).toFixed(2).replace(/0$/, '')}`, pitch: v => (+v
 // דוגמה לקול המוקלט: שאלה אמיתית מהמאגר (השאלות מוקלטות; משפט חופשי – לא)
 const REC_SAMPLE = ['מהי המהירות המרבית המותרת לרכב משא שמשקלו הכולל המותר מעל 12,000 ק"ג בדרך שאינה עירונית?'];
 // forceRec: הדוגמה מנגנת את הקול המוכן גם כשנבחר "קול המכשיר"
-async function speakRecSample() {
+export async function speakRecSample() {
   await loadRec();
   try { const Q = await (await fetch('data/questions.json')).json(); const q = Q.find(x => /מהירות/.test(x.q) && /\d/.test(x.q)) || Q[0]; speak(`${q.q} אפשרות א. ${q.a[0]}`, { forceRec: true }); }
   catch { speak(REC_SAMPLE[0], { forceRec: true }); }
@@ -306,7 +306,7 @@ export function mountTtsSettings(host) {
       if (t.id === 'rds-rate') st.ttsRate = Math.min(2, Math.max(0.5, v));
       if (t.id === 'rds-pitch') st.ttsPitch = Math.min(2, Math.max(0.5, v));
       if (t.id === 'rds-vol') st.ttsVol = Math.min(1, Math.max(0, v));
-      save(); speak(SAMPLE); return;
+      save(); if (recOn() && t.id === 'rds-rate') speakRecSample(); else speak(SAMPLE); return;
     }
     if (t.type === 'checkbox') {
       const k = { ar: 'autoRead', 'rds-opts': 'readOpts', 'rds-fb': 'readFb', 'rds-hi': 'ttsHi' }[t.id];
