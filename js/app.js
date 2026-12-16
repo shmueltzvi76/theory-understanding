@@ -125,10 +125,42 @@ const how = (html, label = 'איך זה עובד?') => `<details class="how"><su
 // ---------------------------------------------------------------- אחרי המבחן ותמיכה
 // משפך התמיכה. שני רגעים בלבד, כל אחד פעם אחת, תמיד עם "לא עכשיו":
 // 1. חצי מהמסלול (כרטיס בסיכום התחנה, לא חלון קופץ) – הצעה קטנה. 2. אחרי שעבר את המבחן ונהנה – הצעה מלאה.
-// מי שסימן "שילמתי" לא נשאל שוב. בגרסת חנות Google Play (TWA) אין בקשות תשלום בכלל (מדיניות התשלומים של Play)
+// מי שסימן "שילמתי" לא נשאל שוב.
+// גרסת חנות Google Play (TWA): אסור להפנות לתשלום חיצוני (גם לא דרך דף בדפדפן) – רק Google Play Billing
+// (Digital Goods API + Payment Request). המוצרים: "מוצרים חד-פעמיים" בקונסולת Play, נצרכים (consume) כדי שאפשר יהיה לתמוך שוב.
+// אין שרת: התמיכה לא פותחת כלום. כל עוד אין מוצרים / API – בגרסת Play רק דירוג ושיתוף, בלי שום הפניה לתשלום
 const SUPPORT_LIVE = true;
 const inPlay = (() => { try { if (document.referrer.startsWith('android-app://') || /[?&]src=twa\b/.test(location.search)) localStorage.setItem('teoria-twa', '1'); return localStorage.getItem('teoria-twa') === '1'; } catch { return false; } })();
-const canAsk = () => SUPPORT_LIVE && !inPlay && !state.plan?.sup?.d;
+const PLAY_PKG = 'app.vercel.theory_understanding'; // לעדכן לשם החבילה האמיתי כשבונים את ה-TWA
+const PLAY_SKU = { roll: 'tip_roll', falafel: 'tip_falafel', shawarma: 'tip_shawarma', pizza: 'tip_pizza' };
+let playSvc = null;
+const playPrice = {};
+async function initPlay() {
+  if (!inPlay || !('getDigitalGoodsService' in window)) return;
+  try {
+    const svc = await window.getDigitalGoodsService('https://play.google.com/billing');
+    const det = await svc.getDetails(Object.values(PLAY_SKU));
+    if (!det?.length) return;
+    det.forEach(d => { playPrice[d.itemId] = new Intl.NumberFormat('he-IL', { style: 'currency', currency: d.price.currency, maximumFractionDigits: Number.isInteger(+d.price.value) ? 0 : 2 }).format(+d.price.value); });
+    // רכישה שלא נצרכה (האפליקציה נסגרה באמצע): צורכים, כדי שאפשר יהיה לתמוך שוב
+    for (const p of await svc.listPurchases().catch(() => [])) await svc.consume(p.purchaseToken).catch(() => {});
+    playSvc = svc;
+  } catch { playSvc = null; }
+}
+initPlay();
+async function playBuy(k) {
+  const sku = PLAY_SKU[k]; if (!playSvc || !sku) return false;
+  try {
+    const req = new PaymentRequest([{ supportedMethods: 'https://play.google.com/billing', data: { sku } }], { total: { label: 'Total', amount: { currency: 'ILS', value: '0' } } });
+    const res = await req.show(), token = res.details?.purchaseToken;
+    if (!token) { await res.complete('fail'); return false; }
+    await playSvc.consume(token); await res.complete('success'); return true;
+  } catch { return false; }
+}
+const playOk = () => inPlay && !!playSvc;
+const canAsk = () => SUPPORT_LIVE && (!inPlay || playOk()) && !state.plan?.sup?.d;
+// בגרסת Play בלי תשלומים: עזרה בלי כסף – דירוג בחנות ושיתוף
+const rateHTML = () => `<a class="btn" href="https://play.google.com/store/apps/details?id=${PLAY_PKG}" target="_blank" rel="noopener">${ic('star')} לדרג בחנות</a>`;
 const supRec = () => ((state.plan ||= {}).sup ||= {});
 // מועד המבחן לשירות הרקע (בלי localStorage שם): כך הוא יכול לשאול "איך היה המבחן?" גם כשהאפליקציה סגורה
 // (Periodic Background Sync – כרום/אנדרואיד באפליקציה מותקנת עם התראות מאושרות)
@@ -153,9 +185,9 @@ function afterExamAsk() {
       <div class="duo"><button class="btn" type="button" data-e="y">${ic('heart')} כן, מאוד</button><button class="btn ghost" type="button" data-e="n">לא במיוחד</button></div>`);
     d.querySelectorAll('[data-e]').forEach(b => b.onclick = () => {
       out(passed ? 'p' : 'f', b.dataset.e);
-      if (b.dataset.e === 'n') return step(`<h2 id="aft-h">תודה על הכנות</h2><p>מה היה חסר או מפריע? כל הערה עוזרת לשפר.</p><a class="btn" href="mailto:shmueltzvi76@gmail.com?subject=${encodeURIComponent('משוב על ' + APP_NAME)}">${ic('mail')} לכתוב לי</a>`);
+      if (b.dataset.e === 'n') return step(`<h2 id="aft-h">תודה על הכנות</h2><p>מה היה חסר או מפריע? כל הערה עוזרת לשפר.</p><a class="btn" href="#settings/about" data-close>${ic('mail')} לכתוב לי</a>`);
       if (!passed) return step(`<h2 id="aft-h">שמח לשמוע</h2><p>במבחן הבא זה יעבוד. ההתקדמות שלך שמורה, וכדאי להתחיל מהטעויות.</p><a class="btn" href="#lab" data-close>${ic('target')} לתרגל את הטעויות</a>`);
-      if (!canAsk()) return step(`<h2 id="aft-h">שמח לשמוע!</h2><p>הדרך הכי טובה לעזור: לספר לחבר שלומד לתאוריה.</p><button class="btn" type="button" data-spread>${ic('share-2')} לשתף עם חברים</button>`);
+      if (!canAsk()) return step(`<h2 id="aft-h">שמח לשמוע!</h2><p>${inPlay ? 'הדרך הכי טובה לעזור: דירוג בחנות, וסיפור לחבר שלומד לתאוריה.' : 'הדרך הכי טובה לעזור: לספר לחבר שלומד לתאוריה.'}</p>${inPlay ? rateHTML() : ''}<button class="btn${inPlay ? ' ghost' : ''}" type="button" data-spread>${ic('share-2')} לשתף עם חברים</button>`);
       supRec().p = Date.now(); save();
       step(`<h2 id="aft-h">שמח לשמוע!</h2><p>${esc(APP_NAME)} חינמית, פתוחה ובלי פרסומות, ותישאר כך. אם בא לך לעזור לשמור עליה כזאת, אפשר להזמין אותי לפלאפל :)</p>
         <a class="btn" href="#support/pass" data-close>${ic('heart')} איך אפשר לעזור</a><button class="btn ghost" type="button" data-spread>${ic('share-2')} לשתף עם חברים</button>`);
@@ -179,31 +211,37 @@ function afterExamAsk() {
 // מבנה: (1) מה קיבלת – מספרים אמיתיים שלך, (2) מי עומד מאחורי זה ולמה חינמי, (3) תפריט עם עוגן (הפיצה למעלה)
 // ובחירה מסומנת מראש לפי הרגע, (4) כפתור אחד דביק בתחתית → חלון תשלום (ביט / העברה), (5) "שילמתי" → תודה, ולא שואלים יותר
 function support(arg) {
-  if (inPlay) return go('#more');
+  if (inPlay && !playOk()) return go('#more');
   const ctx = arg === 'mid' || arg === 'pass' ? arg : '', sup = state.plan?.sup || {};
   const pre = sup.k && MENU.some(x => x.k === sup.k) ? sup.k : ctx === 'mid' ? 'falafel' : ctx === 'pass' ? 'shawarma' : 'falafel';
   const o = jOverview(), answered = Object.keys(state.items || {}).length, days = new Set(Object.keys(state.log || {})).size;
   const facts = [[answered, 'שאלות שענית עליהן'], [o.done, o.done === 1 ? 'תחנה שהשלמת' : 'תחנות שהשלמת'], [days, days === 1 ? 'יום לימוד' : 'ימי לימוד']].filter(f => f[0] > 0);
   const head = ctx === 'pass' ? 'עברת! רוצה להזמין אותי לחגוג?' : ctx === 'mid' ? 'חצי דרך! רוצה להזמין אותי למשהו קטן?' : 'תזמין אותי ל…';
-  const order = ['pizza', 'shawarma', 'falafel', 'roll', 'other'];
+  // בגרסת Play: בלי "סכום חופשי" (רק מוצרים מוגדרים), ומחיר מ-Google בפורמט המקומי
+  const order = playOk() ? ['pizza', 'shawarma', 'falafel', 'roll'] : ['pizza', 'shawarma', 'falafel', 'roll', 'other'];
+  const price = x => (playOk() && playPrice[PLAY_SKU[x.k]]) || `${x.p} ₪`;
   const item = x => `<button class="menu-i${x.k === 'pizza' ? ' star' : ''}${x.k === pre ? ' on' : ''}" type="button" role="radio" aria-checked="${x.k === pre}" data-item="${x.k}">
       ${x.k === pre && ctx ? `<span class="menu-tag">${ctx === 'mid' ? 'מתאים לחצי הדרך' : 'מתאים לחגיגה'}</span>` : ''}
-      <span class="menu-art">${x.svg}</span><span class="menu-tx"><b>${x.t}</b><span class="menu-p">${x.p ? `<bdi>${x.p} ₪</bdi>` : 'סכום חופשי'}</span></span></button>`;
+      <span class="menu-art">${x.svg}</span><span class="menu-tx"><b>${x.t}</b><span class="menu-p">${x.p ? `<bdi>${esc(price(x))}</bdi>` : 'סכום חופשי'}</span></span></button>`;
   const m = view(`<a href="${ctx ? '#home' : '#more'}" class="back">${ic('chevron-right')} ${ctx ? 'לבית' : 'עוד'}</a>
     <h1>${head}</h1>
     ${sup.d ? `<p class="aft-thx">${ic('heart', 'inl')} כבר תמכת – תודה רבה! אפשר כמובן שוב.</p>` : ''}
     ${facts.length ? `<div class="sup-facts">${facts.map(([n, t]) => `<div><b><bdi>${n.toLocaleString('he-IL')}</bdi></b><small>${t}</small></div>`).join('')}</div>` : ''}
     <p class="lede">אני שמואל, בניתי את ${esc(APP_NAME)} לבד, בערבים. היא חינמית, בלי פרסומות ובלי פיצ'רים נעולים, ותישאר כך גם אם לא תשלם כלום. מי שהאפליקציה עזרה לו יכול להזמין אותי למשהו קטן – זה מממן את השרת ואת הזמן לשפר אותה.</p>
     <div class="menu-g" role="radiogroup" aria-label="מה להזמין">${order.map(k => item(MENU.find(x => x.k === k))).join('')}</div>
-    <p class="hint">התשלום ישירות אליי, בביט או בהעברה. לא נשמר אצלי שום פרט שלך.</p>
+    <p class="hint">${playOk() ? 'התשלום דרך Google Play. לא נשמר אצלי שום פרט שלך.' : 'התשלום ישירות אליי, בביט או בהעברה. לא נשמר אצלי שום פרט שלך.'}</p>
     <div class="sup-bar"><button class="plate" id="sup-go" type="button"></button><button class="btn quiet" id="sup-no" type="button">לא עכשיו</button></div>`);
   let cur = pre;
-  const cta = () => { const x = MENU.find(i => i.k === cur); m.querySelector('#sup-go').innerHTML = `${ic('heart')}<span><b>${x.k === 'other' ? 'לתמוך בסכום שמתאים לי' : `להזמין ${x.t}`}</b><small>${x.p ? `<bdi>${x.p} ₪</bdi> · ` : ''}ביט או העברה בנקאית</small></span>${ic('chevron-left')}`; };
+  const cta = () => { const x = MENU.find(i => i.k === cur); m.querySelector('#sup-go').innerHTML = `${ic('heart')}<span><b>${x.k === 'other' ? 'לתמוך בסכום שמתאים לי' : `להזמין ${x.t}`}</b><small>${x.p ? `<bdi>${esc(price(x))}</bdi> · ` : ''}${playOk() ? 'דרך Google Play' : 'ביט או העברה בנקאית'}</small></span>${ic('chevron-left')}`; };
   cta();
   m.querySelectorAll('[data-item]').forEach(b => b.onclick = () => {
     cur = b.dataset.item; m.querySelectorAll('[data-item]').forEach(o => { o.classList.toggle('on', o === b); o.setAttribute('aria-checked', o === b); }); cta(); sfx('tap');
   });
-  m.querySelector('#sup-go').onclick = () => { supRec().k = cur; save(); paySheet(MENU.find(i => i.k === cur)); };
+  m.querySelector('#sup-go').onclick = async () => {
+    supRec().k = cur; save();
+    if (!playOk()) return paySheet(MENU.find(i => i.k === cur));
+    if (await playBuy(cur)) { supRec().d = Date.now(); save(); sfx('pass'); toast('תודה רבה! זה באמת עוזר.', 'ok', 3500); go('#home'); }
+  };
   m.querySelector('#sup-no').onclick = () => { supRec().no = Date.now(); save(); go(ctx ? '#home' : '#more'); };
 }
 // חלון התשלום: ביט קודם (העתקה + פתיחת האפליקציה באנדרואיד), העברה בנקאית מוסתרת, "שילמתי" → תודה
@@ -2527,7 +2565,7 @@ function more() {
       row('#start', 'circle', 'map', 'איך לומדים כאן'),
     ])}
     ${grp('info', 'info', 'שיתוף ומידע', [
-      SUPPORT_LIVE && !inPlay ? row('#support', 'amber', 'heart', 'לתמוך באפליקציה', state.plan?.sup?.d ? 'תודה!' : '') : '',
+      SUPPORT_LIVE && (!inPlay || playOk()) ? row('#support', 'amber', 'heart', 'לתמוך באפליקציה', state.plan?.sup?.d ? 'תודה!' : '') : '',
       act('data-spread', 'circle', 'share-2', 'לשתף עם חברים'),
       row('#settings/data', 'square', 'download', 'נתונים וגיבוי'),
       row('#settings/about', 'circle', 'info', 'על האפליקציה'),
