@@ -123,8 +123,13 @@ function view(html, nav = true, foot = true) {
 // הסבר ארוך: מקופל תחת "איך זה עובד?" כדי שהמסך יישאר נקי
 const how = (html, label = 'איך זה עובד?') => `<details class="how"><summary>${ic('circle-help')}<span>${label}</span>${ic('chevron-left', 'chev')}</summary><div class="how-in">${html}</div></details>`;
 // ---------------------------------------------------------------- אחרי המבחן ותמיכה
-// בקשת התמיכה פעילה רק אחרי אישור יוצרי מודל הקול (רישיון לא-מסחרי). עד אז: אחרי "נהניתי" – הצעה לשתף
-const SUPPORT_LIVE = false;
+// משפך התמיכה. שני רגעים בלבד, כל אחד פעם אחת, תמיד עם "לא עכשיו":
+// 1. חצי מהמסלול (כרטיס בסיכום התחנה, לא חלון קופץ) – הצעה קטנה. 2. אחרי שעבר את המבחן ונהנה – הצעה מלאה.
+// מי שסימן "שילמתי" לא נשאל שוב. בגרסת חנות Google Play (TWA) אין בקשות תשלום בכלל (מדיניות התשלומים של Play)
+const SUPPORT_LIVE = true;
+const inPlay = (() => { try { if (document.referrer.startsWith('android-app://') || /[?&]src=twa\b/.test(location.search)) localStorage.setItem('teoria-twa', '1'); return localStorage.getItem('teoria-twa') === '1'; } catch { return false; } })();
+const canAsk = () => SUPPORT_LIVE && !inPlay && !state.plan?.sup?.d;
+const supRec = () => ((state.plan ||= {}).sup ||= {});
 // מועד המבחן לשירות הרקע (בלי localStorage שם): כך הוא יכול לשאול "איך היה המבחן?" גם כשהאפליקציה סגורה
 // (Periodic Background Sync – כרום/אנדרואיד באפליקציה מותקנת עם התראות מאושרות)
 function syncExamMeta() {
@@ -150,9 +155,10 @@ function afterExamAsk() {
       out(passed ? 'p' : 'f', b.dataset.e);
       if (b.dataset.e === 'n') return step(`<h2 id="aft-h">תודה על הכנות</h2><p>מה היה חסר או מפריע? כל הערה עוזרת לשפר.</p><a class="btn" href="mailto:shmueltzvi76@gmail.com?subject=${encodeURIComponent('משוב על ' + APP_NAME)}">${ic('mail')} לכתוב לי</a>`);
       if (!passed) return step(`<h2 id="aft-h">שמח לשמוע</h2><p>במבחן הבא זה יעבוד. ההתקדמות שלך שמורה, וכדאי להתחיל מהטעויות.</p><a class="btn" href="#lab" data-close>${ic('target')} לתרגל את הטעויות</a>`);
-      if (!SUPPORT_LIVE) return step(`<h2 id="aft-h">שמח לשמוע!</h2><p>הדרך הכי טובה לעזור: לספר לחבר שלומד לתאוריה.</p><button class="btn" type="button" data-spread>${ic('share-2')} לשתף עם חברים</button>`);
+      if (!canAsk()) return step(`<h2 id="aft-h">שמח לשמוע!</h2><p>הדרך הכי טובה לעזור: לספר לחבר שלומד לתאוריה.</p><button class="btn" type="button" data-spread>${ic('share-2')} לשתף עם חברים</button>`);
+      supRec().p = Date.now(); save();
       step(`<h2 id="aft-h">שמח לשמוע!</h2><p>${esc(APP_NAME)} חינמית, פתוחה ובלי פרסומות, ותישאר כך. אם בא לך לעזור לשמור עליה כזאת, אפשר להזמין אותי לפלאפל :)</p>
-        <a class="btn" href="#support" data-close>${ic('heart')} איך אפשר לעזור</a><button class="btn ghost" type="button" data-spread>${ic('share-2')} לשתף עם חברים</button>`);
+        <a class="btn" href="#support/pass" data-close>${ic('heart')} איך אפשר לעזור</a><button class="btn ghost" type="button" data-spread>${ic('share-2')} לשתף עם חברים</button>`);
     });
   };
   step(`<h2 id="aft-h">איך היה המבחן ב-${esc(when)}?</h2>
@@ -169,34 +175,68 @@ function afterExamAsk() {
   d.addEventListener('close', () => { if (!state.plan.out || state.plan.out.d !== date) out('x'); d.remove(); });
   d.showModal(); d.querySelector('[data-r]')?.focus();
 }
-// #support: "תזמין אותי ל…" – כל פריט פותח את פרטי התשלום, בלחיצה מעתיקים
-function support() {
-  const m = view(`<a href="#more" class="back">${ic('chevron-right')} עוד</a>
-    <h1>תזמין אותי ל…</h1>
-    <p class="lede">${esc(APP_NAME)} חינמית, פתוחה ובלי פרסומות, ותישאר כך גם בלי תשלום. מי שהאפליקציה עזרה לו ורוצה לעזור לשמור עליה כזאת, יכול להזמין אותי למשהו קטן.</p>
-    <div class="menu-g">${[...MENU].sort((a, b) => (b.k === 'pizza') - (a.k === 'pizza')).map(x => `<button class="menu-i${x.k === 'pizza' ? ' star' : ''}" type="button" data-item="${x.k}"><span class="menu-art">${x.svg}</span><span class="menu-tx"><b>${x.t}</b><span class="menu-p">${x.p ? `<bdi>${x.p} ₪</bdi>` : 'סכום חופשי'}</span></span></button>`).join('')}</div>
-    <div id="pay" hidden></div>
-    <p class="hint">התשלום הולך ישירות אליי (שמואל צבי, המפתח). אין שום פיצ'ר בתשלום, ושום דבר לא נפתח או ננעל בגללו.</p>`);
-  const pay = m.querySelector('#pay');
+// #support[/mid|/pass]: "תזמין אותי ל…".
+// מבנה: (1) מה קיבלת – מספרים אמיתיים שלך, (2) מי עומד מאחורי זה ולמה חינמי, (3) תפריט עם עוגן (הפיצה למעלה)
+// ובחירה מסומנת מראש לפי הרגע, (4) כפתור אחד דביק בתחתית → חלון תשלום (ביט / העברה), (5) "שילמתי" → תודה, ולא שואלים יותר
+function support(arg) {
+  if (inPlay) return go('#more');
+  const ctx = arg === 'mid' || arg === 'pass' ? arg : '', sup = state.plan?.sup || {};
+  const pre = sup.k && MENU.some(x => x.k === sup.k) ? sup.k : ctx === 'mid' ? 'falafel' : ctx === 'pass' ? 'shawarma' : 'falafel';
+  const o = jOverview(), answered = Object.keys(state.items || {}).length, days = new Set(Object.keys(state.log || {})).size;
+  const facts = [[answered, 'שאלות שענית עליהן'], [o.done, o.done === 1 ? 'תחנה שהשלמת' : 'תחנות שהשלמת'], [days, days === 1 ? 'יום לימוד' : 'ימי לימוד']].filter(f => f[0] > 0);
+  const head = ctx === 'pass' ? 'עברת! רוצה להזמין אותי לחגוג?' : ctx === 'mid' ? 'חצי דרך! רוצה להזמין אותי למשהו קטן?' : 'תזמין אותי ל…';
+  const order = ['pizza', 'shawarma', 'falafel', 'roll', 'other'];
+  const item = x => `<button class="menu-i${x.k === 'pizza' ? ' star' : ''}${x.k === pre ? ' on' : ''}" type="button" role="radio" aria-checked="${x.k === pre}" data-item="${x.k}">
+      ${x.k === pre && ctx ? `<span class="menu-tag">${ctx === 'mid' ? 'מתאים לחצי הדרך' : 'מתאים לחגיגה'}</span>` : ''}
+      <span class="menu-art">${x.svg}</span><span class="menu-tx"><b>${x.t}</b><span class="menu-p">${x.p ? `<bdi>${x.p} ₪</bdi>` : 'סכום חופשי'}</span></span></button>`;
+  const m = view(`<a href="${ctx ? '#home' : '#more'}" class="back">${ic('chevron-right')} ${ctx ? 'לבית' : 'עוד'}</a>
+    <h1>${head}</h1>
+    ${sup.d ? `<p class="aft-thx">${ic('heart', 'inl')} כבר תמכת – תודה רבה! אפשר כמובן שוב.</p>` : ''}
+    ${facts.length ? `<div class="sup-facts">${facts.map(([n, t]) => `<div><b><bdi>${n.toLocaleString('he-IL')}</bdi></b><small>${t}</small></div>`).join('')}</div>` : ''}
+    <p class="lede">אני שמואל, בניתי את ${esc(APP_NAME)} לבד, בערבים. היא חינמית, בלי פרסומות ובלי פיצ'רים נעולים, ותישאר כך גם אם לא תשלם כלום. מי שהאפליקציה עזרה לו יכול להזמין אותי למשהו קטן – זה מממן את השרת ואת הזמן לשפר אותה.</p>
+    <div class="menu-g" role="radiogroup" aria-label="מה להזמין">${order.map(k => item(MENU.find(x => x.k === k))).join('')}</div>
+    <p class="hint">התשלום ישירות אליי, בביט או בהעברה. לא נשמר אצלי שום פרט שלך.</p>
+    <div class="sup-bar"><button class="plate" id="sup-go" type="button"></button><button class="btn quiet" id="sup-no" type="button">לא עכשיו</button></div>`);
+  let cur = pre;
+  const cta = () => { const x = MENU.find(i => i.k === cur); m.querySelector('#sup-go').innerHTML = `${ic('heart')}<span><b>${x.k === 'other' ? 'לתמוך בסכום שמתאים לי' : `להזמין ${x.t}`}</b><small>${x.p ? `<bdi>${x.p} ₪</bdi> · ` : ''}ביט או העברה בנקאית</small></span>${ic('chevron-left')}`; };
+  cta();
   m.querySelectorAll('[data-item]').forEach(b => b.onclick = () => {
-    const x = MENU.find(i => i.k === b.dataset.item);
-    m.querySelectorAll('[data-item]').forEach(o => o.classList.toggle('on', o === b));
-    pay.hidden = false;
-    pay.innerHTML = `<section class="panel pay">
-      <h2>${esc(x.t)}${x.p ? ` · <bdi>${x.p} ₪</bdi>` : ''}</h2><p class="hint">${esc(x.d)}</p>
-      <button class="plate" type="button" data-copy="bit">${ic('smartphone')}<span><b>ביט: <bdi>${BIT_PHONE}</bdi></b><small>לוחצים כדי להעתיק את המספר, ואז מדביקים באפליקציית ביט</small></span>${ic('copy')}</button>
-      <details class="bank"><summary>אין לי ביט: העברה בנקאית</summary>
-        <dl class="bank-d"><dt>בנק</dt><dd>${BANK.bank}</dd><dt>סניף</dt><dd><bdi>${BANK.branch}</bdi></dd><dt>חשבון</dt><dd><bdi>${BANK.account}</bdi></dd><dt>על שם</dt><dd>${BANK.name}</dd><dt>עבור</dt><dd>תמיכה ב"${esc(APP_NAME)}"</dd></dl>
-        <button class="btn ghost" type="button" data-copy="bank">${ic('copy')} העתקת כל הפרטים</button></details>
-      <p class="aft-thx" hidden>תודה רבה! זה באמת עוזר.</p></section>`;
-    pay.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    cur = b.dataset.item; m.querySelectorAll('[data-item]').forEach(o => { o.classList.toggle('on', o === b); o.setAttribute('aria-checked', o === b); }); cta(); sfx('tap');
   });
-  pay.addEventListener('click', async e => {
-    const k = e.target.closest('[data-copy]')?.dataset.copy; if (!k) return;
-    const ok = await copy(k === 'bit' ? bitText() : bankText());
-    toast(ok ? (k === 'bit' ? 'המספר הועתק. פתח את ביט והדבק.' : 'הפרטים הועתקו.') : 'לא הצלחתי להעתיק. אפשר לסמן ולהעתיק ידנית.', ok ? 'info' : 'warn');
-    if (ok) pay.querySelector('.aft-thx').hidden = false;
+  m.querySelector('#sup-go').onclick = () => { supRec().k = cur; save(); paySheet(MENU.find(i => i.k === cur)); };
+  m.querySelector('#sup-no').onclick = () => { supRec().no = Date.now(); save(); go(ctx ? '#home' : '#more'); };
+}
+// חלון התשלום: ביט קודם (העתקה + פתיחת האפליקציה באנדרואיד), העברה בנקאית מוסתרת, "שילמתי" → תודה
+function paySheet(x) {
+  const d = document.createElement('dialog'); d.className = 'sheet'; d.setAttribute('aria-labelledby', 'pay-h'); document.body.appendChild(d);
+  const android = /Android/i.test(navigator.userAgent);
+  d.innerHTML = `<div class="sheet-in pay">
+    <button class="x" type="button" aria-label="סגירה">${ic('x')}</button>
+    <h2 id="pay-h">${esc(x.t)}${x.p ? ` · <bdi>${x.p} ₪</bdi>` : ''}</h2>
+    <ol class="pay-steps"><li>${android ? 'לוחצים – המספר מועתק וביט נפתחת' : 'לוחצים – המספר מועתק'}</li><li>בביט: "העברה", מדביקים את המספר${x.p ? `, ו-<bdi>${x.p} ₪</bdi>` : ''}</li><li>חוזרים לכאן ולוחצים "שילמתי"</li></ol>
+    <button class="plate" type="button" data-copy="bit">${ic('smartphone')}<span><b>ביט: <bdi>${BIT_PHONE}</bdi></b><small>${android ? 'העתקה ופתיחת ביט' : 'העתקת המספר'}</small></span>${ic('copy')}</button>
+    <details class="bank"><summary>אין לי ביט: העברה בנקאית</summary>
+      <dl class="bank-d"><dt>בנק</dt><dd>${BANK.bank}</dd><dt>סניף</dt><dd><bdi>${BANK.branch}</bdi></dd><dt>חשבון</dt><dd><bdi>${BANK.account}</bdi></dd><dt>על שם</dt><dd>${BANK.name}</dd><dt>עבור</dt><dd>תמיכה ב"${esc(APP_NAME)}"</dd></dl>
+      <button class="btn ghost" type="button" data-copy="bank">${ic('copy')} העתקת כל הפרטים</button></details>
+    <button class="btn wide" type="button" id="paid">${ic('check')} שילמתי</button></div>`;
+  d.addEventListener('click', async e => {
+    if (e.target === d || e.target.closest('.x')) return d.close();
+    const k = e.target.closest('[data-copy]')?.dataset.copy;
+    if (k) {
+      const ok = await copy(k === 'bit' ? bitText() : bankText());
+      toast(ok ? (k === 'bit' ? 'המספר הועתק.' : 'הפרטים הועתקו.') : 'לא הצלחתי להעתיק. אפשר לסמן ולהעתיק ידנית.', ok ? 'info' : 'warn');
+      // אנדרואיד: פותחים את אפליקציית ביט (אם אינה מותקנת – Play מציע להתקין)
+      if (ok && k === 'bit' && android) setTimeout(() => { location.href = 'intent://#Intent;package=com.bnhp.payments.paymentsapp;end'; }, 400);
+      return;
+    }
+    if (e.target.closest('#paid')) {
+      supRec().d = Date.now(); save(); sfx('pass');
+      d.querySelector('.sheet-in').innerHTML = `<div class="center">${sg('green', 'heart', 'lg')}<h2 id="pay-h">תודה רבה!</h2><p>זה באמת עוזר להשאיר את האפליקציה חינמית ונקייה. בהצלחה בכביש!</p><button class="btn" type="button" id="pay-ok">סגירה</button></div>`;
+      d.querySelector('#pay-ok').onclick = () => { d.close(); go('#home'); };
+    }
   });
+  d.addEventListener('close', () => d.remove());
+  d.showModal(); d.querySelector('[data-copy="bit"]').focus();
 }
 // הגדרות מהירות: גלגל השיניים בתפריט התחתון, בכל דף. רק מה שמשנים הרבה; כל השאר ב"כל ההגדרות"
 const QS_RATES = [0.85, 1, 1.15, 1.3];
@@ -1934,16 +1974,21 @@ function stationSummary(n, fresh, played) {
   const row = ([k, p, t], bad) => `<a class="rowi" href="#concept/${k}">${topicSg(C[k].topic)}<span class="t"><b>${esc(C[k].title)}</b><small>${pct(p)} נכון בניסיון הראשון · ${t} שאלות</small><span class="meter ${bad ? 'red' : 'green'}"><i style="width:${pct(bad ? 1 - p : p)}"></i></span></span>${ic('chevron-left', 'chev')}</a>`;
   if (fresh && s.done) sfx('pass');
   const weekEnd = !j.fast && s.done && (n % 6 === 0 || n === j.S);
+  // חצי מהמסלול: פעם אחת בלבד, כרטיס רגוע בסיכום (לא חלון קופץ)
+  const midAsk = fresh && s.done && n === Math.ceil(j.S / 2) && canAsk() && !state.plan?.sup?.m && !state.plan?.sup?.no;
+  if (midAsk) { supRec().m = Date.now(); save(); }
   view(`<a href="#map" class="back">${ic('chevron-right')} המסלול</a>
     <div class="center">${sg(s.done ? 'green' : 'amber', s.done ? 'trophy' : 'clock', 'lg')}<h1>${s.done ? `תחנה ${n} הושלמה` : `תחנה ${n} עוד לא הושלמה`}</h1><p class="lede" style="margin-inline:auto">${esc(st.title)}</p>${sayBtn('הקראת הסיכום', { target: 'main .center h1, main .center .lede, main .stat3, main h2, main .rows .t, main .jr-soft' })}</div>
     <section class="panel"><div class="stat3"><div><b>${pct(s.firstTry)}</b><small>נכון בניסיון הראשון</small></div><div><b>${Math.max(0, s.fixedMain)}</b><small>טעויות שתוקנו</small></div><div><b class="${s.wrong ? 'badt' : ''}">${s.wrong}</b><small>עוד לתקן בתחנה</small></div></div></section>
     ${good.length ? `<h2>מה אתה כבר יודע</h2><div class="rows">${good.map(r => row(r, false)).join('')}</div>` : ''}
     ${weak.length ? `<h2>מה עוד חלש</h2><p class="hint">השאלות האלה יחזרו בחזרות לפי הזמן שנקבע להן בזיכרון (בחימום של תחנה או בתרגול החופשי), לא מיד.</p><div class="rows">${weak.map(r => row(r, true)).join('')}</div>` : ''}
+    ${midAsk ? `<section class="panel sup-mid">${sg('amber', 'heart')}<div><b>עברת חצי מהמסלול!</b><p>${esc(APP_NAME)} חינמית ובלי פרסומות. אם היא עוזרת לך, אפשר להזמין אותי לחצי פלאפל.</p><div class="duo"><a class="btn sm" href="#support/mid">${ic('heart')} להזמין</a><button class="btn sm quiet" type="button" id="mid-no">לא עכשיו</button></div></div></section>` : ''}
     ${weekEnd ? `<a class="panel tint-amber jr-soft" href="#exammap/w${st.week}">${sg('amber', 'list-checks')}<span><b>סיימת את שבוע ${st.week}</b><br><small>עכשיו: בוחן שבוע ${st.week} קצר, שאלות מתחנות השבוע בתנאי מבחן.</small></span></a>` : ''}
     ${!s.done ? `<a class="plate" href="${stHref(n)}">${ic('play')}<span><b>להשלים את התחנה</b><small>${s.wrong ? `סבב תיקון: ${plural(s.wrong, 'שאלה אחת', 'שאלות')}` : `נענו ${s.answered}/${s.total}`}</small></span>${ic('chevron-left')}</a>`
       : nx ? `<a class="plate" href="${stHref(n + 1)}">${ic('milestone')}<span><b>התחנה הבאה: ${esc(nx.title)}</b><small>תחנה ${n + 1} מתוך ${j.S}</small></span>${ic('chevron-left')}</a>`
       : `<a class="plate green" href="#exammap">${ic('flag')}<span><b>למבחנים</b><small>סיימת את כל התחנות</small></span>${ic('chevron-left')}</a>`}
     <div class="duo"><a class="btn ghost" href="#map">${ic('map')} המסלול</a><a class="btn ghost" href="#home">${ic('house')} לבית</a></div>`);
+  app.querySelector('#mid-no')?.addEventListener('click', e => { supRec().no = Date.now(); save(); e.target.closest('.sup-mid').remove(); });
 }
 
 function rulesIntro(n, rs, items, key) {
@@ -2482,7 +2527,7 @@ function more() {
       row('#start', 'circle', 'map', 'איך לומדים כאן'),
     ])}
     ${grp('info', 'info', 'שיתוף ומידע', [
-      SUPPORT_LIVE ? row('#support', 'amber', 'heart', 'לתמוך באפליקציה') : '',
+      SUPPORT_LIVE && !inPlay ? row('#support', 'amber', 'heart', 'לתמוך באפליקציה', state.plan?.sup?.d ? 'תודה!' : '') : '',
       act('data-spread', 'circle', 'share-2', 'לשתף עם חברים'),
       row('#settings/data', 'square', 'download', 'נתונים וגיבוי'),
       row('#settings/about', 'circle', 'info', 'על האפליקציה'),

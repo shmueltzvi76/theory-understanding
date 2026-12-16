@@ -1747,3 +1747,22 @@ dialog.sheet[open] .qs-in.still { animation: none; }
 .aft-opts { display: grid; gap: 10px; margin-top: 8px; }
 @media (min-width: 640px) { .menu-g { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .menu-tx { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+/* חלון פתוח (הגדרות מהירות, אחרי המבחן, סרטון): הדף שמתחת לא גולל בהחלקה */
+html:has(dialog[open]), html:has(dialog[open]) body { overflow: hidden; }
+dialog.sheet, dialog.vmodal, .sheet-in { overscroll-behavior: contain; }
+/* משפך התמיכה */
+.sup-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; margin: 10px 0 6px; }
+.sup-facts div { background: var(--surface); border-radius: 14px; padding: 10px 8px; text-align: center; box-shadow: var(--sh-1); }
+.sup-facts b { display: block; font: 400 1.5rem var(--display); color: var(--blue); }
+.sup-facts small { color: var(--mute); font-size: .8rem; }
+.menu-i { position: relative; }
+.menu-tag { position: absolute; top: -10px; inset-inline-start: 12px; background: var(--amber); color: #2a1a00; font-size: .72rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; }
+.menu-i.on { border-color: var(--amber); box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 30%, transparent), var(--sh-1); }
+.sup-bar { position: sticky; bottom: calc(var(--tabs-h, 64px) + 8px); display: grid; gap: 4px; padding: 10px 0 4px; background: linear-gradient(to top, var(--bg) 75%, transparent); z-index: 2; }
+.sup-bar .plate { margin: 0; }
+.pay-steps { margin: 4px 0 14px; padding-inline-start: 1.2em; color: var(--ink2); line-height: 1.7; }
+.pay #paid { margin-top: 14px; }
+.sup-mid { display: flex; gap: 12px; align-items: flex-start; border: 2px solid color-mix(in srgb, var(--amber) 45%, transparent); }
+.sup-mid p { margin: 4px 0 8px; color: var(--ink2); }
+.sup-mid .duo { margin: 0; }
+@media (min-width: 1024px) { .sup-bar { bottom: 8px; } }
