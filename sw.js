@@ -1,12 +1,15 @@
 // Service worker
 // מעטפת: network-first עם timeout (העדכני כשיש רשת, מהמטמון כשאין או כשהרשת תקועה).
 // תמונות ופונטים: cache-first. תזכורת לימוד יומית: periodicsync. לחיצה על התראה: פותחת את האפליקציה.
-const V = 'teoria-v31';
+const V = 'teoria-v32';
 // תמונות שהורדו לשימוש בלי רשת ופונטים: שם קבוע – לא נמחקים בכל עדכון גרסה
 const IMG = 'teoria-img';
 // הקלטות הקול הטבעי: שם קבוע, cache-first (קובץ לפי hash של הטקסט – לא משתנה)
 const VOICE = 'teoria-voice-v3'; // voice/v3/<קול>/ – מטמון של גרסה קודמת נמחק ב-activate
 const KEEP = [V, IMG, VOICE, 'teoria-meta'];
+// קטעים שהוקלטו מחדש באותו שם (תיקון הגיית שמות אותיות, 12/2026): נמחקים מהמטמון ונטענים בלי מטמון HTTP
+const STALE = new Set('205js03b9eo uc2euqrk7r 2b6t2mq1kzp 1ra04zad8db 2d1inb7k17m 1im8dacqcm9 fi9tiy3l39 1y9dy2eackf t44pinuvyn 1xt9a44pdlx 1zphugaep0s cslp3ab2i7 23tdpiuei60 24j9t7lr50r 18pymhlp26x ey3crwijzv 178bkdg4e5j 1df0mvdtf9z 2c9t3ifl2i 13qpcit637 2fihyvbfoe3 44ztv2yfzh xz9jt1oe7y 188w01pf724 26x8l4xd365 1dj7zc5o76w 1sn9ijc5fl3 1clhujh3zp7 4pdomo434p 18ew33owaa7 u9qdum9akm 3bdf8c8qss bji3b5xl89 1l99xqsp6dp 1pznzlttp28 5cmv6n3kx7 2gbmxd79hdw g9khcyjd9s 22ampr46vt1 20vsieyr335 1xnf3tea0i7 4t7dbmire wghab500fs 1xt7a0hfm2g 2eio4azwul6 ta7p0d06jv 2aiymuqgjfu 14dwsduzx4h 231w7z0rify 735x4w45yb 8gvb4uvmwq 1a5wtgdnb7h 20vkp40v1nq 1nwyybaalu8 y70nmonrva 26nl5mulf22 1qm32p04ebu 19w6e478buf 2gln9sxnhyz 1t5hny7l6qt 10cngz58zeg 1mmrzxqhl2o vmu5c2crae 15khd0i5yxz u969g8q3kx 25g9n7fe8ox ss3pbjf3h7 1dfpheh0f4o i8nutsx8hw rsak2uytl7 1xpwnboavnt 16yb79gk6y2 ue6uatvd99 sample-1 sample-2'.split(' '));
+const staleName = u => STALE.has((u.match(/\/([a-z0-9-]+)\.opus$/) || [])[1]);
 // עוקף את מטמון ה-HTTP של הדפדפן (data עם max-age): גרסה חדשה לא תשמור questions.json ישן
 const fresh = u => new Request(u, { cache: 'reload' });
 // מעטפת קריטית בלבד: ההתקנה מהירה גם בגלישה סלולרית
@@ -27,7 +30,10 @@ self.addEventListener('activate', e => {
   const migrate = async ks => { const old = ks.filter(k => /^teoria-v\d+-img$/.test(k)); if (!old.length) return; const dst = await caches.open(IMG);
     for (const k of old) { const src = await caches.open(k); for (const req of await src.keys()) if (!(await dst.match(req))) { const r = await src.match(req); if (r) await dst.put(req, r); } } };
   e.waitUntil(caches.keys().then(async ks => { await migrate(ks).catch(() => {}); return Promise.all(ks.filter(k => !KEEP.includes(k)).map(k => caches.delete(k))); }).then(() => self.clients.claim())
-    .then(() => caches.open(V)).then(async c => { for (const f of LOGIC) if (!(await c.match(f))) await c.add(fresh(f)).catch(() => {}); }));
+    .then(() => caches.open(V)).then(async c => { for (const f of LOGIC) if (!(await c.match(f))) await c.add(fresh(f)).catch(() => {}); })
+    .then(async () => { const m = await caches.open('teoria-meta'); if (await m.match('/__purge-letters')) return; // פעם אחת בלבד
+      const c = await caches.open(VOICE); for (const r of await c.keys()) if (staleName(new URL(r.url).pathname)) await c.delete(r);
+      await m.put('/__purge-letters', new Response('1')); }).catch(() => {}));
 });
 
 // הורדת כל תמונות השאלות לשימוש בלי רשת – רק לפי בקשת המשתמש (כ-4.5MB)
@@ -74,7 +80,7 @@ self.addEventListener('fetch', e => {
       return;
     }
     if (u.pathname.endsWith('.opus')) {
-      e.respondWith(caches.match(key).then(hit => hit || caches.open(VOICE).then(c => fetch(key).then(r => { if (r.status === 200) c.put(key, r.clone()).catch(() => {}); return r; }))));
+      e.respondWith(caches.match(key).then(hit => hit || caches.open(VOICE).then(c => fetch(key, { cache: staleName(u.pathname) ? 'reload' : 'default' }).then(r => { if (r.status === 200) c.put(key, r.clone()).catch(() => {}); return r; }))));
       return;
     }
   }
