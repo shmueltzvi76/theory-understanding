@@ -223,7 +223,7 @@ const F = { rate: v => `×${(+v).toFixed(2).replace(/0$/, '')}`, pitch: v => (+v
 const REC_SAMPLE = ['מהי המהירות המרבית המותרת לרכב משא שמשקלו הכולל המותר מעל 12,000 ק"ג בדרך שאינה עירונית?'];
 // forceRec: הדוגמה מנגנת את הקול המוכן גם כשנבחר "קול המכשיר"
 async function dropOtherVoices(keep) {
-  try { const c = await caches.open('teoria-voice-v3'); for (const r of await c.keys()) { const m = new URL(r.url).pathname.match(/\/voice\/v3\/([a-z]+)\//); if (m && m[1] !== keep && !/sample-\d\.opus$/.test(r.url)) await c.delete(r); } } catch {}
+  try { const c = await caches.open('teoria-voice-v4'); for (const r of await c.keys()) { const m = new URL(r.url).pathname.match(/\/voice\/v4\/([a-z]+)\//); if (m && m[1] !== keep && !/sample-\d\.opus$/.test(r.url)) await c.delete(r); } } catch {}
 }
 export async function speakRecSample() {
   await loadRec();

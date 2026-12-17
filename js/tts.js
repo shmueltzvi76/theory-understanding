@@ -87,7 +87,7 @@ export const REC_VOICES = [
   { id: 'daniel', name: 'דניאל', g: 'm', ready: false },
   { id: 'ori', name: 'אורי', g: 'm', ready: false },
 ];
-export const REC_ROOT = 'voice/v3/';
+export const REC_ROOT = 'voice/v4/';
 export const recVoice = () => { const v = REC_VOICES.find(x => x.id === state.settings.ttsRecVoice && x.ready); return (v || REC_VOICES.find(x => x.ready)).id; };
 export const recBase = () => REC_ROOT + recVoice() + '/';
 let recSet = null, recLoading = null, recFor = '';
