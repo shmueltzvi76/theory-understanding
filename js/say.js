@@ -244,7 +244,7 @@ async function cacheVoice(host) {
   if (!reg?.active) { say('אי אפשר לשמור בדפדפן הזה כרגע. נסה שוב בעוד רגע, או מהאפליקציה המותקנת.'); return free(); }
   const set = await loadRec();
   if (!set?.size) { say('אי אפשר לשמור כרגע. נסה שוב כשיש רשת.'); return free(); }
-  const base = recBase(), urls = [base + 'index.json', ...[...set].map(h => base + h + '.opus')], total = urls.length - 1;
+  const base = recBase(), urls = [base + 'index.json', ...[...set.values()].map(h => base + h + '.opus')], total = urls.length - 1;
   let quiet = null;
   const stall = () => { clearTimeout(quiet); quiet = setTimeout(() => { navigator.serviceWorker.removeEventListener('message', onMsg); say('השמירה נעצרה באמצע. אפשר ללחוץ שוב – מה שכבר נשמר לא יורד שוב.'); free(); }, 60000); };
   const onMsg = e => {

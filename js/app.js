@@ -2371,7 +2371,7 @@ function settings(arg) {
     <section class="panel"><p class="hint">שאלות, תשובות ותמונות: <a href="https://data.gov.il/dataset/tqhe" target="_blank" rel="noopener">מאגר השאלות הרשמי של משרד התחבורה</a>, data.gov.il, ברישיון CC BY. הנוסח ומספרי השאלות לא שונו. שאלון A3: data.gov.il.</p>
       <p class="hint">עקרונות-העל מבוססים על "חוברת חינוך תעבורתי" של משרד התחבורה והרלב"ד. עובדות רגולטוריות נבדקו מול gov.il ב-26.11.2026. ההסברים, האבחונים וההמחשות הם של האפליקציה, אינם רשמיים ואינם תחליף לתקנות התעבורה. במקרה של סתירה, המאגר הרשמי קובע.</p>
       <p class="hint">גופנים: Secular One ו-Assistant (SIL OFL). אייקונים: Lucide (ISC).</p>
-      <p class="hint">הקול הטבעי: BlueTTS של מקס מליחוב (רישיון MIT). תודה גם לצוות Phonikud – יעקב קולני, מקס מליחוב ומוריס אלפר – על הכלים להגייה עברית.</p></section>`)}`);
+      <p class="hint">הקול הטבעי: BlueTTS של מקס מליחוב (רישיון MIT). קולות הדוברים מבוססים על מאגר ההקלטות LibriTTS-R, ברישיון <a href="https://creativecommons.org/licenses/by/4.0/deed.he" target="_blank" rel="noopener noreferrer" dir="ltr">CC BY 4.0</a>. תודה גם לצוות Phonikud – יעקב קולני, מקס מליחוב ומוריס אלפר – על הכלים להגייה עברית.</p></section>`)}`);
   // אילו קבוצות פתוחות: נשמר לאורך הביקור (המסך מצויר מחדש אחרי חלק מהפעולות)
   m.querySelectorAll('details.set-sec').forEach(d => d.addEventListener('toggle', () => { d.open ? setOpen.add(d.dataset.sec) : setOpen.delete(d.dataset.sec); }));
   const bind = (id, fn) => m.querySelector('#' + id)?.addEventListener('change', e => { fn(e.target.checked); save(); });

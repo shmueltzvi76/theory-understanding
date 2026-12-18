@@ -103,7 +103,8 @@ export function loadRec() {
   if (recLoading) return recLoading;
   const base = recBase();
   recLoading = fetch(base + 'index.json').then(r => { if (!r.ok) throw new Error('index ' + r.status); return r.json(); })
-    .then(a => { if (!Array.isArray(a)) throw new Error('index'); recSet = new Set(a.filter(x => typeof x === 'string')); return recSet; })
+    // רשומה: "hash" או "hash-R" (R = גרסת הקלטה מחדש, כדי שקטע מתוקן יקבל שם קובץ חדש ולא ייתקע במטמון)
+    .then(a => { if (!Array.isArray(a)) throw new Error('index'); recSet = new Map(a.filter(x => typeof x === 'string' && /^[a-z0-9]{1,12}(-\d{1,3})?$/.test(x)).map(x => [x.split('-')[0], x])); return recSet; })
     .catch(() => { recFailAt = Date.now(); return null; })
     .finally(() => { recLoading = null; });
   return recLoading;
@@ -122,7 +123,7 @@ export function playVoiceSample(id, n = 1) {
 export function clipsFor(chunk) {
   if (!recSet || recFor !== recVoice()) return null;
   const ks = voiceKeys(chunk);
-  return ks.length && ks.every(k => recSet.has(k)) ? ks : null;
+  return ks.length && ks.every(k => recSet.has(k)) ? ks.map(k => recSet.get(k)) : null;
 }
 let audioEl = null;
 const stopAudio = () => { if (audioEl) { try { audioEl.onended = audioEl.onerror = null; audioEl.pause(); audioEl.removeAttribute('src'); audioEl.load(); } catch {} } };
