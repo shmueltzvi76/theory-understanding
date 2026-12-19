@@ -11,7 +11,7 @@ import { MANEUVERS, maneuversFor, renderManeuver } from './parking.js';
 import { SCENARIOS, runScenario } from './hazard.js';
 import { ttsSupported, hasHebrewVoice, speak, stop as stopSpeech, ttsOpts, recOn } from './tts.js';
 import { sayBtn, tuneBtn, autoSay, mountTtsSettings, speakRecSample } from './say.js';
-import { MENU, BIT_PHONE, BANK, APP_NAME, bitText, bankText, copy } from './support.js';
+import { MENU, BIT_PHONE, PAYBOX_LINK, BANK, APP_NAME, bitText, bankText, copy } from './support.js';
 import { exportBackup, readBackup } from './backup.js';
 import { roadtestFor } from './roadtest.js';
 import { sectionsFor, walkSVG, variantOf, airDefault } from './pretrip.js';
@@ -288,8 +288,10 @@ function paySheet(x) {
     if (k) {
       const ok = await copy(PAY_APPS[k] ? bitText() : k === 'bank' ? bankText() : VAL[k]);
       toast(ok ? (PAY_APPS[k] ? 'המספר הועתק.' : k === 'bank' ? 'כל הפרטים הועתקו.' : 'הועתק.') : 'לא הצלחתי להעתיק. אפשר לסמן ולהעתיק ידנית.', ok ? 'info' : 'warn');
-      // אנדרואיד: פותחים את האפליקציה (אם אינה מותקנת – Play מציע להתקין)
-      if (ok && PAY_APPS[k] && android) setTimeout(() => { location.href = `intent://#Intent;package=${PAY_APPS[k]};end`; }, 400);
+      // פייבוקס עם קישור תשלום אישי (קבוצה): נפתח ישר על המסך עם הנמען
+      if (k === 'pbx' && PAYBOX_LINK) { setTimeout(() => { location.href = PAYBOX_LINK; }, 300); return; }
+      // אנדרואיד: מפעילים את האפליקציה עצמה (MAIN/LAUNCHER). בלי action, כרום מעביר לחנות גם כשהאפליקציה מותקנת
+      if (ok && PAY_APPS[k] && android) setTimeout(() => { location.href = `intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=${PAY_APPS[k]};end`; }, 400);
       return;
     }
     if (e.target.closest('#paid')) {
@@ -2572,6 +2574,8 @@ function more() {
       row('#learn', 'circle', 'lightbulb', 'כל הכללים, בהסבר פשוט', got(lN, fc.length)),
       row('#lab', 'amber', 'microscope', 'הטעויות שלי', bad || ''),
       row('#numbers', 'square', 'hash', 'מספרים שחשוב לזכור', got(numN, numP.length)),
+      // חומר הלימוד הרשמי: קישור בלבד (הטקסט מוגן בזכויות המדינה – ממתינים לאישור הרלב"ד להטמעה)
+      `<a class="rowi" href="https://www.gov.il/he/pages/driving_textbook" target="_blank" rel="noopener noreferrer">${sg('green', 'book-open')}<span class="t"><b>ספר הלימוד הרשמי (הרלב"ד)</b><small>"נוהגים אחרת נוהגים נכון" · נפתח באתר gov.il</small></span>${ic('external-link', 'chev')}</a>`,
     ], due || '')}
     ${grp('deep', 'sparkles', 'להבין לעומק', [
       row('#enrich', 'circle', 'sparkles', 'העשרה: להבין יותר', got(enN, en.length)),
@@ -2594,11 +2598,11 @@ function more() {
       row('#start', 'circle', 'map', 'איך לומדים כאן'),
     ])}
     ${grp('info', 'info', 'שיתוף ומידע', [
-      SUPPORT_LIVE && (!inPlay || playOk()) ? row('#support', 'amber', 'heart', 'לתמוך באפליקציה', state.plan?.sup?.d ? 'תודה!' : '') : '',
       act('data-spread', 'circle', 'share-2', 'לשתף עם חברים'),
       row('#settings/data', 'square', 'download', 'נתונים וגיבוי'),
       row('#settings/about', 'circle', 'info', 'על האפליקציה'),
     ])}
+    ${SUPPORT_LIVE && (!inPlay || playOk()) ? `<a class="mo-sup" href="#support"><span class="mo-sup-i">${ic('heart')}</span><span><b>בא לך לפנק את צוות הפיתוח?</b><small>${state.plan?.sup?.d ? 'כבר פינקת – תודה מכל הלב!' : 'האפליקציה חינמית ובלי פרסומות – פינוק קטן שומר עליה כזאת'}</small></span>${ic('chevron-left')}</a>` : ''}
     <p class="hint mo-set">${ic('settings', 'inl')} ההגדרות: בכפתור "הגדרות" בתפריט, בכל דף.</p>`);
   m.querySelectorAll('details.mo-sec').forEach(d => d.addEventListener('toggle', () => { d.open ? moreOpen.add(d.dataset.mo) : moreOpen.delete(d.dataset.mo); }));
 }

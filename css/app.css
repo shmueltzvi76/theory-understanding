@@ -1894,3 +1894,11 @@ dialog.sheet, dialog.vmodal, .sheet-in { overscroll-behavior: contain; }
   radial-gradient(circle, #0A58B5 2.5px, transparent 3.5px) 70% 30% / 40px 50px, radial-gradient(circle, #1FA67A 3px, transparent 4px) 90% 80% / 58px 36px; opacity: .55; }
 @keyframes spaPop { from { transform: scale(.9); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .spa-yay { animation: none; } }
+/* "עוד": כפתור הפינוק לבד בתחתית */
+.mo-sup { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; margin-top: 14px; padding: 14px 16px; border-radius: 20px;
+  background: #E8452C; color: #fff; text-decoration: none; box-shadow: 0 10px 22px -12px #E8452Caa; }
+.mo-sup-i { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: #FFD23F; color: #7A2A00; }
+.mo-sup b { display: block; font: 400 18px/1.2 var(--display); }
+.mo-sup small { display: block; opacity: .92; font-size: 13.5px; line-height: 1.35; }
+.mo-sup > .ic:last-child { width: 20px; height: 20px; }
+.mo-sup:focus-visible { outline: 3px solid #0A58B5; outline-offset: 3px; }

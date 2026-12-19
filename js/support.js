@@ -3,6 +3,8 @@
 
 export const APP_NAME = 'תאוריה בהבנה';
 export const BIT_PHONE = '053-9311073';
+// קישור תשלום של פייבוקס (קבוצת איסוף) – פותח את האפליקציה ישר על התשלום. ריק = מעתיקים מספר ופותחים את האפליקציה
+export const PAYBOX_LINK = '';
 export const BANK = { bank: 'בנק הפועלים (12)', branch: '723', account: '14632', name: 'שמואל צבי', why: 'תאוריה בהבנה' };
 
 const IMG = k => `<img src="img/support/${k}.webp" alt="" width="360" height="360" decoding="async">`;
