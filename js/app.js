@@ -229,7 +229,7 @@ function support(arg) {
     <div class="spa-story">
       <p>מאחורי כל שאלה כאן יש לילות בלי שינה, שרת שעולה כסף כל חודש, ואינסוף שעות של תיקונים – כדי שתבין את החוקים, ולא רק תשנן אותם.</p>
       <p>בניתי את האפליקציה חינמית, בלי פרסומות ובלי פיצ'רים נעולים, כי אני מאמין שכל אחד ראוי ללמוד לנהוג בבטחה – גם מי שאין לו כסף לקורס.</p>
-      <p>אם עזרתי לך – זה הרגע לפנק. ואם לא – היא נשארת חינמית. מבטיח.</p>
+      <p>אם עזרתי לך – זה הרגע לפנק (בכל מקרה היא נשארת חינמית).</p>
     </div>
     <div class="spa-list" role="radiogroup" aria-label="במה לפנק">${items.map(x => `<button class="spa-it${x.k === pre ? ' on' : ''}" type="button" role="radio" aria-checked="${x.k === pre}" data-item="${x.k}">
       <span class="spa-img">${x.svg}</span><span class="spa-tx"><q>${esc(x.q)}</q><span class="spa-p">${x.p ? `<bdi>${esc(price(x))}</bdi>` : 'סכום אחר'}</span></span></button>`).join('')}</div>
