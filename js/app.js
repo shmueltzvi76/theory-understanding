@@ -132,7 +132,7 @@ const how = (html, label = 'איך זה עובד?') => `<details class="how"><su
 const SUPPORT_LIVE = true;
 const inPlay = (() => { try { if (document.referrer.startsWith('android-app://') || /[?&]src=twa\b/.test(location.search)) localStorage.setItem('teoria-twa', '1'); return localStorage.getItem('teoria-twa') === '1'; } catch { return false; } })();
 const PLAY_PKG = 'app.vercel.theory_understanding'; // לעדכן לשם החבילה האמיתי כשבונים את ה-TWA
-const PLAY_SKU = { roll: 'tip_roll', falafel: 'tip_falafel', shawarma: 'tip_shawarma', pizza: 'tip_pizza' };
+const PLAY_SKU = { roll: 'tip_roll', coffee: 'tip_coffee', ice: 'tip_ice', falafel: 'tip_falafel', shawarma: 'tip_shawarma', pizza: 'tip_pizza' };
 let playSvc = null;
 const playPrice = {};
 async function initPlay() {
@@ -207,48 +207,38 @@ function afterExamAsk() {
   d.addEventListener('close', () => { if (!state.plan.out || state.plan.out.d !== date) out('x'); d.remove(); });
   d.showModal(); d.querySelector('[data-r]')?.focus();
 }
-// #support[/mid|/pass]: "תזמין אותי ל…".
-// מבנה: (1) מה קיבלת – מספרים אמיתיים שלך, (2) מי עומד מאחורי זה ולמה חינמי, (3) תפריט עם עוגן (הפיצה למעלה)
-// ובחירה מסומנת מראש לפי הרגע, (4) כפתור אחד דביק בתחתית → חלון תשלום (ביט / העברה), (5) "שילמתי" → תודה, ולא שואלים יותר
+// #support[/mid|/pass]: "בא לך לפנק את צוות הפיתוח?"
+// מבנה: (1) כותרת חגיגית + פס "כמה מהדרך עברת", (2) הסיפור – למה חינמי ומה זה עולה, (3) רשימת פינוקים במילים של המשתמש
+// (מהזול ליקר, בחירה מסומנת מראש), (4) "בע"ה אפנק בהמשך" + כפתור דביק → חלון תשלום (ביט / פייבוקס / העברה), (5) "שילמתי" → תודה
 function support(arg) {
   if (inPlay && !playOk()) return go('#more');
   const ctx = arg === 'mid' || arg === 'pass' ? arg : '', sup = state.plan?.sup || {};
-  const pre = sup.k && MENU.some(x => x.k === sup.k) ? sup.k : ctx === 'mid' ? 'falafel' : ctx === 'pass' ? 'shawarma' : 'falafel';
-  const o = jOverview(), answered = Object.keys(state.items || {}).length, days = new Set(Object.keys(state.log || {})).size;
-  const facts = [[answered, 'שאלות שענית עליהן'], [o.done, o.done === 1 ? 'תחנה שהשלמת' : 'תחנות שהשלמת'], [days, days === 1 ? 'יום לימוד' : 'ימי לימוד']].filter(f => f[0] > 0);
-  const head = ctx === 'pass' ? 'עברת! עכשיו אפשר לחגוג.' : ctx === 'mid' ? 'חצי דרך. הגיע הזמן להפסקת אוכל.' : 'השף מקבל טיפים';
-  const sub = ctx === 'pass' ? 'הרישיון אצלך. נשאר רק לסגור חשבון – והוא יוצא, איך לומר, זול במיוחד:' : ctx === 'mid' ? 'עשית חצי מסלול. זה החשבון עד עכשיו:' : 'זה מה שקיבלת עד עכשיו, וזה מה שזה עלה לך:';
-  // בגרסת Play: בלי "סכום חופשי" (רק מוצרים מוגדרים), ומחיר מ-Google בפורמט המקומי
-  const order = playOk() ? ['roll', 'falafel', 'shawarma', 'pizza'] : ['roll', 'falafel', 'shawarma', 'pizza', 'other'];
+  const pre = sup.k && MENU.some(x => x.k === sup.k) ? sup.k : ctx === 'pass' ? 'shawarma' : 'falafel';
+  // פס התקדמות בכותרת: באמצע המסלול / אחרי מעבר
+  const trip = ctx === 'mid' ? ['עברת חצי דרך', 50] : ctx === 'pass' ? ['עברת את המבחן', 100] : null;
+  // בגרסת Play: בלי "סכום אחר" (רק מוצרים מוגדרים), ומחיר מ-Google בפורמט המקומי
+  const items = MENU.filter(x => !playOk() || PLAY_SKU[x.k]);
   const price = x => (playOk() && playPrice[PLAY_SKU[x.k]]) || `${x.p} ₪`;
-  const no = Math.max(1, answered) % 10000;
-  // קבלה: מה קיבלת בחינם (מספרים אמיתיים), סה"כ 0 ₪, חתום ע"י המפתח
-  const rows = [...facts.map(([n, t]) => [`${n.toLocaleString('he-IL')} ${t}`, 'חינם']), ['פרסומות', '0'], ["פיצ'רים נעולים", '0']];
-  const m = view(`<a href="${ctx ? '#home' : '#more'}" class="back">${ic('chevron-right')} ${ctx ? 'לבית' : 'עוד'}</a>
-    <h1 class="sup-h">${head}</h1>
-    ${sup.d ? `<p class="aft-thx">${ic('heart', 'inl')} כבר השארת טיפ – תודה! השף עדיין מרגש מזה.</p>` : ''}
-    <p class="sup-sub">${sub}</p>
-    <figure class="rcpt" aria-label="קבלה">
-      <header><b>${esc(APP_NAME)}</b><small>הזמנה <bdi>#${no}</bdi> · שולחן: הספה שלך</small></header>
-      <ul>${rows.map(([a, b]) => `<li><span>${esc(a)}</span><i></i><bdi>${b}</bdi></li>`).join('')}</ul>
-      <p class="rcpt-tot"><span>סה״כ לתשלום</span><bdi>0 ₪</bdi></p>
-      <footer><span class="rcpt-stamp">חינם<br><small>תמיד</small></span><small>השף: <b>שמואל צבי</b><br>בונה את האפליקציה לבד, בערבים (ובעיקר בלילות). היא תישאר חינמית גם אם תסגור את הדף הזה עכשיו.</small></footer>
-    </figure>
-    <h2 class="sup-tip">רוצה להשאיר טיפ לשף?</h2>
-    <p class="sup-why">טיפ קטן מממן את השרת, את הקול המוקלט, ואת הלילות של השיפורים.</p>
-    <div class="tipst" aria-live="polite"><div class="tipst-art"></div><div class="tipst-tx"><b></b><span class="tipst-p"></span><small></small></div></div>
-    <div class="plates" role="radiogroup" aria-label="מה להזמין">${order.map(k => { const x = MENU.find(i => i.k === k); return `<button class="pl${k === pre ? ' on' : ''}" type="button" role="radio" aria-checked="${k === pre}" aria-label="${esc(x.t)}" data-item="${k}"><span>${x.svg}</span><small>${x.p ? `<bdi>${esc(price(x))}</bdi>` : 'כל סכום'}</small></button>`; }).join('')}</div>
-    <p class="hint">${playOk() ? 'התשלום דרך Google Play. לא נשמר אצלי שום פרט שלך.' : 'התשלום ישירות אליי, בביט או בהעברה. לא נשמר אצלי שום פרט שלך.'}</p>
-    <div class="sup-bar"><button class="plate" id="sup-go" type="button"></button><button class="btn quiet" id="sup-no" type="button">אולי בפעם הבאה</button></div>`);
-  let cur = pre;
+  const m = view(`<div class="spa">
+    <a href="${ctx ? '#home' : '#more'}" class="back spa-back">${ic('chevron-right')} ${ctx ? 'לבית' : 'עוד'}</a>
+    <header class="spa-top">
+      ${trip ? `<div class="spa-trip"><span>${trip[0]}</span><div class="spa-rd" style="--p:${trip[1]}%"><i aria-hidden="true">🚗</i></div><b>${trip[1]}%</b></div>` : ''}
+      <h1>בא לך לפנק<em>את צוות הפיתוח?</em></h1>
+    </header>
+    ${sup.d ? `<p class="spa-thx">${ic('heart', 'inl')} כבר פינקת אותנו – תודה מכל הלב! אפשר כמובן שוב.</p>` : ''}
+    <div class="spa-story">
+      <p>מאחורי כל שאלה כאן יש לילות בלי שינה, שרת שעולה כסף כל חודש, ואינסוף שעות של תיקונים – כדי שתבין את החוקים, ולא רק תשנן אותם.</p>
+      <p>בניתי את האפליקציה חינמית, בלי פרסומות ובלי פיצ'רים נעולים, כי אני מאמין שכל אחד ראוי ללמוד לנהוג בבטחה – גם מי שאין לו כסף לקורס.</p>
+      <p>אם עזרתי לך – זה הרגע לפנק. ואם לא – היא נשארת חינמית. מבטיח.</p>
+    </div>
+    <div class="spa-list" role="radiogroup" aria-label="במה לפנק">${items.map(x => `<button class="spa-it${x.k === pre ? ' on' : ''}" type="button" role="radio" aria-checked="${x.k === pre}" data-item="${x.k}">
+      <span class="spa-img">${x.svg}</span><span class="spa-tx"><q>${esc(x.q)}</q><span class="spa-p">${x.p ? `<bdi>${esc(price(x))}</bdi>` : 'סכום אחר'}</span></span></button>`).join('')}</div>
+    <button class="spa-later" id="sup-no" type="button">בע"ה אפנק אתכם בהמשך, לא כעת</button>
+    <button class="spa-cta" id="sup-go" type="button"></button></div>`);
+  let cur = items.some(x => x.k === pre) ? pre : items[0].k;
   const cta = () => {
-    const x = MENU.find(i => i.k === cur), st = m.querySelector('.tipst');
-    st.querySelector('.tipst-art').innerHTML = x.svg;
-    st.querySelector('b').textContent = x.t;
-    st.querySelector('.tipst-p').innerHTML = x.p ? `<bdi>${esc(price(x))}</bdi>` : 'סכום חופשי';
-    st.querySelector('small').textContent = x.d;
-    st.classList.remove('bump'); void st.offsetWidth; st.classList.add('bump');
-    m.querySelector('#sup-go').innerHTML = `${ic('heart')}<span><b>${x.k === 'other' ? 'להשאיר טיפ בסכום שלי' : `להזמין לשף ${x.t}`}</b><small>${x.p ? `<bdi>${esc(price(x))}</bdi> · ` : ''}${playOk() ? 'דרך Google Play' : 'ביט או העברה בנקאית'}</small></span>${ic('chevron-left')}`;
+    const x = MENU.find(i => i.k === cur);
+    m.querySelector('#sup-go').innerHTML = `<span><b>${x.p ? `לפנק ב-<bdi>${esc(price(x))}</bdi>` : 'לפנק בסכום שאבחר'}</b><small>${esc(x.t)}${playOk() ? ' · דרך Google Play' : ''}</small></span>${ic('chevron-left')}`;
   };
   cta();
   m.querySelectorAll('[data-item]').forEach(b => b.onclick = () => {
@@ -262,27 +252,31 @@ function support(arg) {
   };
   m.querySelector('#sup-no').onclick = () => { supRec().no = Date.now(); save(); go(ctx ? '#home' : '#more'); };
 }
-// חלון התשלום: ביט קודם (העתקה + פתיחת האפליקציה באנדרואיד), העברה בנקאית מוסתרת, "שילמתי" → תודה
+// חלון התשלום: ביט / פייבוקס (מעתיק את המספר ופותח את האפליקציה באנדרואיד), העברה בנקאית עם "העתק" לכל פרט, "שילמתי" → תודה
+const PAY_APPS = { bit: 'com.bnhp.payments.paymentsapp', pbx: 'com.payboxapp' };
 function paySheet(x) {
-  const d = document.createElement('dialog'); d.className = 'sheet'; d.setAttribute('aria-labelledby', 'pay-h'); document.body.appendChild(d);
+  const d = document.createElement('dialog'); d.className = 'sheet spa-sheet'; d.setAttribute('aria-labelledby', 'pay-h'); document.body.appendChild(d);
   const android = /Android/i.test(navigator.userAgent);
-  d.innerHTML = `<div class="sheet-in pay">
+  const row = (k, label, val) => `<div class="spa-br"><span>${label}</span><b><bdi>${esc(val)}</bdi></b><button class="spa-cp" type="button" data-copy="${k}" aria-label="העתקת ${label}">העתק</button></div>`;
+  const app = (k, nm, he) => `<button class="spa-app ${k}" type="button" data-copy="${k}"><span class="nm">${nm}</span><span class="tx"><bdi>${BIT_PHONE}</bdi></span><span class="hn">${android ? `מעתיק את המספר ופותח את ${he}` : 'מעתיק את המספר'}</span></button>`;
+  d.innerHTML = `<div class="sheet-in spa-pay">
     <button class="x" type="button" aria-label="סגירה">${ic('x')}</button>
-    <h2 id="pay-h">${esc(x.t)}${x.p ? ` · <bdi>${x.p} ₪</bdi>` : ''}</h2>
-    <ol class="pay-steps"><li>${android ? 'לוחצים – המספר מועתק וביט נפתחת' : 'לוחצים – המספר מועתק'}</li><li>בביט: "העברה", מדביקים את המספר${x.p ? `, ו-<bdi>${x.p} ₪</bdi>` : ''}</li><li>חוזרים לכאן ולוחצים "שילמתי"</li></ol>
-    <button class="plate" type="button" data-copy="bit">${ic('smartphone')}<span><b>ביט: <bdi>${BIT_PHONE}</bdi></b><small>${android ? 'העתקה ופתיחת ביט' : 'העתקת המספר'}</small></span>${ic('copy')}</button>
-    <details class="bank"><summary>אין לי ביט: העברה בנקאית</summary>
-      <dl class="bank-d"><dt>בנק</dt><dd>${BANK.bank}</dd><dt>סניף</dt><dd><bdi>${BANK.branch}</bdi></dd><dt>חשבון</dt><dd><bdi>${BANK.account}</bdi></dd><dt>על שם</dt><dd>${BANK.name}</dd><dt>עבור</dt><dd>תמיכה ב"${esc(APP_NAME)}"</dd></dl>
-      <button class="btn ghost" type="button" data-copy="bank">${ic('copy')} העתקת כל הפרטים</button></details>
-    <button class="btn wide" type="button" id="paid">${ic('check')} שילמתי</button></div>`;
+    <h2 id="pay-h" class="spa-ph">איך נוח לך<em>לפנק?</em></h2>
+    <div class="spa-sum"><span class="spa-img">${x.svg}</span><span><b>${esc(x.t)}</b><span class="spa-amt">${x.p ? `<bdi>${x.p} ₪</bdi>` : 'בסכום שתבחר'}</span></span></div>
+    <div class="spa-apps">${app('bit', 'bit', 'ביט')}${app('pbx', 'PayBox', 'פייבוקס')}</div>
+    <div class="spa-bank"><div class="spa-bh">${ic('landmark', 'inl')} העברה בנקאית</div>
+      ${row('b-bank', 'בנק', BANK.bank)}${row('b-branch', 'סניף', BANK.branch)}${row('b-acc', 'חשבון', BANK.account)}${row('b-name', 'על שם', BANK.name)}${row('b-why', 'סיבת ההעברה', BANK.why)}
+      <button class="spa-cpall" type="button" data-copy="bank">${ic('copy')} העתק את כל הפרטים</button></div>
+    <button class="spa-done" type="button" id="paid">שילמתי – תודה! 💛</button></div>`;
+  const VAL = { 'b-bank': BANK.bank, 'b-branch': BANK.branch, 'b-acc': BANK.account, 'b-name': BANK.name, 'b-why': BANK.why };
   d.addEventListener('click', async e => {
     if (e.target === d || e.target.closest('.x')) return d.close();
     const k = e.target.closest('[data-copy]')?.dataset.copy;
     if (k) {
-      const ok = await copy(k === 'bit' ? bitText() : bankText());
-      toast(ok ? (k === 'bit' ? 'המספר הועתק.' : 'הפרטים הועתקו.') : 'לא הצלחתי להעתיק. אפשר לסמן ולהעתיק ידנית.', ok ? 'info' : 'warn');
-      // אנדרואיד: פותחים את אפליקציית ביט (אם אינה מותקנת – Play מציע להתקין)
-      if (ok && k === 'bit' && android) setTimeout(() => { location.href = 'intent://#Intent;package=com.bnhp.payments.paymentsapp;end'; }, 400);
+      const ok = await copy(PAY_APPS[k] ? bitText() : k === 'bank' ? bankText() : VAL[k]);
+      toast(ok ? (PAY_APPS[k] ? 'המספר הועתק.' : k === 'bank' ? 'כל הפרטים הועתקו.' : 'הועתק.') : 'לא הצלחתי להעתיק. אפשר לסמן ולהעתיק ידנית.', ok ? 'info' : 'warn');
+      // אנדרואיד: פותחים את האפליקציה (אם אינה מותקנת – Play מציע להתקין)
+      if (ok && PAY_APPS[k] && android) setTimeout(() => { location.href = `intent://#Intent;package=${PAY_APPS[k]};end`; }, 400);
       return;
     }
     if (e.target.closest('#paid')) {
