@@ -189,8 +189,8 @@ function afterExamAsk() {
       if (!passed) return step(`<h2 id="aft-h">שמח לשמוע</h2><p>במבחן הבא זה יעבוד. ההתקדמות שלך שמורה, וכדאי להתחיל מהטעויות.</p><a class="btn" href="#lab" data-close>${ic('target')} לתרגל את הטעויות</a>`);
       if (!canAsk()) return step(`<h2 id="aft-h">שמח לשמוע!</h2><p>${inPlay ? 'הדרך הכי טובה לעזור: דירוג בחנות, וסיפור לחבר שלומד לתאוריה.' : 'הדרך הכי טובה לעזור: לספר לחבר שלומד לתאוריה.'}</p>${inPlay ? rateHTML() : ''}<button class="btn${inPlay ? ' ghost' : ''}" type="button" data-spread>${ic('share-2')} לשתף עם חברים</button>`);
       supRec().p = Date.now(); save();
-      step(`<h2 id="aft-h">שמח לשמוע!</h2><p>${esc(APP_NAME)} חינמית, פתוחה ובלי פרסומות, ותישאר כך. אם בא לך לעזור לשמור עליה כזאת, אפשר להזמין אותי לפלאפל :)</p>
-        <a class="btn" href="#support/pass" data-close>${ic('heart')} איך אפשר לעזור</a><button class="btn ghost" type="button" data-spread>${ic('share-2')} לשתף עם חברים</button>`);
+      step(`<h2 id="aft-h">שמח לשמוע!</h2><p>${esc(APP_NAME)} חינמית, פתוחה ובלי פרסומות, ותישאר כך. אם בא לך לעזור לשמור עליה כזאת, אפשר לפנק את צוות הפיתוח :)</p>
+        <a class="btn" href="#support/pass" data-close>${ic('heart')} לפנק</a><button class="btn ghost" type="button" data-spread>${ic('share-2')} לשתף עם חברים</button>`);
     });
   };
   step(`<h2 id="aft-h">איך היה המבחן ב-${esc(when)}?</h2>
@@ -212,10 +212,13 @@ function afterExamAsk() {
 // (מהזול ליקר, בחירה מסומנת מראש), (4) "בע"ה אפנק בהמשך" + כפתור דביק → חלון תשלום (ביט / פייבוקס / העברה), (5) "שילמתי" → תודה
 function support(arg) {
   if (inPlay && !playOk()) return go('#more');
-  const ctx = arg === 'mid' || arg === 'pass' ? arg : '', sup = state.plan?.sup || {};
-  const pre = sup.k && MENU.some(x => x.k === sup.k) ? sup.k : ctx === 'pass' ? 'shawarma' : 'falafel';
-  // פס התקדמות בכותרת: באמצע המסלול / אחרי מעבר
-  const trip = ctx === 'mid' ? ['עברת חצי דרך', 50] : ctx === 'pass' ? ['עברת את המבחן', 100] : null;
+  // mid: באמצע המסלול · end: סוף המסלול (שואלים אם כבר עבר) · pass: דיווח שעבר את המבחן
+  const ctx = ['mid', 'end', 'pass'].includes(arg) ? arg : '', sup = state.plan?.sup || {};
+  const pre = sup.k && MENU.some(x => x.k === sup.k) ? sup.k : ctx === 'mid' ? 'falafel' : 'shawarma';
+  // פס התקדמות בכותרת
+  const trip = ctx === 'mid' ? ['עברת חצי דרך', 50] : ctx === 'end' ? ['סוף המסלול 🏁', 100] : ctx === 'pass' ? ['עברת את המבחן 🏁', 100] : null;
+  const hooray = `<div class="spa-yay" role="status"><span class="spa-conf" aria-hidden="true"></span><b>מזל טוב! עברת את המבחן! 🎉</b><span>עבדת על זה, וזה השתלם. נסיעות בטוחות!</span></div>`;
+  const ask = `<div class="spa-ask"><b>כבר עברת את המבחן?</b><div class="spa-ask-b"><button type="button" class="spa-yes">כן, עברתי! 🎉</button><button type="button" class="spa-notyet">עוד לא נבחנתי</button></div></div>`;
   // בגרסת Play: בלי "סכום אחר" (רק מוצרים מוגדרים), ומחיר מ-Google בפורמט המקומי
   const items = MENU.filter(x => !playOk() || PLAY_SKU[x.k]);
   const price = x => (playOk() && playPrice[PLAY_SKU[x.k]]) || `${x.p} ₪`;
@@ -225,11 +228,12 @@ function support(arg) {
       ${trip ? `<div class="spa-trip"><span>${trip[0]}</span><div class="spa-rd" style="--p:${trip[1]}%"><i aria-hidden="true">🚗</i></div><b>${trip[1]}%</b></div>` : ''}
       <h1>בא לך לפנק<em>את צוות הפיתוח?</em></h1>
     </header>
+    <div class="spa-slot">${ctx === 'pass' ? hooray : ctx === 'end' ? ask : ''}</div>
     ${sup.d ? `<p class="spa-thx">${ic('heart', 'inl')} כבר פינקת אותנו – תודה מכל הלב! אפשר כמובן שוב.</p>` : ''}
     <div class="spa-story">
       <p>מאחורי כל שאלה כאן יש לילות בלי שינה, שרת שעולה כסף כל חודש, ואינסוף שעות של תיקונים – כדי שתבין את החוקים, ולא רק תשנן אותם.</p>
       <p>בניתי את האפליקציה חינמית, בלי פרסומות ובלי פיצ'רים נעולים, כי אני מאמין שכל אחד ראוי ללמוד לנהוג בבטחה – גם מי שאין לו כסף לקורס.</p>
-      <p>אם עזרתי לך – זה הרגע לפנק (בכל מקרה היא נשארת חינמית).</p>
+      <p>אם עזרתי לך – זה הרגע לפנק. בכל מקרה היא נשארת חינמית.</p>
     </div>
     <div class="spa-list" role="radiogroup" aria-label="במה לפנק">${items.map(x => `<button class="spa-it${x.k === pre ? ' on' : ''}" type="button" role="radio" aria-checked="${x.k === pre}" data-item="${x.k}">
       <span class="spa-img">${x.svg}</span><span class="spa-tx"><q>${esc(x.q)}</q><span class="spa-p">${x.p ? `<bdi>${esc(price(x))}</bdi>` : 'סכום אחר'}</span></span></button>`).join('')}</div>
@@ -251,6 +255,15 @@ function support(arg) {
     if (await playBuy(cur)) { supRec().d = Date.now(); save(); sfx('pass'); toast('תודה רבה! זה באמת עוזר.', 'ok', 3500); go('#home'); }
   };
   m.querySelector('#sup-no').onclick = () => { supRec().no = Date.now(); save(); go(ctx ? '#home' : '#more'); };
+  // סוף המסלול: "כבר עברת?" – כן → חגיגה מעל הדף (ונרשם, כדי שלא נשאל שוב אחרי מועד המבחן); עוד לא → נשאל אחרי המבחן
+  const slot = m.querySelector('.spa-slot');
+  m.querySelector('.spa-yes')?.addEventListener('click', () => {
+    if (state.plan?.date) { state.plan.out = { d: state.plan.date, r: 'p' }; save(); syncExamMeta(); }
+    slot.innerHTML = hooray; sfx('pass'); slot.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  });
+  m.querySelector('.spa-notyet')?.addEventListener('click', () => {
+    slot.innerHTML = `<div class="spa-ask"><b>בהצלחה במבחן! 🍀</b><span>${state.plan?.date ? 'אחרי מועד המבחן נשאל אותך איך היה.' : 'אפשר לקבוע תאריך מבחן, ואחריו נשאל אותך איך היה.'} ואם בא לך לפנק כבר עכשיו – הרשימה כאן למטה.</span></div>`;
+  });
 }
 // חלון התשלום: ביט / פייבוקס (מעתיק את המספר ופותח את האפליקציה באנדרואיד), העברה בנקאית עם "העתק" לכל פרט, "שילמתי" → תודה
 const PAY_APPS = { bit: 'com.bnhp.payments.paymentsapp', pbx: 'com.payboxapp' };
@@ -349,7 +362,7 @@ function about() {
         <a class="btn" href="mailto:${REPORT_TO}?subject=${encodeURIComponent('פנייה מאפליקציית תאוריה בהבנה')}">${ic('mail')} שליחת מייל</a>
         <a class="btn ghost" href="https://github.com/shmueltzvi76" target="_blank" rel="noopener">${ic('code-xml')} GitHub</a>
       </div>
-      <p class="hint">shmueltzvi76@gmail.com</p></div>`;
+      <p class="hint">theory.app.feedback@gmail.com</p></div>`;
     document.body.appendChild(d);
     d.querySelector('.x').onclick = () => d.close();
     d.addEventListener('click', e => { if (e.target === d) d.close(); });
@@ -2027,12 +2040,16 @@ function stationSummary(n, fresh, played) {
   // חצי מהמסלול: פעם אחת בלבד, כרטיס רגוע בסיכום (לא חלון קופץ)
   const midAsk = fresh && s.done && n === Math.ceil(j.S / 2) && canAsk() && !state.plan?.sup?.m && !state.plan?.sup?.no;
   if (midAsk) { supRec().m = Date.now(); save(); }
+  // סוף המסלול: פעם אחת, כרטיס בסיכום התחנה האחרונה → דף הפינוק בגרסת "סוף הדרך" (שואל אם כבר עבר את המבחן)
+  const endAsk = fresh && s.done && n === j.S && !nx && canAsk() && !state.plan?.sup?.e;
+  if (endAsk) { supRec().e = Date.now(); save(); }
   view(`<a href="#map" class="back">${ic('chevron-right')} המסלול</a>
     <div class="center">${sg(s.done ? 'green' : 'amber', s.done ? 'trophy' : 'clock', 'lg')}<h1>${s.done ? `תחנה ${n} הושלמה` : `תחנה ${n} עוד לא הושלמה`}</h1><p class="lede" style="margin-inline:auto">${esc(st.title)}</p>${sayBtn('הקראת הסיכום', { target: 'main .center h1, main .center .lede, main .stat3, main h2, main .rows .t, main .jr-soft' })}</div>
     <section class="panel"><div class="stat3"><div><b>${pct(s.firstTry)}</b><small>נכון בניסיון הראשון</small></div><div><b>${Math.max(0, s.fixedMain)}</b><small>טעויות שתוקנו</small></div><div><b class="${s.wrong ? 'badt' : ''}">${s.wrong}</b><small>עוד לתקן בתחנה</small></div></div></section>
     ${good.length ? `<h2>מה אתה כבר יודע</h2><div class="rows">${good.map(r => row(r, false)).join('')}</div>` : ''}
     ${weak.length ? `<h2>מה עוד חלש</h2><p class="hint">השאלות האלה יחזרו בחזרות לפי הזמן שנקבע להן בזיכרון (בחימום של תחנה או בתרגול החופשי), לא מיד.</p><div class="rows">${weak.map(r => row(r, true)).join('')}</div>` : ''}
-    ${midAsk ? `<section class="panel sup-mid">${sg('amber', 'heart')}<div><b>עברת חצי מהמסלול!</b><p>${esc(APP_NAME)} חינמית ובלי פרסומות. אם היא עוזרת לך, אפשר להזמין אותי לחצי פלאפל.</p><div class="duo"><a class="btn sm" href="#support/mid">${ic('heart')} להזמין</a><button class="btn sm quiet" type="button" id="mid-no">לא עכשיו</button></div></div></section>` : ''}
+    ${midAsk ? `<section class="panel sup-mid">${sg('amber', 'heart')}<div><b>עברת חצי מהמסלול!</b><p>${esc(APP_NAME)} חינמית ובלי פרסומות. אם היא עוזרת לך, אפשר לפנק את צוות הפיתוח.</p><div class="duo"><a class="btn sm" href="#support/mid">${ic('heart')} לפנק</a><button class="btn sm quiet" type="button" id="mid-no">לא עכשיו</button></div></div></section>` : ''}
+    ${endAsk ? `<section class="panel sup-mid">${sg('amber', 'flag')}<div><b>הגעת לסוף המסלול! 🏁</b><p>עשית את כל הדרך. אם האפליקציה עזרה לך, זה הרגע לפנק את צוות הפיתוח.</p><div class="duo"><a class="btn sm" href="#support/end">${ic('heart')} לפנק</a><button class="btn sm quiet" type="button" id="mid-no">לא עכשיו</button></div></div></section>` : ''}
     ${weekEnd ? `<a class="panel tint-amber jr-soft" href="#exammap/w${st.week}">${sg('amber', 'list-checks')}<span><b>סיימת את שבוע ${st.week}</b><br><small>עכשיו: בוחן שבוע ${st.week} קצר, שאלות מתחנות השבוע בתנאי מבחן.</small></span></a>` : ''}
     ${!s.done ? `<a class="plate" href="${stHref(n)}">${ic('play')}<span><b>להשלים את התחנה</b><small>${s.wrong ? `סבב תיקון: ${plural(s.wrong, 'שאלה אחת', 'שאלות')}` : `נענו ${s.answered}/${s.total}`}</small></span>${ic('chevron-left')}</a>`
       : nx ? `<a class="plate" href="${stHref(n + 1)}">${ic('milestone')}<span><b>התחנה הבאה: ${esc(nx.title)}</b><small>תחנה ${n + 1} מתוך ${j.S}</small></span>${ic('chevron-left')}</a>`

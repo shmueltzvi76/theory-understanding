@@ -59,7 +59,7 @@ function sanitizeTyped(o) {
       goal: v => GOALS.includes(+v) && (typeof v === 'number' || typeof v === 'string') ? +v : undefined });
   } else delete o.profile;
   if (plainObj(o.plan)) {
-    o.plan = pick(o.plan, { date: v => str(v, 10, DATE), sup: v => { const e = pick(v, { m: fin, p: fin, d: fin, no: fin, k: x => /^[a-z]{2,10}$/.test(x) ? x : undefined }); return Object.keys(e).length ? e : undefined; }, out: v => { const e = pick(v, { d: x => str(x, 10, DATE), r: x => ['p', 'f', 'x'].includes(x) ? x : undefined, e: x => ['y', 'n'].includes(x) ? x : undefined }); return e.d && e.r ? e : undefined; }, diag: v => fin(v), ladder: v => fin(v), numbers: v => fin(v),
+    o.plan = pick(o.plan, { date: v => str(v, 10, DATE), sup: v => { const e = pick(v, { m: fin, p: fin, d: fin, no: fin, e: fin, k: x => /^[a-z]{2,10}$/.test(x) ? x : undefined }); return Object.keys(e).length ? e : undefined; }, out: v => { const e = pick(v, { d: x => str(x, 10, DATE), r: x => ['p', 'f', 'x'].includes(x) ? x : undefined, e: x => ['y', 'n'].includes(x) ? x : undefined }); return e.d && e.r ? e : undefined; }, diag: v => fin(v), ladder: v => fin(v), numbers: v => fin(v),
       check: v => plainObj(v) ? Object.fromEntries(Object.entries(v).filter(([k, x]) => /^\d{1,2}$/.test(k) && typeof x === 'boolean')) : undefined,
       eve: v => { const e = pick(v, { t: x => fin(x), s: x => int(x, undefined, 0, 30), wrong: x => int(x, undefined, 0, 30), fixed: x => int(x, undefined, 0, 30) }); return 't' in e && 's' in e ? { wrong: 0, fixed: 0, ...e } : undefined; } });
   } else delete o.plan;
