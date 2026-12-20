@@ -267,6 +267,7 @@ function support(arg) {
 }
 // חלון התשלום: ביט / פייבוקס (מעתיק את המספר ופותח את האפליקציה באנדרואיד), העברה בנקאית עם "העתק" לכל פרט, "שילמתי" → תודה
 const PAY_APPS = { bit: 'com.bnhp.payments.paymentsapp', pbx: 'com.payboxapp' };
+const BUILD = 42; // לעדכן יחד עם V ב-sw.js – מוצג ב'על האפליקציה' כדי לדעת איזו גרסה רצה
 // אישור העתקה: מילוי ירוק שמתפשט מנקודת הנגיעה, טבעת שנסגרת ו-✓ שנכתב בקו, ותווית קצרה
 function copiedFx(b, e, label) {
   const r = b.getBoundingClientRect(), x = e.clientX ? e.clientX - r.left : r.width / 2, y = e.clientY ? e.clientY - r.top : r.height / 2;
@@ -275,13 +276,13 @@ function copiedFx(b, e, label) {
   f.style.setProperty('--x', x + 'px'); f.style.setProperty('--y', y + 'px');
   f.innerHTML = `<svg viewBox="0 0 40 40"><circle class="cfx-r" cx="20" cy="20" r="17"/><path class="cfx-c" d="M12.5 20.5l5 5 10-11"/></svg><span class="cfx-t">${label}</span>`;
   b.appendChild(f); b.classList.add('cfx-on');
-  b._t = setTimeout(() => { f.classList.add('out'); b.classList.remove('cfx-on'); setTimeout(() => f.remove(), 300); }, 1800);
+  b._t = setTimeout(() => { f.classList.add('out'); b.classList.remove('cfx-on'); setTimeout(() => f.remove(), 350); }, 2200);
 }
 function paySheet(x) {
   const d = document.createElement('dialog'); d.className = 'sheet spa-sheet'; d.setAttribute('aria-labelledby', 'pay-h'); document.body.appendChild(d);
   const android = /Android/i.test(navigator.userAgent);
   const row = (k, label, val) => `<div class="spa-br"><span>${label}</span><b><bdi>${esc(val)}</bdi></b><button class="spa-cp" type="button" data-copy="${k}" aria-label="העתקת ${label}">העתק</button></div>`;
-  const app = (k, nm) => `<button class="spa-app ${k}" type="button" data-copy="${k}" aria-label="העתקת מספר הטלפון ל${nm}"><span class="nm">${nm}</span><span class="tx"><bdi>${BIT_PHONE}</bdi></span><span class="hn">${ic('copy', 'inl')} ${android ? 'מעתיק את המספר ופותח את האפליקציה' : 'לחצו להעתקת המספר'}</span></button>`;
+  const app = (k, nm) => `<button class="spa-app ${k}" type="button" data-copy="${k}" aria-label="העתקת מספר הטלפון ל${nm}${android ? ' ופתיחת האפליקציה' : ''}"><span class="nm">${nm}</span><span class="tx"><bdi>${BIT_PHONE}</bdi></span><span class="hn">${ic('copy', 'inl')} ${android ? 'העתקה ופתיחה' : 'העתקת המספר'}</span></button>`;
   d.innerHTML = `<div class="sheet-in spa-pay">
     <button class="x" type="button" aria-label="סגירה">${ic('x')}</button>
     <h2 id="pay-h" class="spa-ph">איך נוח לך<em>לפנק?</em></h2>
@@ -301,10 +302,10 @@ function paySheet(x) {
       if (state.settings.vibrate !== false && document.documentElement.dataset.theme !== 'night') { try { navigator.vibrate?.([14, 50, 26]); } catch {} }
       const app = PAY_APPS[k], ok = await copy(app ? bitText() : k === 'bank' ? bankText() : VAL[k]);
       if (!ok) { toast('לא הצלחתי להעתיק. אפשר לסמן ולהעתיק ידנית.', 'warn'); return; }
-      sfx('ok'); copiedFx(b, e, app ? (android ? `הועתק · פותח את ${k === 'bit' ? 'ביט' : 'פייבוקס'}` : 'המספר הועתק') : k === 'bank' ? 'הכל הועתק' : 'הועתק');
+      sfx('ok'); copiedFx(b, e, app ? (android ? `הועתק!<small>פותח את ${k === 'bit' ? 'ביט' : 'פייבוקס'}…</small>` : 'המספר הועתק') : k === 'bank' ? 'הכל הועתק' : 'הועתק');
       d.querySelector('#pay-live').textContent = app ? 'המספר הועתק' : k === 'bank' ? 'כל הפרטים הועתקו' : 'הועתק';
       // אנדרואיד: אחרי שהאישור נראה – פותחים את האפליקציה עצמה (MAIN/LAUNCHER; בלי זה כרום שולח לחנות)
-      if (app && android) setTimeout(() => { location.href = `intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=${app};end`; }, 900);
+      if (app && android) setTimeout(() => { location.href = `intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=${app};end`; }, 1300);
       return;
     }
     if (e.target.closest('#paid')) {
@@ -2397,6 +2398,7 @@ function settings(arg) {
     <section class="panel"><p class="hint">שאלות, תשובות ותמונות: <a href="https://data.gov.il/dataset/tqhe" target="_blank" rel="noopener">מאגר השאלות הרשמי של משרד התחבורה</a>, data.gov.il, ברישיון CC BY. הנוסח ומספרי השאלות לא שונו. שאלון A3: data.gov.il.</p>
       <p class="hint">עקרונות-העל מבוססים על "חוברת חינוך תעבורתי" של משרד התחבורה והרלב"ד. עובדות רגולטוריות נבדקו מול gov.il ב-26.11.2026. ההסברים, האבחונים וההמחשות הם של האפליקציה, אינם רשמיים ואינם תחליף לתקנות התעבורה. במקרה של סתירה, המאגר הרשמי קובע.</p>
       <p class="hint">גופנים: Secular One ו-Assistant (SIL OFL). אייקונים: Lucide (ISC).</p>
+      <p class="hint">גרסה <bdi>${BUILD}</bdi></p>
       <p class="hint">הקול הטבעי: BlueTTS של מקס מליחוב (רישיון MIT). קולות הדוברים מבוססים על מאגר ההקלטות LibriTTS-R, ברישיון <a href="https://creativecommons.org/licenses/by/4.0/deed.he" target="_blank" rel="noopener noreferrer" dir="ltr">CC BY 4.0</a>. תודה גם לצוות Phonikud – יעקב קולני, מקס מליחוב ומוריס אלפר – על הכלים להגייה עברית.</p></section>`)}`);
   // אילו קבוצות פתוחות: נשמר לאורך הביקור (המסך מצויר מחדש אחרי חלק מהפעולות)
   m.querySelectorAll('details.set-sec').forEach(d => d.addEventListener('toggle', () => { d.open ? setOpen.add(d.dataset.sec) : setOpen.delete(d.dataset.sec); }));

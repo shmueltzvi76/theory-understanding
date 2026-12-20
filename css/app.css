@@ -1864,9 +1864,10 @@ dialog.sheet, dialog.vmodal, .sheet-in { overscroll-behavior: contain; }
 .spa-app { display: grid; justify-items: center; gap: 4px; border: 0; border-radius: 20px; padding: 16px 8px 12px; color: #fff; font: inherit; box-shadow: 0 10px 20px -10px #0006; cursor: pointer; }
 .spa-app .nm { font: 800 28px/1 var(--body); letter-spacing: -.02em; }
 .spa-app .tx { font-weight: 700; font-size: 16px; }
-.spa-app .hn { font-size: 12.5px; opacity: .92; text-align: center; }
-.spa-app.bit { background: linear-gradient(160deg, #25D7B5, #0FA68A); }
-.spa-app.pbx { background: linear-gradient(160deg, #3B82F6, #1D4FD8); }
+.spa-app .hn { display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; padding: 5px 12px; border-radius: 999px; background: #fff; color: var(--bk); font: 800 13px/1 var(--body); box-shadow: 0 2px 6px -2px #0004; }
+.spa-app .hn .ic { width: 14px; height: 14px; }
+.spa-app.bit { --b1: #1ED3B6; --b2: #00A99D; --bk: #0B3B4A; background: linear-gradient(155deg, var(--b1), var(--b2)); }
+.spa-app.pbx { --b1: #2F8BFF; --b2: #0050D8; --bk: #0A2A6B; background: linear-gradient(155deg, var(--b1), var(--b2)); }
 .spa-bank { margin-top: 12px; background: #fff; border-radius: 20px; padding: 4px 14px 14px; }
 .spa-bh { font: 400 19px var(--display); padding: 10px 0 4px; }
 .spa-br { display: grid; grid-template-columns: 96px 1fr auto; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid #F1E2D6; }
@@ -1902,25 +1903,33 @@ dialog.sheet, dialog.vmodal, .sheet-in { overscroll-behavior: contain; }
 .mo-sup small { display: block; opacity: .92; font-size: 13.5px; line-height: 1.35; }
 .mo-sup > .ic:last-child { width: 20px; height: 20px; }
 .mo-sup:focus-visible { outline: 3px solid #0A58B5; outline-offset: 3px; }
-/* העתקה בדף התשלום: מילוי ירוק מנקודת הנגיעה, טבעת + ✓ שנכתבים בקו, תווית */
+/* העתקה בדף התשלום: מילוי בצבע הכפתור/המותג שמתפשט מנקודת הנגיעה, טבעת ו-✓ נכתבים בקו */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .spa-cp, .spa-cpall, .spa-app { position: relative; overflow: hidden; isolation: isolate; }
-.cfx { position: absolute; inset: -2px; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 6px; color: #fff;
-  background: radial-gradient(circle at var(--x) var(--y), #22C55E, #15803D 70%); border-radius: inherit;
-  clip-path: circle(0 at var(--x) var(--y)); animation: cfx-in .45s cubic-bezier(.2,.8,.2,1) forwards; font: 800 14px/1 var(--body); }
-.cfx.out { animation: cfx-out .3s ease-in forwards; }
-.cfx svg { width: 24px; height: 24px; flex: none; fill: none; stroke: #fff; stroke-linecap: round; stroke-linejoin: round; }
-.cfx-r { stroke-width: 2.6; opacity: .55; stroke-dasharray: 107; stroke-dashoffset: 107; transform: rotate(-90deg); transform-origin: center; animation: cfx-draw .5s .12s ease-out forwards; }
-.cfx-c { stroke-width: 3.4; stroke-dasharray: 26; stroke-dashoffset: 26; animation: cfx-draw .32s .38s cubic-bezier(.65,0,.35,1) forwards; }
-.cfx-t { opacity: 0; transform: translateY(4px); animation: cfx-t .25s .45s ease-out forwards; white-space: nowrap; }
+.spa-cp { --fx-bg: #E8452C; --fx-fg: #fff; } .spa-cpall { --fx-bg: #E8452C; --fx-fg: #fff; }
+.spa-app { --fx-bg: #fff; --fx-fg: var(--b2); }
+.cfx { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 8px;
+  background: var(--fx-bg); color: var(--fx-fg); border-radius: inherit; font: 800 15px/1.1 var(--body);
+  clip-path: circle(0 at var(--x) var(--y)); animation: cfx-in .5s cubic-bezier(.2,.8,.2,1) forwards; }
+.cfx.out { animation: cfx-out .35s ease-in forwards; }
+.cfx svg { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.cfx-r { stroke-width: 2.8; stroke-dasharray: 107; stroke-dashoffset: 107; transform: rotate(-90deg); transform-origin: 20px 20px; animation: cfx-draw .55s .15s cubic-bezier(.4,0,.2,1) forwards; }
+.cfx-c { stroke-width: 3.6; stroke-dasharray: 26; stroke-dashoffset: 26; animation: cfx-draw .3s .5s cubic-bezier(.65,0,.35,1) forwards; }
+.cfx-t { opacity: 0; transform: translateY(6px); animation: cfx-t .3s .55s ease-out forwards; white-space: nowrap; }
 .spa-cp .cfx-t { display: none; }
-.spa-app .cfx { flex-direction: column; gap: 8px; font-size: 15px; }
-.spa-app .cfx svg { width: 52px; height: 52px; filter: drop-shadow(0 4px 10px #0003); }
-.cfx-on { animation: cfx-pop .45s cubic-bezier(.3,1.6,.5,1); }
-@keyframes cfx-in { to { clip-path: circle(150% at var(--x) var(--y)); } }
-@keyframes cfx-out { to { opacity: 0; } }
+.spa-app .cfx { flex-direction: column; gap: 10px; }
+.spa-app .cfx svg { width: 56px; height: 56px; }
+.spa-app .cfx-t { color: var(--bk); font-size: 17px; text-align: center; }
+.cfx-t small { display: block; margin-top: 3px; font: 600 13px/1.2 var(--body); opacity: .8; }
+.spa-cp .cfx svg { width: 26px; height: 26px; }
+.spa-app .cfx::before { content: ""; position: absolute; width: 64px; height: 64px; border-radius: 50%; top: calc(50% - 47px); left: calc(50% - 32px);
+  background: var(--b1); opacity: 0; animation: cfx-ring .7s .5s ease-out; z-index: -1; }
+.cfx-on { animation: cfx-pop .5s cubic-bezier(.3,1.6,.5,1); }
+.spa-cp.cfx-on { border-color: #E8452C; }
+@keyframes cfx-in { to { clip-path: circle(160% at var(--x) var(--y)); } }
+@keyframes cfx-out { to { opacity: 0; transform: scale(.98); } }
 @keyframes cfx-draw { to { stroke-dashoffset: 0; } }
 @keyframes cfx-t { to { opacity: 1; transform: none; } }
-@keyframes cfx-pop { 30% { transform: scale(.94); } 70% { transform: scale(1.03); } }
-@media (prefers-reduced-motion: reduce) { .cfx, .cfx *, .cfx-on { animation-duration: 1ms !important; animation-delay: 0s !important; } }
-.spa-cp.cfx-on { border-color: #15803D; transition: border-color .2s .1s; }
+@keyframes cfx-pop { 35% { transform: scale(.93); } 75% { transform: scale(1.04); } }
+@keyframes cfx-ring { from { opacity: .45; transform: scale(.8); } to { opacity: 0; transform: scale(1.9); } }
+@media (prefers-reduced-motion: reduce) { .cfx, .cfx *, .cfx::before, .cfx-on { animation-duration: 1ms !important; animation-delay: 0s !important; } }
