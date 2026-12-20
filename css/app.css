@@ -1816,7 +1816,7 @@ dialog.sheet, dialog.vmodal, .sheet-in { overscroll-behavior: contain; }
 
 /* ---------- דף התמיכה – "בא לך לפנק את צוות הפיתוח?" (כיוון א, אמצע הלמידה) */
 .spa { --spa-red: #E8452C; --spa-sun: #FFD23F; --spa-ink: #2A1408; --spa-bg: #FFF6EA; --spa-mute: #8A5A3C;
-  margin: calc(-1 * var(--pad, 16px)); margin-bottom: 0; padding-bottom: 120px; background: var(--spa-bg); color: var(--spa-ink); min-height: 100%; }
+  margin: calc(-14px - env(safe-area-inset-top)) -18px 0; padding-bottom: 120px; background: var(--spa-bg); color: var(--spa-ink); min-height: 100%; }
 :root[data-scheme=dark] .spa { --spa-bg: #1F140D; --spa-ink: #FBEBDD; --spa-mute: #D2A88B; }
 .spa-back { position: relative; z-index: 2; display: inline-flex; margin: 10px 12px 0; color: #fff; }
 .spa-top { position: relative; margin-top: -40px; padding: 52px 18px 30px; background: var(--spa-red); color: #fff; }
@@ -1936,3 +1936,5 @@ dialog.sheet, dialog.vmodal, .sheet-in { overscroll-behavior: contain; }
 /* תווית "מומלץ" על הפלאפל */
 .spa-it { position: relative; }
 .spa-rec { position: absolute; top: -9px; inset-inline-start: 14px; padding: 4px 10px; border-radius: 999px; background: #FFD23F; color: #5A2500; font: 800 12.5px/1 var(--body); box-shadow: 0 3px 8px -3px #0005; }
+@media (max-width: 380px) { .spa { margin-inline: -14px; } }
+@media (min-width: 1024px) { .spa { margin-top: -32px; } }

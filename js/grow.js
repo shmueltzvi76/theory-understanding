@@ -93,7 +93,7 @@ const FINE = {
   journal: ['על היומן', '<p>היומן נשמר במכשיר בלבד ונכלל בקובץ הגיבוי.</p><p>מינימום השיעורים הוא לפי משרד התחבורה, וייתכנו שינויים. המורה ומשרד הרישוי קובעים.</p>'],
   start: ['מה עוד יש כאן', '<p>מעבר למסלול, כל הכלים פתוחים תמיד מהבית: תרגול חופשי, מבחן מלא, המחשות ומעבדת הטעויות.</p>'],
 };
-export const fine = (key, label = 'על הנתונים') => FINE[key] ? `<button class="finei" type="button" data-fine="${key}" aria-haspopup="dialog">${ic('info')}<span>${label}</span></button>` : '';
+export const fine = (key, label = 'על הנתונים') => FINE[key] ? `<button class="finei" type="button" data-fine="${key}" aria-haspopup="dialog"${label ? '' : ' aria-label="איך זה מחושב"'}>${ic('info')}<span>${label}</span></button>` : '';
 
 // ---------------------------------------------------------------- חלון תחתון משותף
 function sheet(title, html) {

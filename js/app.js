@@ -214,7 +214,8 @@ function support(arg) {
   if (inPlay && !playOk()) return go('#more');
   // mid: באמצע המסלול · end: סוף המסלול (שואלים אם כבר עבר) · pass: דיווח שעבר את המבחן
   const ctx = ['mid', 'end', 'pass'].includes(arg) ? arg : '', sup = state.plan?.sup || {};
-  const pre = sup.k && MENU.some(x => x.k === sup.k) ? sup.k : 'falafel'; // ברירת מחדל: הפלאפל, מסומן "מומלץ"
+  // ברירת מחדל ("מומלץ"): באמצע הדרך – פלאפל, בסוף המסלול/אחרי מבחן – שווארמה. מי שכבר בחר – הבחירה שלו
+  const rec = ctx === 'mid' ? 'falafel' : 'shawarma', pre = sup.k && MENU.some(x => x.k === sup.k) ? sup.k : rec;
   // פס התקדמות בכותרת
   const trip = ctx === 'mid' ? ['עברת חצי דרך', 50] : ctx === 'end' ? ['סוף המסלול 🏁', 100] : ctx === 'pass' ? ['עברת את המבחן 🏁', 100] : null;
   const hooray = `<div class="spa-yay" role="status"><span class="spa-conf" aria-hidden="true"></span><b>מזל טוב! עברת את המבחן! 🎉</b><span>עבדת על זה, וזה השתלם. נסיעות בטוחות!</span></div>`;
@@ -236,7 +237,7 @@ function support(arg) {
       <p>אם עזרתי לך – זה הרגע לפנק. בכל מקרה היא נשארת חינמית.</p>
     </div>
     <div class="spa-list" role="radiogroup" aria-label="במה לפנק">${items.map(x => `<button class="spa-it${x.k === pre ? ' on' : ''}" type="button" role="radio" aria-checked="${x.k === pre}" data-item="${x.k}">
-      <span class="spa-img">${x.svg}</span>${x.k === 'falafel' ? '<span class="spa-rec">מומלץ</span>' : ''}<span class="spa-tx"><q>${esc(x.q)}</q><span class="spa-p">${x.p ? `<bdi>${esc(price(x))}</bdi>` : 'סכום אחר'}</span></span></button>`).join('')}</div>
+      <span class="spa-img">${x.svg}</span>${x.k === rec ? '<span class="spa-rec">מומלץ</span>' : ''}<span class="spa-tx"><q>${esc(x.q)}</q><span class="spa-p">${x.p ? `<bdi>${esc(price(x))}</bdi>` : 'סכום אחר'}</span></span></button>`).join('')}</div>
     <button class="spa-later" id="sup-no" type="button">בע"ה אפנק אתכם בהמשך, לא כעת</button>
     <button class="spa-cta" id="sup-go" type="button"></button></div>`);
   let cur = items.some(x => x.k === pre) ? pre : items[0].k;
@@ -267,7 +268,7 @@ function support(arg) {
 }
 // חלון התשלום: ביט / פייבוקס (מעתיק את המספר ופותח את האפליקציה באנדרואיד), העברה בנקאית עם "העתק" לכל פרט, "שילמתי" → תודה
 const PAY_APPS = { bit: 'com.bnhp.payments.paymentsapp', pbx: 'com.payboxapp' };
-const BUILD = 45; // לעדכן יחד עם V ב-sw.js – מוצג ב'על האפליקציה' כדי לדעת איזו גרסה רצה
+const BUILD = 46; // לעדכן יחד עם V ב-sw.js – מוצג ב'על האפליקציה' כדי לדעת איזו גרסה רצה
 // אישור העתקה: מילוי ירוק שמתפשט מנקודת הנגיעה, טבעת שנסגרת ו-✓ שנכתב בקו, ותווית קצרה
 function copiedFx(b, e, label) {
   const r = b.getBoundingClientRect(), x = e.clientX ? e.clientX - r.left : r.width / 2, y = e.clientY ? e.clientY - r.top : r.height / 2;
