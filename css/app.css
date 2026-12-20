@@ -1902,18 +1902,25 @@ dialog.sheet, dialog.vmodal, .sheet-in { overscroll-behavior: contain; }
 .mo-sup small { display: block; opacity: .92; font-size: 13.5px; line-height: 1.35; }
 .mo-sup > .ic:last-child { width: 20px; height: 20px; }
 .mo-sup:focus-visible { outline: 3px solid #0A58B5; outline-offset: 3px; }
-/* העתקה בדף התשלום: הכפתור עצמו הופך ל-✓ ירוק לרגע (במקום הודעה צפה) */
+/* העתקה בדף התשלום: מילוי ירוק מנקודת הנגיעה, טבעת + ✓ שנכתבים בקו, תווית */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.spa-cp, .spa-cpall, .spa-app { position: relative; overflow: hidden; transition: background-color .2s, border-color .2s; }
-.spa-cp.spa-ok, .spa-cpall.spa-ok { background: #16A34A; border-color: #16A34A; color: transparent; }
-.spa-cp.spa-ok > *, .spa-cpall.spa-ok > * { visibility: hidden; }
-.spa-ok::after { content: ""; position: absolute; inset: 0; margin: auto; width: 26px; height: 26px; background: #fff;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12.5l5 5L20 6.5'/%3E%3C/svg%3E") center/contain no-repeat;
-          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12.5l5 5L20 6.5'/%3E%3C/svg%3E") center/contain no-repeat;
-  animation: spa-ck .35s cubic-bezier(.2,1.6,.4,1) both; }
-.spa-app.spa-ok > * { visibility: hidden; }
-.spa-app.spa-ok::before { content: ""; position: absolute; inset: 0; background: #16A34A; animation: spa-fd .2s ease-out both; }
-.spa-app.spa-ok::after { width: 54px; height: 54px; }
-@keyframes spa-ck { from { transform: scale(.3); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes spa-fd { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .spa-ok::after, .spa-app.spa-ok::before { animation: none; } }
+.spa-cp, .spa-cpall, .spa-app { position: relative; overflow: hidden; isolation: isolate; }
+.cfx { position: absolute; inset: -2px; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 6px; color: #fff;
+  background: radial-gradient(circle at var(--x) var(--y), #22C55E, #15803D 70%); border-radius: inherit;
+  clip-path: circle(0 at var(--x) var(--y)); animation: cfx-in .45s cubic-bezier(.2,.8,.2,1) forwards; font: 800 14px/1 var(--body); }
+.cfx.out { animation: cfx-out .3s ease-in forwards; }
+.cfx svg { width: 24px; height: 24px; flex: none; fill: none; stroke: #fff; stroke-linecap: round; stroke-linejoin: round; }
+.cfx-r { stroke-width: 2.6; opacity: .55; stroke-dasharray: 107; stroke-dashoffset: 107; transform: rotate(-90deg); transform-origin: center; animation: cfx-draw .5s .12s ease-out forwards; }
+.cfx-c { stroke-width: 3.4; stroke-dasharray: 26; stroke-dashoffset: 26; animation: cfx-draw .32s .38s cubic-bezier(.65,0,.35,1) forwards; }
+.cfx-t { opacity: 0; transform: translateY(4px); animation: cfx-t .25s .45s ease-out forwards; white-space: nowrap; }
+.spa-cp .cfx-t { display: none; }
+.spa-app .cfx { flex-direction: column; gap: 8px; font-size: 15px; }
+.spa-app .cfx svg { width: 52px; height: 52px; filter: drop-shadow(0 4px 10px #0003); }
+.cfx-on { animation: cfx-pop .45s cubic-bezier(.3,1.6,.5,1); }
+@keyframes cfx-in { to { clip-path: circle(150% at var(--x) var(--y)); } }
+@keyframes cfx-out { to { opacity: 0; } }
+@keyframes cfx-draw { to { stroke-dashoffset: 0; } }
+@keyframes cfx-t { to { opacity: 1; transform: none; } }
+@keyframes cfx-pop { 30% { transform: scale(.94); } 70% { transform: scale(1.03); } }
+@media (prefers-reduced-motion: reduce) { .cfx, .cfx *, .cfx-on { animation-duration: 1ms !important; animation-delay: 0s !important; } }
+.spa-cp.cfx-on { border-color: #15803D; transition: border-color .2s .1s; }

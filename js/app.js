@@ -267,10 +267,21 @@ function support(arg) {
 }
 // חלון התשלום: ביט / פייבוקס (מעתיק את המספר ופותח את האפליקציה באנדרואיד), העברה בנקאית עם "העתק" לכל פרט, "שילמתי" → תודה
 const PAY_APPS = { bit: 'com.bnhp.payments.paymentsapp', pbx: 'com.payboxapp' };
+// אישור העתקה: מילוי ירוק שמתפשט מנקודת הנגיעה, טבעת שנסגרת ו-✓ שנכתב בקו, ותווית קצרה
+function copiedFx(b, e, label) {
+  const r = b.getBoundingClientRect(), x = e.clientX ? e.clientX - r.left : r.width / 2, y = e.clientY ? e.clientY - r.top : r.height / 2;
+  b.querySelector('.cfx')?.remove(); clearTimeout(b._t);
+  const f = document.createElement('span'); f.className = 'cfx'; f.setAttribute('aria-hidden', 'true');
+  f.style.setProperty('--x', x + 'px'); f.style.setProperty('--y', y + 'px');
+  f.innerHTML = `<svg viewBox="0 0 40 40"><circle class="cfx-r" cx="20" cy="20" r="17"/><path class="cfx-c" d="M12.5 20.5l5 5 10-11"/></svg><span class="cfx-t">${label}</span>`;
+  b.appendChild(f); b.classList.add('cfx-on');
+  b._t = setTimeout(() => { f.classList.add('out'); b.classList.remove('cfx-on'); setTimeout(() => f.remove(), 300); }, 1800);
+}
 function paySheet(x) {
   const d = document.createElement('dialog'); d.className = 'sheet spa-sheet'; d.setAttribute('aria-labelledby', 'pay-h'); document.body.appendChild(d);
+  const android = /Android/i.test(navigator.userAgent);
   const row = (k, label, val) => `<div class="spa-br"><span>${label}</span><b><bdi>${esc(val)}</bdi></b><button class="spa-cp" type="button" data-copy="${k}" aria-label="העתקת ${label}">העתק</button></div>`;
-  const app = (k, nm) => `<button class="spa-app ${k}" type="button" data-copy="${k}" aria-label="העתקת מספר הטלפון ל${nm}"><span class="nm">${nm}</span><span class="tx"><bdi>${BIT_PHONE}</bdi></span><span class="hn">${ic('copy', 'inl')} לחצו להעתקת המספר</span></button>`;
+  const app = (k, nm) => `<button class="spa-app ${k}" type="button" data-copy="${k}" aria-label="העתקת מספר הטלפון ל${nm}"><span class="nm">${nm}</span><span class="tx"><bdi>${BIT_PHONE}</bdi></span><span class="hn">${ic('copy', 'inl')} ${android ? 'מעתיק את המספר ופותח את האפליקציה' : 'לחצו להעתקת המספר'}</span></button>`;
   d.innerHTML = `<div class="sheet-in spa-pay">
     <button class="x" type="button" aria-label="סגירה">${ic('x')}</button>
     <h2 id="pay-h" class="spa-ph">איך נוח לך<em>לפנק?</em></h2>
@@ -286,13 +297,14 @@ function paySheet(x) {
     if (e.target === d || e.target.closest('.x')) return d.close();
     const b = e.target.closest('[data-copy]'), k = b?.dataset.copy;
     if (k) {
-      const ok = await copy(PAY_APPS[k] ? bitText() : k === 'bank' ? bankText() : VAL[k]);
+      // רטט מיד בלחיצה (בתוך מחוות המשתמש – אחרי await הדפדפן עלול לחסום)
+      if (state.settings.vibrate !== false && document.documentElement.dataset.theme !== 'night') { try { navigator.vibrate?.([14, 50, 26]); } catch {} }
+      const app = PAY_APPS[k], ok = await copy(app ? bitText() : k === 'bank' ? bankText() : VAL[k]);
       if (!ok) { toast('לא הצלחתי להעתיק. אפשר לסמן ולהעתיק ידנית.', 'warn'); return; }
-      // אישור על הכפתור עצמו: ✓ שנכנס במקום הטקסט, ולקורא מסך – הכרזה שקטה
-      sfx('tap'); navigator.vibrate?.(20);
-      b.classList.remove('spa-ok'); void b.offsetWidth; b.classList.add('spa-ok');
-      clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove('spa-ok'), 1600);
-      d.querySelector('#pay-live').textContent = PAY_APPS[k] ? 'המספר הועתק' : k === 'bank' ? 'כל הפרטים הועתקו' : 'הועתק';
+      sfx('ok'); copiedFx(b, e, app ? (android ? `הועתק · פותח את ${k === 'bit' ? 'ביט' : 'פייבוקס'}` : 'המספר הועתק') : k === 'bank' ? 'הכל הועתק' : 'הועתק');
+      d.querySelector('#pay-live').textContent = app ? 'המספר הועתק' : k === 'bank' ? 'כל הפרטים הועתקו' : 'הועתק';
+      // אנדרואיד: אחרי שהאישור נראה – פותחים את האפליקציה עצמה (MAIN/LAUNCHER; בלי זה כרום שולח לחנות)
+      if (app && android) setTimeout(() => { location.href = `intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=${app};end`; }, 900);
       return;
     }
     if (e.target.closest('#paid')) {
