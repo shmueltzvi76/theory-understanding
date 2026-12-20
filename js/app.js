@@ -268,7 +268,7 @@ function support(arg) {
 }
 // חלון התשלום: ביט / פייבוקס (מעתיק את המספר ופותח את האפליקציה באנדרואיד), העברה בנקאית עם "העתק" לכל פרט, "שילמתי" → תודה
 const PAY_APPS = { bit: 'com.bnhp.payments.paymentsapp', pbx: 'com.payboxapp' };
-const BUILD = 47; // לעדכן יחד עם V ב-sw.js – מוצג ב'על האפליקציה' כדי לדעת איזו גרסה רצה
+const BUILD = 48; // לעדכן יחד עם V ב-sw.js – מוצג ב'על האפליקציה' כדי לדעת איזו גרסה רצה
 // אישור העתקה: מילוי ירוק שמתפשט מנקודת הנגיעה, טבעת שנסגרת ו-✓ שנכתב בקו, ותווית קצרה
 function copiedFx(b, e, label) {
   const r = b.getBoundingClientRect(), x = e.clientX ? e.clientX - r.left : r.width / 2, y = e.clientY ? e.clientY - r.top : r.height / 2;
@@ -368,15 +368,16 @@ function quickSettings() {
 const MEET_PHONE = '0539311073', MEET_INTL = '972539311073';
 const MEET_TOPICS = [
   ['lesson', 'שיעור פרטי בתכנות', 'שיעור פרטי בתכנות'],
-  ['build', 'בניית אפליקציה או מערכת לעסק', 'בניית אפליקציה או מערכת לעסק שלי'],
-  ['ai', 'אוטומציה ובינה מלאכותית לעסק', 'אוטומציה ובינה מלאכותית לעסק שלי'],
+  ['build', 'בניית אפליקציה או מערכת אישית / עסקית', 'בניית אפליקציה או מערכת אישית / עסקית'],
+  ['ai', 'אוטומציה ובינה מלאכותית לעסק', 'אוטומציה ובינה מלאכותית לעסק'],
   ['other', 'משהו אחר', ''],
 ];
-const meetText = k => { const t = MEET_TOPICS.find(x => x[0] === k);
-  return `היי שמואל, הגעתי אליך דרך האפליקציה "תאוריה בהבנה" 🙂\n${t?.[2] ? `אשמח לקבוע שיחת היכרות קצרה על ${t[2]}.` : 'אשמח לקבוע שיחת היכרות קצרה. רציתי להתייעץ איתך על:'}\nמתי נוח לך השבוע?`; };
+// *כוכביות* = הדגשה בוואטסאפ; ב-SMS הן מוסרות
+const meetText = (k, name) => { const t = MEET_TOPICS.find(x => x[0] === k);
+  return `שלום שמואל 👋\n${name ? `כאן *${name}*, ` : ''}הגעתי אליך דרך האפליקציה *תאוריה בהבנה*.\n${t?.[2] ? `אשמח לקבוע שיחת היכרות קצרה בנושא: *${t[2]}*.` : 'אשמח לקבוע שיחת היכרות קצרה. רציתי להתייעץ איתך על: '}\nמתי נוח לך השבוע?`; };
 function meetHref(ch, text) {
-  const enc = encodeURIComponent(text), wa = `https://wa.me/${MEET_INTL}?text=${enc}`;
-  if (ch === 'sms') return `sms:${MEET_PHONE}${/iPhone|iPad|iPod/i.test(navigator.userAgent) ? '&' : '?'}body=${enc}`;
+  let enc = encodeURIComponent(text); const wa = `https://wa.me/${MEET_INTL}?text=${enc}`;
+  if (ch === 'sms') { enc = encodeURIComponent(text.replace(/\*/g, '')); return `sms:${MEET_PHONE}${/iPhone|iPad|iPod/i.test(navigator.userAgent) ? '&' : '?'}body=${enc}`; }
   if (!/Android/i.test(navigator.userAgent)) return wa;
   // אנדרואיד: בוחרים בדיוק איזו אפליקציה תיפתח; בלי האפליקציה – wa.me בדפדפן
   return `intent://send?phone=${MEET_INTL}&text=${enc}#Intent;scheme=whatsapp;package=${ch === 'wab' ? 'com.whatsapp.w4b' : 'com.whatsapp'};S.browser_fallback_url=${encodeURIComponent(wa)};end`;
@@ -391,7 +392,7 @@ function about() {
       <div class="who"><span class="av big" aria-hidden="true">שצ</span><div><h2 id="about-h">שמואל צבי כהן</h2><p>מפתח Full-stack ומורה לתכנות</p></div></div>
       <div class="ab-main">
       <p>אני בונה מערכות ואפליקציות שעושות עבודה אמיתית בעסק: ניהול לקוחות והצעות מחיר, מערכות פנימיות, אתרים ואפליקציות שמותקנות בטלפון (PWA), ואוטומציות עם בינה מלאכותית. מהאפיון ועד ההעלאה לאוויר.</p>
-      <p class="ab-why">גם אני למדתי פעם בשינון. זוכרים עד המבחן, שוכחים אחריו, ונתקעים בפעם הראשונה שהשאלה מנוסחת קצת אחרת. מאז אני מחפש קודם את השורש: למה זה עובד, ומה הבעיה האמיתית. ככה פותרים פעם אחת, ולא מטליאים שוב ושוב – וחוסכים הרבה זמן.</p>
+      <p class="ab-why">מעולם לא שיננתי. בכל נושא חיפשתי קודם את השורש – למה זה עובד, ומאיפה הבעיה באמת מגיעה. ככה פותרים פעם אחת במקום להטליא שוב ושוב, ומגלים כמה רחוק אפשר להגיע. את הדרך הזו אני מביא לכל מערכת שאני בונה ולכל תלמיד שאני מלמד.</p>
       <p>אני גם מלמד תכנות – יחיד וקבוצות קטנות, מהצעד הראשון ועד פרויקט שעולה לאוויר. כמו באפליקציה הזו: להבין, לא לשנן.</p>
       <h3>האפליקציה הזו</h3>
       <p>נבנתה כדי ללמוד למבחן התאוריה דרך הבנה: לכל טעות יש היגיון, ולכל היגיון יש תיקון.</p>
@@ -404,9 +405,11 @@ function about() {
         <h3 id="meet-h">על מה נדבר?</h3>
         <div class="meet-topics" role="radiogroup" aria-labelledby="meet-h">${MEET_TOPICS.map(([k, t]) => `<button type="button" role="radio" aria-checked="false" data-mt="${k}">${t}</button>`).join('')}</div>
         <div class="meet-go" id="meet-go" hidden>
-          <h3>ההודעה שתישלח</h3>
-          <p class="meet-msg" id="meet-msg"></p>
-          <p class="meet-tip">אפשר לערוך אותה לפני השליחה.</p>
+          <label class="meet-lbl" for="meet-name">השם שלך</label>
+          <input class="meet-name" id="meet-name" type="text" autocomplete="name" maxlength="40" placeholder="איך לפנות אליך?">
+          <label class="meet-lbl" for="meet-msg">ההודעה – אפשר לערוך</label>
+          <textarea class="meet-msg" id="meet-msg" rows="5" dir="rtl"></textarea>
+          <p class="meet-tip">מילים בין *כוכביות* יופיעו מודגשות בוואטסאפ.</p>
           <div class="meet-ch">
             <a class="mch wa" data-ch="wa" href="#" target="_blank" rel="noopener">${ic('message-circle')}<span><b>WhatsApp</b></span></a>
             ${android ? `<a class="mch wab" data-ch="wab" href="#" target="_blank" rel="noopener">${ic('message-circle')}<span><b>WhatsApp Business</b></span></a>` : ''}
@@ -423,12 +426,24 @@ function about() {
       const t = e.target.closest('[data-mt]');
       if (t) {
         sfx('tap'); d.querySelectorAll('[data-mt]').forEach(b => b.setAttribute('aria-checked', b === t));
-        const text = meetText(t.dataset.mt); d.querySelector('#meet-msg').textContent = text;
-        d.querySelectorAll('[data-ch]').forEach(a => { a.href = meetHref(a.dataset.ch, text); });
+        d._mt = t.dataset.mt; d._edited = false; d.querySelector('#meet-msg').value = meetText(d._mt, d.querySelector('#meet-name').value.trim());
         const g = d.querySelector('#meet-go'); g.hidden = false; g.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        return;
+      }
+      // הקישור נבנה ברגע הלחיצה – מהטקסט כפי שהמשתמש ערך אותו
+      const a = e.target.closest('[data-ch]');
+      if (a) { const txt = d.querySelector('#meet-msg').value.trim(); if (!txt) { e.preventDefault(); return; } a.href = meetHref(a.dataset.ch, txt); }
+    });
+    // שינוי שם: מעדכנים את ההודעה רק אם המשתמש עוד לא ערך אותה ידנית
+    d.addEventListener('input', e => {
+      if (e.target.id === 'meet-msg') { d._edited = true; return; }
+      if (e.target.id === 'meet-name') {
+        const n = e.target.value.trim();
+        if (d._mt && !d._edited) d.querySelector('#meet-msg').value = meetText(d._mt, n);
       }
     });
     d.addEventListener('close', () => show(false, false));
+    d.querySelector('#meet-name').value = state.profile?.name || '';
   }
   d.showModal(); sfx('tap');
 }
@@ -518,7 +533,8 @@ function homeProgress() {
   const P = pool(), rows = topicProgress(P), ex = myExams(), R = readiness(P), win = recentWin(P), fresh = !rows.some(r => r.ms > 0);
   const best = ex.length ? Math.max(...ex.map(e => nn(e.s))) : 0, ez = easyTopic(rows);
   const near = rows.filter(r => r.ms > 0 && r.next).sort((a, b) => a.next.need - b.next.need)[0];
-  const top = `<div class="hp-top"><h2 id="hp-h" class="h3">${ic('trending-up')} ההתקדמות שלך</h2><a class="hp-all" href="#me">לכל הנתונים ${ic('chevron-left')}</a></div>`;
+  // הכותרת עצמה היא הקישור לכל הנתונים – בלי טקסט נוסף לידה
+  const top = `<div class="hp-top"><h2 id="hp-h" class="h3"><a class="hd-link" href="#me">${ic('trending-up')} ההתקדמות שלך ${ic('chevron-left', 'hd-chev')}</a></h2></div>`;
   const exLine = `<a class="hp-ex" href="#exam">${ic('flag')}<span>${ex.length ? `מבחנים מלאים: שיא <b class="num"><bdi>${best}/30</bdi></b> · אחרונים ${ex.slice(-3).map(e => `<span class="xd ${nn(e.s) >= 26 ? 'ok' : 'no'} num" title="${nn(e.s) >= 26 ? 'עבר' : 'לא עבר'}">${nn(e.s)}</span>`).join('')}` : 'מבחנים מלאים: עוד לא נבחנת'}</span></a>`;
   const rings = `<div class="mv-rings">${rows.map(r => `<a class="mv-ra tc-${r.t}" href="${r.ms > 0 ? r.href : r.href + '*5'}" aria-label="${esc(r.title)}: ${r.ms > 0 ? pctTxt(r) + ' שליטה' : 'עוד לא התחלת'}">${ringBox(r, 46)}<span class="mv-rl">${esc(r.title)}</span></a>`).join('')}</div>`;
   if (fresh) return `<section class="panel hprog mv fresh" aria-labelledby="hp-h">${top}
@@ -640,7 +656,7 @@ function nextExamStep(o) {
 }
 function examStepRow(o) {
   const x = o.j.S && nextExamStep(o); if (!x) return '';
-  return `<div class="rows hstep"><a class="rowi" href="${x.href}">${sg(x.shape, x.icon)}<span class="t"><small>המבחן הבא</small><b>${esc(x.t)}</b><small>${x.ready ? 'אפשר כבר עכשיו' : `מומלץ אחרי תחנה ${x.after}`}</small></span>${ic('chevron-left', 'chev')}</a></div>`;
+  return `<div class="rows hstep"><a class="rowi" href="${x.href}">${sg(x.shape, x.icon)}<span class="t"><small class="lbl">המבחן הבא</small><b class="ttl">${esc(x.t)}</b></span><span class="st-pill ${x.ready ? 'go' : ''}">${x.ready ? 'פתוח' : `אחרי תחנה ${x.after}`}</span>${ic('chevron-left', 'chev')}</a></div>`;
 }
 // מבחן שהזמן שלו נגמר כשהאפליקציה הייתה סגורה: התשובות נשמרו, מגישים ורואים ציון
 function expiredRow(d) {
@@ -1899,7 +1915,7 @@ const stEst = s => { const n = stLeft(s); return `כ-${n} שאלות · כ-${Mat
 const partInfo = s => { const start = (s.part - 1) * PART, size = Math.max(0, Math.min(PART, s.total - start)), done = Math.min(size, Math.max(0, s.answered - start)); return { size, done, rem: size - done }; };
 // יחידת הלימוד היומיומית: חלק של כ-15 שאלות (לא כל התחנה)
 // שורת פרטים "א · ב · ג" → תגיות קטנות שאפשר לסרוק בעין; הטקסט עצמו לא משתנה
-const chips = (t, cls = '') => `<span class="mchips ${cls}">${t.split(' · ').map(x => `<span class="mchip">${x}</span>`).join('')}</span>`;
+const chips = (t, cls = '') => { const [h, ...r] = t.split(' · '); return `<span class="mchips ${cls}"><span class="mchip lead">${h}</span>${r.map(x => `<span class="mchip">${x}</span>`).join('')}</span>`; };
 const partEst = s => { const r = s.phase === 'fix' ? s.wrong : partInfo(s).rem || PART; return `חלק ${s.part} מתוך ${s.parts} · ${plural(r, 'שאלה אחת', 'שאלות')} · כ-${Math.max(1, Math.round(r * SEC_PER_Q / 60))} דק'`; };
 const jrStateTag = (cls, open) => cls === 'cur' ? `<em>${open ? 'באמצע' : 'הצעד הבא'}</em>` : '';
 

@@ -1976,3 +1976,19 @@ dialog.sheet, dialog.vmodal, .sheet-in { overscroll-behavior: contain; }
 .mch.wab { background: #128C7E; }
 .mch.sms { background: var(--ink); color: var(--surface); }
 .mch:active { transform: scale(.98); }
+/* כותרת שהיא קישור (במקום "לכל הנתונים" נפרד) */
+.hd-link { display: inline-flex; align-items: center; gap: 6px; color: inherit; text-decoration: none; min-height: 44px; }
+.hd-link .hd-chev { width: 18px; height: 18px; color: var(--blue); }
+.hd-link:active { opacity: .7; }
+/* שורת "המבחן הבא": תווית קטנה, כותרת גדולה, סטטוס כתגית */
+.rowi .t .lbl { display: block; font-size: .78rem; font-weight: 700; color: var(--mute); letter-spacing: 0; }
+.rowi .t .ttl { font-size: 1.12rem; line-height: 1.25; }
+.st-pill { flex: none; padding: 5px 11px; border-radius: 99px; font-size: .82rem; font-weight: 800; background: var(--line); color: var(--ink2); white-space: nowrap; }
+.st-pill.go { background: color-mix(in srgb, var(--green, #16A34A) 16%, transparent); color: var(--green, #15803D); }
+/* פרטי תחנה: התגית הראשית לבדה בשורה */
+.mchip.lead { flex-basis: 100%; min-height: 34px; font-size: 1rem; font-weight: 800; }
+/* קביעת פגישה: שם + הודעה לעריכה */
+.meet-lbl { display: block; margin: 12px 0 6px; font-weight: 700; font-size: .92rem; }
+.meet-name { width: 100%; min-height: 48px; padding: 10px 14px; border-radius: 12px; border: 2px solid var(--line); background: var(--surface); color: var(--ink); font: 600 1rem var(--body); }
+textarea.meet-msg { width: 100%; border: 2px solid transparent; font: inherit; resize: vertical; min-height: 130px; }
+.meet-name:focus, textarea.meet-msg:focus { outline: none; border-color: var(--blue); }
