@@ -267,7 +267,7 @@ function support(arg) {
 }
 // חלון התשלום: ביט / פייבוקס (מעתיק את המספר ופותח את האפליקציה באנדרואיד), העברה בנקאית עם "העתק" לכל פרט, "שילמתי" → תודה
 const PAY_APPS = { bit: 'com.bnhp.payments.paymentsapp', pbx: 'com.payboxapp' };
-const BUILD = 42; // לעדכן יחד עם V ב-sw.js – מוצג ב'על האפליקציה' כדי לדעת איזו גרסה רצה
+const BUILD = 43; // לעדכן יחד עם V ב-sw.js – מוצג ב'על האפליקציה' כדי לדעת איזו גרסה רצה
 // אישור העתקה: מילוי ירוק שמתפשט מנקודת הנגיעה, טבעת שנסגרת ו-✓ שנכתב בקו, ותווית קצרה
 function copiedFx(b, e, label) {
   const r = b.getBoundingClientRect(), x = e.clientX ? e.clientX - r.left : r.width / 2, y = e.clientY ? e.clientY - r.top : r.height / 2;
