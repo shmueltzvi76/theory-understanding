@@ -4,12 +4,13 @@ import { state, save } from './store.js';
 const S = () => (state.settings ||= {});
 let ctx = null;
 function ac() {
-  if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; ctx = new A(); }
+  if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; try { ctx = new A({ latencyHint: 'interactive' }); } catch { ctx = new A(); } }
   if (ctx.state === 'suspended') ctx.resume();
   return ctx;
 }
-// iOS/Chrome דורשים מחווה של המשתמש לפני השמעה – מאתחלים בנגיעה הראשונה
-['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, () => { if (S().sound !== false) ac(); }, { once: true, passive: true }));
+// iOS/Chrome דורשים מחווה לפני השמעה; אנדרואיד גם "מרדים" את מנוע השמע אחרי זמן/ברקע.
+// מעירים אותו בכל נגיעה (pointerdown קודם ל-click בעשרות מילישניות) – כך הצליל של הלחיצה לא מחכה להתעוררות
+['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, () => { if (S().sound !== false) ac(); }, { passive: true, capture: true }));
 
 // תו בודד עם מעטפת ADSR קצרה; גל sine/triangle רך – לא מעייף בחזרות רבות
 function tone(freq, start, dur, type = 'sine', vol = 1) {
@@ -18,7 +19,7 @@ function tone(freq, start, dur, type = 'sine', vol = 1) {
   const o = c.createOscillator(), g = c.createGain();
   o.type = type; o.frequency.setValueAtTime(freq, t);
   g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(v, t + 0.012);
+  g.gain.exponentialRampToValueAtTime(v, t + 0.006);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
 }

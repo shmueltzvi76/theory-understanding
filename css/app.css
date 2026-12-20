@@ -1938,3 +1938,41 @@ dialog.sheet, dialog.vmodal, .sheet-in { overscroll-behavior: contain; }
 .spa-rec { position: absolute; top: -9px; inset-inline-start: 14px; padding: 4px 10px; border-radius: 999px; background: #FFD23F; color: #5A2500; font: 800 12.5px/1 var(--body); box-shadow: 0 3px 8px -3px #0005; }
 @media (max-width: 380px) { .spa { margin-inline: -14px; } }
 @media (min-width: 1024px) { .spa { margin-top: -32px; } }
+/* ---------- שורות פרטים כתגיות (במקום "א · ב · ג" שנשבר באמצע) ---------- */
+.mchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 2px; }
+.mchip { display: inline-flex; align-items: center; min-height: 28px; padding: 3px 10px; border-radius: 8px; font-size: .9rem; font-weight: 700; line-height: 1.2;
+  background: color-mix(in srgb, var(--blue) 9%, transparent); color: var(--ink2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hcard .mchip { background: rgba(255, 255, 255, .16); color: #fff; }
+.hcard .mchip:first-child { background: #fff; color: var(--blue); }
+.hcard.done .mchip:first-child { color: var(--guide); }
+/* רישיון בכותרת: תגית שאפשר ללחוץ להחלפה */
+.hi .sub .lic-pill { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 4px 12px 4px 14px; border-radius: 99px;
+  background: var(--surface); color: var(--ink); font-weight: 700; font-size: .95rem; text-decoration: none; box-shadow: var(--sh-1); }
+.hi .sub .lic-pill:active { transform: scale(.97); }
+/* ההתקדמות (משתמש חדש): משפט ראשי + הסבר קטן */
+.hprog.mv .hp-cheer { display: grid; gap: 2px; margin: 2px 0 4px; }
+.hp-cheer b { font-size: 1.05rem; color: var(--ink); }
+.hp-cheer span { font-weight: 500; font-size: .92rem; color: var(--mute); }
+/* כפתור פעולה בשתי שורות: פועל גדול + פירוט */
+.cta2 { display: grid; gap: 1px; text-align: right; line-height: 1.2; }
+.cta2 b { font-size: 1.12rem; } .cta2 small { font-size: .9rem; font-weight: 600; opacity: .9; }
+.mv-start { padding-block: 10px; }
+
+/* ---------- "על המפתח": קביעת פגישה ---------- */
+.ab-why { padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--blue) 7%, var(--surface)); }
+.meet-back { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--blue); font: 700 .95rem var(--body); cursor: pointer; }
+.meet h3 { margin: 10px 0 8px; }
+.meet-topics { display: grid; gap: 8px; }
+.meet-topics button { min-height: 50px; padding: 10px 14px; border-radius: 14px; border: 2px solid var(--line); background: var(--surface); color: var(--ink);
+  font: 700 1rem var(--body); text-align: right; cursor: pointer; transition: border-color .15s, background-color .15s; }
+.meet-topics button[aria-checked=true] { border-color: var(--blue); background: color-mix(in srgb, var(--blue) 10%, var(--surface)); color: var(--blue); }
+.meet-msg { margin: 0; padding: 12px 14px; border-radius: 14px 14px 4px 14px; background: #DCF8C6; color: #111B21; white-space: pre-line; line-height: 1.5; font-size: .97rem; }
+:root[data-scheme=dark] .meet-msg { background: #005C4B; color: #E9EDEF; }
+.meet-tip { margin: 6px 0 0; font-size: .85rem; color: var(--mute); }
+.meet-ch { display: grid; gap: 8px; margin-top: 12px; }
+.mch { display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 0 16px; border-radius: 14px; color: #fff; text-decoration: none; font-size: 1.02rem; }
+.mch .ic { width: 22px; height: 22px; }
+.mch.wa { background: #25D366; color: #0B2E1B; }
+.mch.wab { background: #128C7E; }
+.mch.sms { background: var(--ink); color: var(--surface); }
+.mch:active { transform: scale(.98); }

@@ -268,7 +268,7 @@ function support(arg) {
 }
 // חלון התשלום: ביט / פייבוקס (מעתיק את המספר ופותח את האפליקציה באנדרואיד), העברה בנקאית עם "העתק" לכל פרט, "שילמתי" → תודה
 const PAY_APPS = { bit: 'com.bnhp.payments.paymentsapp', pbx: 'com.payboxapp' };
-const BUILD = 46; // לעדכן יחד עם V ב-sw.js – מוצג ב'על האפליקציה' כדי לדעת איזו גרסה רצה
+const BUILD = 47; // לעדכן יחד עם V ב-sw.js – מוצג ב'על האפליקציה' כדי לדעת איזו גרסה רצה
 // אישור העתקה: מילוי ירוק שמתפשט מנקודת הנגיעה, טבעת שנסגרת ו-✓ שנכתב בקו, ותווית קצרה
 function copiedFx(b, e, label) {
   const r = b.getBoundingClientRect(), x = e.clientX ? e.clientX - r.left : r.width / 2, y = e.clientY ? e.clientY - r.top : r.height / 2;
@@ -299,11 +299,10 @@ function paySheet(x) {
     if (e.target === d || e.target.closest('.x')) return d.close();
     const b = e.target.closest('[data-copy]'), k = b?.dataset.copy;
     if (k) {
-      // רטט מיד בלחיצה (בתוך מחוות המשתמש – אחרי await הדפדפן עלול לחסום)
-      if (state.settings.vibrate !== false && document.documentElement.dataset.theme !== 'night') { try { navigator.vibrate?.([14, 50, 26]); } catch {} }
+      if (e.detail === 0) copyFeel(); // מקלדת: אין pointerdown
       const app = PAY_APPS[k], ok = await copy(app ? bitText() : k === 'bank' ? bankText() : VAL[k]);
       if (!ok) { toast('לא הצלחתי להעתיק. אפשר לסמן ולהעתיק ידנית.', 'warn'); return; }
-      sfx('ok'); copiedFx(b, e, app ? (android ? `הועתק!<small>פותח את ${k === 'bit' ? 'ביט' : 'פייבוקס'}…</small>` : 'המספר הועתק') : k === 'bank' ? 'הכל הועתק' : 'הועתק');
+      copiedFx(b, e, app ? (android ? `הועתק!<small>פותח את ${k === 'bit' ? 'ביט' : 'פייבוקס'}…</small>` : 'המספר הועתק') : k === 'bank' ? 'הכל הועתק' : 'הועתק');
       d.querySelector('#pay-live').textContent = app ? 'המספר הועתק' : k === 'bank' ? 'כל הפרטים הועתקו' : 'הועתק';
       // אנדרואיד: אחרי שהאישור נראה – פותחים את האפליקציה עצמה (MAIN/LAUNCHER; בלי זה כרום שולח לחנות)
       if (app && android) setTimeout(() => { location.href = `intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=${app};end`; }, 1300);
@@ -315,6 +314,9 @@ function paySheet(x) {
       d.querySelector('#pay-ok').onclick = () => { d.close(); go('#home'); };
     }
   });
+  // צליל ורטט כבר בנגיעה (pointerdown) – לא מחכים ל-click ולהעתקה, כדי שלא יגיעו באיחור
+  const copyFeel = () => { sfx('ok'); if (state.settings.vibrate !== false && document.documentElement.dataset.theme !== 'night') { try { navigator.vibrate?.([14, 50, 26]); } catch {} } };
+  d.addEventListener('pointerdown', e => { if (e.button === 0 && e.target.closest('[data-copy]')) copyFeel(); });
   d.addEventListener('close', () => d.remove());
   d.showModal(); d.querySelector('[data-copy="bit"]').focus();
 }
@@ -362,27 +364,71 @@ function quickSettings() {
   };
   fill(); if (!d.open) { d.showModal(); qsAt = performance.now(); d.querySelector('.x')?.focus(); } sfx('tap');
 }
-// חלון "על המפתח"
+// חלון "על המפתח" + קביעת פגישה: קודם בוחרים נושא, ואז ערוץ (וואטסאפ / וואטסאפ עסקי / SMS) עם הודעה מוכנה
+const MEET_PHONE = '0539311073', MEET_INTL = '972539311073';
+const MEET_TOPICS = [
+  ['lesson', 'שיעור פרטי בתכנות', 'שיעור פרטי בתכנות'],
+  ['build', 'בניית אפליקציה או מערכת לעסק', 'בניית אפליקציה או מערכת לעסק שלי'],
+  ['ai', 'אוטומציה ובינה מלאכותית לעסק', 'אוטומציה ובינה מלאכותית לעסק שלי'],
+  ['other', 'משהו אחר', ''],
+];
+const meetText = k => { const t = MEET_TOPICS.find(x => x[0] === k);
+  return `היי שמואל, הגעתי אליך דרך האפליקציה "תאוריה בהבנה" 🙂\n${t?.[2] ? `אשמח לקבוע שיחת היכרות קצרה על ${t[2]}.` : 'אשמח לקבוע שיחת היכרות קצרה. רציתי להתייעץ איתך על:'}\nמתי נוח לך השבוע?`; };
+function meetHref(ch, text) {
+  const enc = encodeURIComponent(text), wa = `https://wa.me/${MEET_INTL}?text=${enc}`;
+  if (ch === 'sms') return `sms:${MEET_PHONE}${/iPhone|iPad|iPod/i.test(navigator.userAgent) ? '&' : '?'}body=${enc}`;
+  if (!/Android/i.test(navigator.userAgent)) return wa;
+  // אנדרואיד: בוחרים בדיוק איזו אפליקציה תיפתח; בלי האפליקציה – wa.me בדפדפן
+  return `intent://send?phone=${MEET_INTL}&text=${enc}#Intent;scheme=whatsapp;package=${ch === 'wab' ? 'com.whatsapp.w4b' : 'com.whatsapp'};S.browser_fallback_url=${encodeURIComponent(wa)};end`;
+}
 function about() {
   let d = document.getElementById('about');
   if (!d) {
+    const android = /Android/i.test(navigator.userAgent);
     d = document.createElement('dialog'); d.id = 'about'; d.className = 'sheet'; d.setAttribute('aria-labelledby', 'about-h');
     d.innerHTML = `<div class="sheet-in">
       <button class="x" type="button" aria-label="סגירה">${ic('x')}</button>
       <div class="who"><span class="av big" aria-hidden="true">שצ</span><div><h2 id="about-h">שמואל צבי כהן</h2><p>מפתח Full-stack ומורה לתכנות</p></div></div>
+      <div class="ab-main">
       <p>אני בונה מערכות ואפליקציות שעושות עבודה אמיתית בעסק: ניהול לקוחות והצעות מחיר, מערכות פנימיות, אתרים ואפליקציות שמותקנות בטלפון (PWA), ואוטומציות עם בינה מלאכותית. מהאפיון ועד ההעלאה לאוויר.</p>
-      <p>הרקע שלי בהנדסת חשמל, ולכן אני ניגש לכל מערכת כמו למעגל: קודם מבינים איך הזרם זורם, ורק אחר כך מחברים רכיבים.</p>
+      <p class="ab-why">גם אני למדתי פעם בשינון. זוכרים עד המבחן, שוכחים אחריו, ונתקעים בפעם הראשונה שהשאלה מנוסחת קצת אחרת. מאז אני מחפש קודם את השורש: למה זה עובד, ומה הבעיה האמיתית. ככה פותרים פעם אחת, ולא מטליאים שוב ושוב – וחוסכים הרבה זמן.</p>
       <p>אני גם מלמד תכנות – יחיד וקבוצות קטנות, מהצעד הראשון ועד פרויקט שעולה לאוויר. כמו באפליקציה הזו: להבין, לא לשנן.</p>
       <h3>האפליקציה הזו</h3>
       <p>נבנתה כדי ללמוד למבחן התאוריה דרך הבנה: לכל טעות יש היגיון, ולכל היגיון יש תיקון.</p>
       <div class="contact">
-        <a class="btn" href="mailto:${REPORT_TO}?subject=${encodeURIComponent('פנייה מאפליקציית תאוריה בהבנה')}">${ic('mail')} שליחת מייל</a>
-        <a class="btn ghost" href="https://github.com/shmueltzvi76" target="_blank" rel="noopener">${ic('code-xml')} GitHub</a>
-      </div>
-      <p class="hint">theory.app.feedback@gmail.com</p></div>`;
+        <button class="btn" type="button" id="meet-open">${ic('calendar-days')} לקבוע פגישה</button>
+        <a class="btn ghost" href="mailto:${REPORT_TO}?subject=${encodeURIComponent('פנייה מאפליקציית תאוריה בהבנה')}">${ic('mail')} שליחת מייל</a>
+      </div></div>
+      <div class="meet" id="meet" hidden>
+        <button class="meet-back" type="button" id="meet-back">${ic('chevron-right')} חזרה</button>
+        <h3 id="meet-h">על מה נדבר?</h3>
+        <div class="meet-topics" role="radiogroup" aria-labelledby="meet-h">${MEET_TOPICS.map(([k, t]) => `<button type="button" role="radio" aria-checked="false" data-mt="${k}">${t}</button>`).join('')}</div>
+        <div class="meet-go" id="meet-go" hidden>
+          <h3>ההודעה שתישלח</h3>
+          <p class="meet-msg" id="meet-msg"></p>
+          <p class="meet-tip">אפשר לערוך אותה לפני השליחה.</p>
+          <div class="meet-ch">
+            <a class="mch wa" data-ch="wa" href="#" target="_blank" rel="noopener">${ic('message-circle')}<span><b>WhatsApp</b></span></a>
+            ${android ? `<a class="mch wab" data-ch="wab" href="#" target="_blank" rel="noopener">${ic('message-circle')}<span><b>WhatsApp Business</b></span></a>` : ''}
+            <a class="mch sms" data-ch="sms" href="#">${ic('smartphone')}<span><b>הודעת SMS</b></span></a>
+          </div>
+        </div>
+      </div></div>`;
     document.body.appendChild(d);
-    d.querySelector('.x').onclick = () => d.close();
-    d.addEventListener('click', e => { if (e.target === d) d.close(); });
+    const show = (meet, focus = true) => { d.querySelector('.ab-main').hidden = meet; d.querySelector('#meet').hidden = !meet; if (focus) d.querySelector(meet ? '#meet-back' : '#meet-open').focus(); };
+    d.addEventListener('click', e => {
+      if (e.target === d || e.target.closest('.x')) return d.close();
+      if (e.target.closest('#meet-open')) { sfx('tap'); return show(true); }
+      if (e.target.closest('#meet-back')) { sfx('tap'); return show(false); }
+      const t = e.target.closest('[data-mt]');
+      if (t) {
+        sfx('tap'); d.querySelectorAll('[data-mt]').forEach(b => b.setAttribute('aria-checked', b === t));
+        const text = meetText(t.dataset.mt); d.querySelector('#meet-msg').textContent = text;
+        d.querySelectorAll('[data-ch]').forEach(a => { a.href = meetHref(a.dataset.ch, text); });
+        const g = d.querySelector('#meet-go'); g.hidden = false; g.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    });
+    d.addEventListener('close', () => show(false, false));
   }
   d.showModal(); sfx('tap');
 }
@@ -437,7 +483,7 @@ function onboarding() {
 function home() {
   const L = lic(), o = jOverview(), draft = loadExamDraft(), xDraft = !draft && loadExamDraft(Date.now(), true), name = state.profile?.name;
   const h = new Date().getHours(), hi = h < 5 ? 'לילה טוב' : h < 12 ? 'בוקר טוב' : h < 17 ? 'צהריים טובים' : 'ערב טוב';
-  const m = view(`<header class="hi">${themeBtn()}<h1>${hi}${name ? `, ${esc(name)}` : ''}</h1><p class="sub">${ic(GROUP_IC[L.group])} רישיון ${esc(L.name)}</p></header>
+  const m = view(`<header class="hi">${themeBtn()}<h1>${hi}${name ? `, ${esc(name)}` : ''}</h1><p class="sub"><a class="lic-pill" href="#onboarding" aria-label="רישיון ${esc(L.name)} – להחלפת רישיון">${ic(GROUP_IC[L.group])} רישיון ${esc(L.name)}</a></p></header>
     ${homeCard(o)}
     ${draft ? resumeRow(draft) : xDraft ? expiredRow(xDraft) : examStepRow(o)}
     ${homeProgress()}
@@ -463,7 +509,7 @@ function homeCard(o) {
   return `<section class="jr-home road-hero" aria-label="המסלול שלך"><a class="hcard jr-plate" href="${stHref(n)}">
     <span class="hc-kick">${due ? `${ic('refresh-cw')} ברוך שובך · ${plural(due, 'חזרה אחת מחכה', 'חזרות מחכות')}` : `${ic(o.open ? 'play' : 'milestone')} ${kick}`}</span>
     <b class="hc-t">${esc(cur.st.title)}</b>
-    <span class="hc-n">${j.fast ? 'המסלול המהיר · ' : ''}תחנה ${n} מתוך ${j.S} · ${s.phase === 'fix' ? stEst(s) : partEst(s)}</span>${bar}
+    ${chips(`${j.fast ? 'המסלול המהיר · ' : ''}תחנה ${n} מתוך ${j.S} · ${s.phase === 'fix' ? stEst(s) : partEst(s)}`, 'hc-n')}${bar}
     <span class="btn hc-go">${ic('play')} ${go}</span></a></section>`;
 }
 // ההתקדמות שלך בקטן: מד מוכנות, רצף ושבוע, טבעת לכל נושא, הישג אחרון ואבן הדרך הקרובה, שורת מבחנים.
@@ -476,8 +522,8 @@ function homeProgress() {
   const exLine = `<a class="hp-ex" href="#exam">${ic('flag')}<span>${ex.length ? `מבחנים מלאים: שיא <b class="num"><bdi>${best}/30</bdi></b> · אחרונים ${ex.slice(-3).map(e => `<span class="xd ${nn(e.s) >= 26 ? 'ok' : 'no'} num" title="${nn(e.s) >= 26 ? 'עבר' : 'לא עבר'}">${nn(e.s)}</span>`).join('')}` : 'מבחנים מלאים: עוד לא נבחנת'}</span></a>`;
   const rings = `<div class="mv-rings">${rows.map(r => `<a class="mv-ra tc-${r.t}" href="${r.ms > 0 ? r.href : r.href + '*5'}" aria-label="${esc(r.title)}: ${r.ms > 0 ? pctTxt(r) + ' שליטה' : 'עוד לא התחלת'}">${ringBox(r, 46)}<span class="mv-rl">${esc(r.title)}</span></a>`).join('')}</div>`;
   if (fresh) return `<section class="panel hprog mv fresh" aria-labelledby="hp-h">${top}
-    <p class="hp-cheer">${rows.length} נושאים מחכים לך. כל תשובה נכונה ממלאת את הטבעת של הנושא.</p>
-    ${ez ? `<a class="btn wide mv-start tc-${ez.t}" href="${ez.href}*5">${ic('play')}<span>מתחילים! 5 שאלות ראשונות ${inTopic(ez)}</span>${ic('chevron-left')}</a>` : ''}
+    <p class="hp-cheer"><b>${rows.length} נושאים מחכים לך.</b> <span>כל תשובה נכונה ממלאת את הטבעת של הנושא.</span></p>
+    ${ez ? `<a class="btn wide mv-start tc-${ez.t}" href="${ez.href}*5">${ic('play')}<span class="cta2"><b>מתחילים!</b><small>5 שאלות ראשונות ${inTopic(ez)}</small></span>${ic('chevron-left')}</a>` : ''}
     ${rings}${exLine}</section>`;
   return `<section class="panel hprog mv" aria-labelledby="hp-h">${top}
     <a class="mv-ready" href="#me">${fuelGauge(R.r)}<span class="mv-rt"><small>מוכנות למבחן</small><b><span class="num">${pct(R.r)}</span> · ${R.label}</b><small>${R.ex.length ? `ידע במאגר ${pct(R.K)} + ${plural(R.ex.length, 'המבחן האחרון', 'המבחנים האחרונים')}` : 'לפי הידע בנושאים. מבחן מלא ישלים את התמונה.'}</small></span></a>
@@ -560,7 +606,7 @@ function meProgress(P, rows) {
   const ez = easyTopic(rows), fresh = !rows.some(r => r.ms > 0) && !R.ex.length;
   return `<h2>מוכנות למבחן</h2>
     <section class="panel mv mv-me${fresh ? ' fresh' : ''}"><div class="mv-ready big">${fuelGauge(R.r)}<span class="mv-rt"><small>מוכנות למבחן</small>${fresh ? '<b>המיכל מחכה לדלק</b><small>כל תשובה נכונה ממלאת אותו, ומבחן מלא משלים את התמונה.</small>' : `<b><span class="num">${pct(R.r)}</span> · ${R.label}</b>`}</span></div>
-      ${fresh ? (ez ? `<a class="btn wide mv-start" href="${ez.href}*5">${ic('play')}<span>מתחילים! 5 שאלות ראשונות ${inTopic(ez)}</span>${ic('chevron-left')}</a>` : '') : `<div class="mv-parts"><div><small>ידע במאגר</small><b class="num">${pct(R.K)}</b><span>כמה מהשאלות אתה זוכר היום. מה שנשכח – יורד.</span></div>
+      ${fresh ? (ez ? `<a class="btn wide mv-start" href="${ez.href}*5">${ic('play')}<span class="cta2"><b>מתחילים!</b><small>5 שאלות ראשונות ${inTopic(ez)}</small></span>${ic('chevron-left')}</a>` : '') : `<div class="mv-parts"><div><small>ידע במאגר</small><b class="num">${pct(R.K)}</b><span>כמה מהשאלות אתה זוכר היום. מה שנשכח – יורד.</span></div>
         <div><small>מבחנים מלאים</small><b class="num">${R.ex.length ? `<bdi>${R.avgS.toFixed(1).replace(/\.0$/, '')}/30</bdi>` : '—'}</b><span>${R.ex.length ? `ממוצע ${plural(R.ex.length, 'המבחן האחרון', 'המבחנים האחרונים')} · ${R.passed ? `עברת ${R.passed}` : 'עוד לא עברת'}` : 'עוד לא. בלי מבחן מלא המדד נעצר ב-60%.'}</span></div></div>`}
       ${weekRow(P, true)}
       ${win ? `<p class="mv-win">${ic('sparkles')}<span>${win.when} ענית נכון על ${plural(win.n, 'שאלה חדשה אחת', 'שאלות חדשות')}</span></p>` : ''}
@@ -1852,6 +1898,8 @@ const stEst = s => { const n = stLeft(s); return `כ-${n} שאלות · כ-${Mat
 // החלק הנוכחי בסבב הלימוד: גודלו, כמה כבר נענו בו וכמה נשארו
 const partInfo = s => { const start = (s.part - 1) * PART, size = Math.max(0, Math.min(PART, s.total - start)), done = Math.min(size, Math.max(0, s.answered - start)); return { size, done, rem: size - done }; };
 // יחידת הלימוד היומיומית: חלק של כ-15 שאלות (לא כל התחנה)
+// שורת פרטים "א · ב · ג" → תגיות קטנות שאפשר לסרוק בעין; הטקסט עצמו לא משתנה
+const chips = (t, cls = '') => `<span class="mchips ${cls}">${t.split(' · ').map(x => `<span class="mchip">${x}</span>`).join('')}</span>`;
 const partEst = s => { const r = s.phase === 'fix' ? s.wrong : partInfo(s).rem || PART; return `חלק ${s.part} מתוך ${s.parts} · ${plural(r, 'שאלה אחת', 'שאלות')} · כ-${Math.max(1, Math.round(r * SEC_PER_Q / 60))} דק'`; };
 const jrStateTag = (cls, open) => cls === 'cur' ? `<em>${open ? 'באמצע' : 'הצעד הבא'}</em>` : '';
 
