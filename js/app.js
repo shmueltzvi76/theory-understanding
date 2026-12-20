@@ -11,7 +11,7 @@ import { MANEUVERS, maneuversFor, renderManeuver } from './parking.js';
 import { SCENARIOS, runScenario } from './hazard.js';
 import { ttsSupported, hasHebrewVoice, speak, stop as stopSpeech, ttsOpts, recOn } from './tts.js';
 import { sayBtn, tuneBtn, autoSay, mountTtsSettings, speakRecSample } from './say.js';
-import { MENU, BIT_PHONE, PAYBOX_LINK, BANK, APP_NAME, bitText, bankText, copy } from './support.js';
+import { MENU, BIT_PHONE, BANK, APP_NAME, bitText, bankText, copy } from './support.js';
 import { exportBackup, readBackup } from './backup.js';
 import { roadtestFor } from './roadtest.js';
 import { sectionsFor, walkSVG, variantOf, airDefault } from './pretrip.js';
@@ -269,29 +269,30 @@ function support(arg) {
 const PAY_APPS = { bit: 'com.bnhp.payments.paymentsapp', pbx: 'com.payboxapp' };
 function paySheet(x) {
   const d = document.createElement('dialog'); d.className = 'sheet spa-sheet'; d.setAttribute('aria-labelledby', 'pay-h'); document.body.appendChild(d);
-  const android = /Android/i.test(navigator.userAgent);
   const row = (k, label, val) => `<div class="spa-br"><span>${label}</span><b><bdi>${esc(val)}</bdi></b><button class="spa-cp" type="button" data-copy="${k}" aria-label="העתקת ${label}">העתק</button></div>`;
-  const app = (k, nm, he) => `<button class="spa-app ${k}" type="button" data-copy="${k}"><span class="nm">${nm}</span><span class="tx"><bdi>${BIT_PHONE}</bdi></span><span class="hn">${android ? `מעתיק את המספר ופותח את ${he}` : 'מעתיק את המספר'}</span></button>`;
+  const app = (k, nm) => `<button class="spa-app ${k}" type="button" data-copy="${k}" aria-label="העתקת מספר הטלפון ל${nm}"><span class="nm">${nm}</span><span class="tx"><bdi>${BIT_PHONE}</bdi></span><span class="hn">${ic('copy', 'inl')} לחצו להעתקת המספר</span></button>`;
   d.innerHTML = `<div class="sheet-in spa-pay">
     <button class="x" type="button" aria-label="סגירה">${ic('x')}</button>
     <h2 id="pay-h" class="spa-ph">איך נוח לך<em>לפנק?</em></h2>
     <div class="spa-sum"><span class="spa-img">${x.svg}</span><span><b>${esc(x.t)}</b><span class="spa-amt">${x.p ? `<bdi>${x.p} ₪</bdi>` : 'בסכום שתבחר'}</span></span></div>
-    <div class="spa-apps">${app('bit', 'bit', 'ביט')}${app('pbx', 'PayBox', 'פייבוקס')}</div>
+    <div class="spa-apps">${app('bit', 'bit')}${app('pbx', 'PayBox')}</div>
     <div class="spa-bank"><div class="spa-bh">${ic('landmark', 'inl')} העברה בנקאית</div>
       ${row('b-bank', 'בנק', BANK.bank)}${row('b-branch', 'סניף', BANK.branch)}${row('b-acc', 'חשבון', BANK.account)}${row('b-name', 'על שם', BANK.name)}${row('b-why', 'סיבת ההעברה', BANK.why)}
       <button class="spa-cpall" type="button" data-copy="bank">${ic('copy')} העתק את כל הפרטים</button></div>
+    <p id="pay-live" class="sr-only" aria-live="polite"></p>
     <button class="spa-done" type="button" id="paid">שילמתי – תודה! 💛</button></div>`;
   const VAL = { 'b-bank': BANK.bank, 'b-branch': BANK.branch, 'b-acc': BANK.account, 'b-name': BANK.name, 'b-why': BANK.why };
   d.addEventListener('click', async e => {
     if (e.target === d || e.target.closest('.x')) return d.close();
-    const k = e.target.closest('[data-copy]')?.dataset.copy;
+    const b = e.target.closest('[data-copy]'), k = b?.dataset.copy;
     if (k) {
       const ok = await copy(PAY_APPS[k] ? bitText() : k === 'bank' ? bankText() : VAL[k]);
-      toast(ok ? (PAY_APPS[k] ? 'המספר הועתק.' : k === 'bank' ? 'כל הפרטים הועתקו.' : 'הועתק.') : 'לא הצלחתי להעתיק. אפשר לסמן ולהעתיק ידנית.', ok ? 'info' : 'warn');
-      // פייבוקס עם קישור תשלום אישי (קבוצה): נפתח ישר על המסך עם הנמען
-      if (k === 'pbx' && PAYBOX_LINK) { setTimeout(() => { location.href = PAYBOX_LINK; }, 300); return; }
-      // אנדרואיד: מפעילים את האפליקציה עצמה (MAIN/LAUNCHER). בלי action, כרום מעביר לחנות גם כשהאפליקציה מותקנת
-      if (ok && PAY_APPS[k] && android) setTimeout(() => { location.href = `intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=${PAY_APPS[k]};end`; }, 400);
+      if (!ok) { toast('לא הצלחתי להעתיק. אפשר לסמן ולהעתיק ידנית.', 'warn'); return; }
+      // אישור על הכפתור עצמו: ✓ שנכנס במקום הטקסט, ולקורא מסך – הכרזה שקטה
+      sfx('tap'); navigator.vibrate?.(20);
+      b.classList.remove('spa-ok'); void b.offsetWidth; b.classList.add('spa-ok');
+      clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove('spa-ok'), 1600);
+      d.querySelector('#pay-live').textContent = PAY_APPS[k] ? 'המספר הועתק' : k === 'bank' ? 'כל הפרטים הועתקו' : 'הועתק';
       return;
     }
     if (e.target.closest('#paid')) {
