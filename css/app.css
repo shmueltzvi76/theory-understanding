@@ -1933,3 +1933,6 @@ dialog.sheet, dialog.vmodal, .sheet-in { overscroll-behavior: contain; }
 @keyframes cfx-pop { 35% { transform: scale(.93); } 75% { transform: scale(1.04); } }
 @keyframes cfx-ring { from { opacity: .45; transform: scale(.8); } to { opacity: 0; transform: scale(1.9); } }
 @media (prefers-reduced-motion: reduce) { .cfx, .cfx *, .cfx::before, .cfx-on { animation-duration: 1ms !important; animation-delay: 0s !important; } }
+/* תווית "מומלץ" על הפלאפל */
+.spa-it { position: relative; }
+.spa-rec { position: absolute; top: -9px; inset-inline-start: 14px; padding: 4px 10px; border-radius: 999px; background: #FFD23F; color: #5A2500; font: 800 12.5px/1 var(--body); box-shadow: 0 3px 8px -3px #0005; }
