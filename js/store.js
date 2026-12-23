@@ -118,7 +118,7 @@ function sanitizeTyped(o) {
   for (const [k, v] of ents(W0.br).filter(([k]) => /^[\w-]{1,24}:\d{1,2}:\d{1,2}$/.test(k)).slice(-300)) if (typeof v === 'string' && /^[a-z]+(:[\w-]{1,24})?[+?-]$/.test(v)) o.weave.br[k] = v;
   for (const [k, v] of ents(W0.rq).filter(([k, v]) => /^[\w-]{1,40}$/.test(k) && plainObj(v)).slice(0, 200)) {
     const e = pick(v, { n: x => int(x, undefined, 0, 1e6), ok: x => int(x, undefined, 0, 1e6), m: x => fin(x), g: x => fin(x), t: x => fin(x) });
-    if ('n' in e) o.weave.rq[k] = { ok: 0, ...e, ok: Math.min(e.n, e.ok ?? 0) };
+    if ('n' in e) o.weave.rq[k] = { ...e, ok: Math.min(e.n, e.ok ?? 0) };
   }
   o.exams = o.exams.filter(plainObj).map(e => pick(e, { t: x => fin(x), s: x => int(x, undefined, 0, 30), audio: x => x === 1 ? 1 : undefined, lic: x => str(x, 24, ID) })).filter(e => 't' in e && 's' in e).slice(-500);
   o.hz = o.hz.filter(plainObj).map(h => pick(h, { id: x => str(x, 24, ID), score: x => fin(x, undefined, 0, 5), t: x => fin(x) })).filter(h => h.id && 'score' in h).slice(-200);

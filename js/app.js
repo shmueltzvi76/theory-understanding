@@ -268,7 +268,7 @@ function support(arg) {
 }
 // חלון התשלום: ביט / פייבוקס (מעתיק את המספר ופותח את האפליקציה באנדרואיד), העברה בנקאית עם "העתק" לכל פרט, "שילמתי" → תודה
 const PAY_APPS = { bit: 'com.bnhp.payments.paymentsapp', pbx: 'com.payboxapp' };
-const BUILD = 49; // לעדכן יחד עם V ב-sw.js – מוצג ב'על האפליקציה' כדי לדעת איזו גרסה רצה
+const BUILD = 50; // לעדכן יחד עם V ב-sw.js – מוצג ב'על האפליקציה' כדי לדעת איזו גרסה רצה
 // אישור העתקה: מילוי ירוק שמתפשט מנקודת הנגיעה, טבעת שנסגרת ו-✓ שנכתב בקו, ותווית קצרה
 function copiedFx(b, e, label) {
   const r = b.getBoundingClientRect(), x = e.clientX ? e.clientX - r.left : r.width / 2, y = e.clientY ? e.clientY - r.top : r.height / 2;
@@ -991,7 +991,7 @@ function playGame(items, opt) {
     const body = it.type === 'which' ? `<p class="rg-stem">${esc(it.stem)}</p>`
       : it.type === 'num' ? `<p class="rg-ctx">${esc(it.ctx)}</p><p class="rg-text">${esc(it.text).replace('___', '<span class="rg-blank">___</span>')}${it.unit ? ` <small>(${esc(it.unit)})</small>` : ''}</p>`
       : it.stem ? `<p class="rg-ctx">שאלה מהמאגר</p><p class="rg-stem">${esc(it.stem)}</p><p class="rg-text">«${esc(it.text)}»</p>` : `<p class="rg-ctx">${esc(it.ctx)}</p><p class="rg-text">${esc(it.text)}</p>`;
-    const m = view(`<div class="sbar"><a href="${opt.back}" class="x" aria-label="יציאה מהמשחק">${ic('x')}</a><span class="title">${esc(opt.title)}</span><span class="rg-pts num" aria-label="ניקוד">${pts}</span><span class="count"><bdi>${i + 1}/${items.length}</bdi></span>
+    const m = view(`<div class="sbar"><a href="${opt.back}" class="x" aria-label="יציאה מהמשחק">${ic('x')}</a><h1 class="title">${esc(opt.title)}</h1><span class="rg-pts num" aria-label="ניקוד">${pts}</span><span class="count"><bdi>${i + 1}/${items.length}</bdi></span>
       <span class="track"><i style="width:${pct(i / items.length)}"></i></span></div>
       <article class="rg-card"><div class="rg-kind">${ic(it.type === 'num' ? 'hash' : it.type === 'which' ? 'lightbulb' : 'check')}<span>${kind}</span>${streak >= 2 ? `<span class="rg-streak">${ic('flame')} ${streak} ברצף</span>` : ''}</div>
       ${body}
@@ -1104,7 +1104,7 @@ function runSession(qs, opt) {
     if (i >= qs.length) { stopFocusTimer(); document.onkeydown = null; return opt.onEnd ? opt.onEnd(res) : summary(res, opt); }
     const q = qs[i], b0 = opt.base || 0; // base: שאלות שכבר נענו בחלק הזה (המשך אחרי הפסקה)
     const extra = qs.length - N0, pos = qs.slice(0, i + 1).filter(x => !x._transfer).length, done = qs.slice(0, i).filter(x => !x._transfer).length;
-    const m = view(`<div class="sbar"><a href="${opt.back || '#home'}" class="x" aria-label="יציאה מהסשן">${ic('x')}</a><span class="title">${esc(opt.title)}</span>${extra ? `<span class="rep-tag">+${extra} ${extra === 1 ? 'חזרה' : 'חזרות'}</span>` : ''}<button class="x sb-qs" type="button" data-qs aria-haspopup="dialog" aria-label="הגדרות מהירות">${ic('settings')}</button><span class="count"><bdi>${b0 + Math.max(1, pos)}/${b0 + N0}</bdi></span>
+    const m = view(`<div class="sbar"><a href="${opt.back || '#home'}" class="x" aria-label="יציאה מהסשן">${ic('x')}</a><h1 class="title">${esc(opt.title)}</h1>${extra ? `<span class="rep-tag">+${extra} ${extra === 1 ? 'חזרה' : 'חזרות'}</span>` : ''}<button class="x sb-qs" type="button" data-qs aria-haspopup="dialog" aria-label="הגדרות מהירות">${ic('settings')}</button><span class="count"><bdi>${b0 + Math.max(1, pos)}/${b0 + N0}</bdi></span>
       <span class="track"><i style="width:${pct((b0 + done) / (b0 + N0))}"></i></span></div><div id="qbox"></div>`, false, false);
     // כל תשובה נשמרת מיד; היציאה רק מאשרת את זה
     m.querySelector('.sbar .x').addEventListener('click', () => toast('ההתקדמות נשמרה', 'info', 2200));
@@ -2078,7 +2078,7 @@ function partDone(n, res, k, K) {
   sfx('done');
   const m = view(`<div class="center jr-break">${sg('green', 'check', 'lg')}<h1>חלק ${k} מתוך ${K} הושלם</h1>
       <p class="lede" style="margin-inline:auto">בחלק הזה: <bdi>${ok}/${mine.length}</bdi> נכון בניסיון הראשון.</p></div>
-    <section class="panel"><span class="meter"><i style="width:${pct(s.progress)}"></i></span><p class="hint">בתחנה הזו נשארו ${plural(s.total - s.answered, 'שאלה אחת', 'שאלות')}${s.wrong ? ` + ${s.wrong} לתיקון` : ''}. אפשר לעצור עכשיו ולהמשיך בדיוק מכאן.</p></section>
+    <section class="panel"><span class="meter"><i style="width:${pct(s.progress)}"></i></span><p class="hint">בתחנה הזו ${s.total - s.answered === 1 ? 'נשארה שאלה אחת' : `נשארו ${s.total - s.answered} שאלות`}${s.wrong ? ` + ${s.wrong} לתיקון` : ''}. אפשר לעצור עכשיו ולהמשיך בדיוק מכאן.</p></section>
     ${breakCard(n, k)}
     <button class="plate" id="go" type="button">${ic('play')}<span><b>לחלק ${s.part}</b><small>${plural(partInfo(s).rem, 'שאלה אחת', 'שאלות')}</small></span>${ic('chevron-left')}</button>
     <div class="duo"><a class="btn ghost" href="#map">${ic('map')} למפה</a><a class="btn ghost" href="#home">${ic('house')} לבית</a></div>`);
@@ -3409,8 +3409,8 @@ function termPopover(btn) {
     if (a && a.getAttribute('href') === location.hash) { e.preventDefault(); route(); }
   });
   route();
-  // תמונת סרטון שלא נטענה (בלי רשת): מסתירים במקום אייקון שבור
-  document.addEventListener('error', e => { if (e.target?.matches?.('.thumb img')) e.target.hidden = true; }, true);
+  // תמונת סרטון או פינוק שלא נטענה (בלי רשת): מסתירים במקום אייקון שבור
+  document.addEventListener('error', e => { if (e.target?.matches?.('.thumb img, .spa-img img')) e.target.hidden = true; }, true);
   // גרסה חדשה נכנסה (skipWaiting + claim): טוענים מחדש כדי להריץ את הקוד החדש – לא באמצע מבחן/סשן.
   // רק אם כבר היה SW קודם (בביקור הראשון claim הוא לא "עדכון")
   if ('serviceWorker' in navigator && navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => {
