@@ -53,6 +53,7 @@ export const BATT_TEXT = {
 };
 
 // ---------------------------------------------------------------- איורים (SVG קטנים, צבעים מה-CSS)
+// הדף ב-RTL, ולכן text-anchor="start" = הקצה הימני של הטקסט ו-"end" = הקצה השמאלי
 const svg = (vb, body, label) => `<svg class="viz en-svg" viewBox="${vb}" role="img" aria-label="${label}">${body}</svg>`;
 export const SVG = {
   air: svg('0 0 320 120', `
@@ -69,17 +70,17 @@ export const SVG = {
     <text class="en-t" x="200" y="44" text-anchor="middle">אותה אנרגיה כמו</text><text class="en-t" x="200" y="64" text-anchor="middle">נפילה מגובה v²/2g</text>
     <text class="en-t sm" x="200" y="88" text-anchor="middle">50 קמ"ש ≈ 10 מ\' (כ-3 קומות)</text>`, 'איור: מהירות שקולה לנפילה מגובה'),
   friction: svg('0 0 320 120', `
-    <text class="en-t sm" x="312" y="18" text-anchor="end">מרחק בלימה באותה מהירות (יחסי)</text>
-    <rect class="en-g" x="10" y="30" width="44" height="18" rx="4"/><text class="en-t sm" x="62" y="44">יבש ×1</text>
-    <rect class="en-w" x="10" y="58" width="77" height="18" rx="4"/><text class="en-t sm" x="95" y="72">רטוב ×1.75</text>
-    <rect class="en-r" x="10" y="86" width="257" height="18" rx="4"/><text class="en-t sm" x="275" y="100">קרח ×5.8</text>`, 'גרף: מרחק בלימה ביבש, ברטוב ובקרח'),
+    <text class="en-t sm" x="312" y="18" text-anchor="start">מרחק בלימה באותה מהירות (יחסי)</text>
+    <rect class="en-g" x="10" y="30" width="42" height="18" rx="4"/><text class="en-t sm" x="60" y="44" text-anchor="end">יבש ×1</text>
+    <rect class="en-w" x="10" y="58" width="73.5" height="18" rx="4"/><text class="en-t sm" x="92" y="72" text-anchor="end">רטוב ×1.75</text>
+    <rect class="en-r" x="10" y="86" width="243.6" height="18" rx="4"/><text class="en-t sm" x="262" y="100" text-anchor="end">קרח ×5.8</text>`, 'גרף: מרחק בלימה ביבש, ברטוב ובקרח'),
   ssf: svg('0 0 320 140', `
     <rect class="en-ground" x="0" y="124" width="320" height="16"/>
     <rect class="en-box" x="110" y="20" width="100" height="84" rx="6"/>
     <rect class="en-tire" x="112" y="104" width="22" height="20" rx="4"/><rect class="en-tire" x="186" y="104" width="22" height="20" rx="4"/>
-    <circle class="en-acc" cx="160" cy="54" r="7"/><path class="en-acc-s" d="M160 54 V124"/><text class="en-t sm" x="222" y="90">h = גובה מרכז הכובד</text>
-    <path class="en-m" d="M123 134 H197"/><text class="en-t sm" x="160" y="118" text-anchor="middle">T</text>
-    <text class="en-t sm" x="100" y="40" text-anchor="end">SSF = T / 2h</text>`, 'איור: רוחב מסלול וגובה מרכז כובד, מבט מאחור'),
+    <circle class="en-acc" cx="160" cy="54" r="7"/><path class="en-acc-s" d="M160 54 V124"/><text class="en-t sm" x="218" y="72" text-anchor="end">h = גובה מרכז הכובד</text>
+    <path class="en-m" d="M123 134 H197"/><text class="en-t sm" x="208" y="138" text-anchor="middle">T</text>
+    <text class="en-t sm" x="102" y="40" text-anchor="start">SSF = T / 2h</text>`, 'איור: רוחב מסלול וגובה מרכז כובד, מבט מאחור'),
   transfer: svg('0 0 320 120', `
     <rect class="en-ground" x="0" y="100" width="320" height="20"/>
     <rect class="en-box" x="70" y="44" width="180" height="40" rx="10"/><circle class="en-tire-c" cx="105" cy="88" r="12"/><circle class="en-tire-c" cx="215" cy="88" r="12"/>
@@ -90,7 +91,7 @@ export const SVG = {
   eye: svg('0 0 320 120', `
     <circle class="en-box" cx="40" cy="60" r="18"/><circle class="en-acc" cx="50" cy="60" r="6"/>
     <path class="en-fov" d="M58 60 L310 8 L310 112 Z"/><path class="en-fovc" d="M58 60 L310 52 L310 68 Z"/>
-    <text class="en-t sm" x="300" y="40" text-anchor="end">שדה היקפי: תנועה, אור</text><text class="en-t sm" x="300" y="88" text-anchor="end">מרכז חד: כ-2° בלבד</text>`, 'איור: שדה ראייה חד צר בתוך שדה היקפי רחב'),
+    <text class="en-t sm" x="300" y="40" text-anchor="start">שדה היקפי: תנועה, אור</text><text class="en-t sm" x="300" y="88" text-anchor="start">מרכז חד: כ-2° בלבד</text>`, 'איור: שדה ראייה חד צר בתוך שדה היקפי רחב'),
   gap: svg('0 0 320 90', `
     <rect class="en-road" x="0" y="30" width="320" height="34" rx="4"/><path class="en-dash" d="M0 47 H320"/>
     <rect class="en-acc" x="250" y="36" width="44" height="22" rx="5"/><rect class="en-box" x="40" y="36" width="44" height="22" rx="5"/>

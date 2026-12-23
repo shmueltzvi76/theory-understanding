@@ -164,7 +164,8 @@ function sceneSVG(m) {
     out.push(sidewalk(px(sc.curb), 240 - px(sc.curb)));
     // קו מרכז בכביש דו-סטרי בישראל: לבן מקווקו (צהוב שמור לשפה/תחבורה ציבורית/איסור עצירה)
     if (sc.centre != null) out.push(`<line x1="0" x2="360" y1="${px(sc.centre)}" y2="${px(sc.centre)}" stroke="#F4F6F8" stroke-width="2" stroke-dasharray="20 14" opacity=".9"/>`,
-      `<text x="8" y="${px(sc.centre) - 7}" direction="rtl" font-size="12.5" fill="#C9D1DA" opacity=".9" text-anchor="end">← תנועה נגדית</text><text x="8" y="${px(sc.centre) + 15}" direction="rtl" font-size="12.5" fill="#C9D1DA" opacity=".9" text-anchor="end">הנתיב שלך →</text>`,
+      // בסצנה מוגדלת (view) הכיתוב נופל מחוץ לתמונה ונחתך – לא מציירים אותו
+      m.view ? '' : `<text x="8" y="${px(sc.centre) - 7}" direction="rtl" font-size="12.5" fill="#C9D1DA" opacity=".9" text-anchor="end">← תנועה נגדית</text><text x="8" y="${px(sc.centre) + 15}" direction="rtl" font-size="12.5" fill="#C9D1DA" opacity=".9" text-anchor="end">הנתיב שלך →</text>`,
       sidewalk(0, px(sc.centre - 5.8)).replace(/y1="(\d+)"/g, (a, v) => `y1="${+v - 4}"`).replace(`y="0" width="360" height="4" fill="#E2E7EC"`, `y="${px(sc.centre - 5.8) - 4}" width="360" height="4" fill="#E2E7EC"`),
       at(px(17), px(sc.centre - 1.9), 180, carV({ len: 45, w: 18, color: '#9AA5B1' })));
   }
