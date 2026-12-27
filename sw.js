@@ -1,7 +1,7 @@
 // Service worker
 // מעטפת: network-first עם timeout (העדכני כשיש רשת, מהמטמון כשאין או כשהרשת תקועה).
 // תמונות ופונטים: cache-first. תזכורת לימוד יומית: periodicsync. לחיצה על התראה: פותחת את האפליקציה.
-const V = 'teoria-v49';
+const V = 'teoria-v50';
 // תמונות שהורדו לשימוש בלי רשת ופונטים: שם קבוע – לא נמחקים בכל עדכון גרסה
 const IMG = 'teoria-img';
 // הקלטות הקול הטבעי: שם קבוע, cache-first (קובץ לפי hash של הטקסט – לא משתנה)
@@ -33,7 +33,7 @@ self.addEventListener('activate', e => {
 // הורדת כל תמונות השאלות לשימוש בלי רשת – רק לפי בקשת המשתמש (כ-4.5MB)
 self.addEventListener('message', e => {
   if (e.data?.type === 'cache-voice' && Array.isArray(e.data.urls)) {
-    const urls = e.data.urls.filter(u => typeof u === 'string' && /^voice\/v4\/[a-z]{2,12}\/(index\.json|[a-z0-9]{1,12}(-\d{1,3})?\.opus)$/.test(u)).slice(0, 20000);
+    const urls = e.data.urls.filter(u => typeof u === 'string' && /^voice\/v[45]\/[a-z]{2,12}\/(index\.json|[a-z0-9]{1,12}(-\d{1,3})?\.opus)$/.test(u)).slice(0, 20000);
     e.waitUntil((async () => {
       const c = await caches.open(VOICE); let done = 0, failed = 0, i = 0;
       const post = async () => (await clients.matchAll()).forEach(w => w.postMessage({ type: 'voice-progress', done, failed, total: urls.length }));
@@ -64,7 +64,7 @@ self.addEventListener('fetch', e => {
     e.respondWith(caches.match(e.request).then(hit => hit || caches.open(IMG).then(c => fetch(e.request).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; }))));
     return;
   }
-  if (u.pathname.includes('/voice/v4/')) {
+  if (/\/voice\/v[45]\//.test(u.pathname)) {
     // רשימת ההקלטות: רשת קודם (עדכונים), גיבוי מכל מטמון. ההקלטות: מטמון קודם.
     // <audio> שולח Range ומקבל 206 שאי אפשר לשמור – לכן מביאים את הקובץ המלא בבקשה נפרדת ושומרים רק 200
     const key = u.origin + u.pathname;

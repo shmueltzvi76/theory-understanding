@@ -84,12 +84,22 @@ const emit = on => listeners.forEach(fn => { try { fn(on); } catch {} });
 // קולות מוקלטים (BlueTTS, רישיון MIT). ready: כל הקטעים הוקלטו; אחרת יש רק שתי דוגמאות (sample-1/2) והקול "בקרוב"
 export const REC_VOICES = [
   { id: 'yael', name: 'יעל', g: 'f', ready: true },
+  // אותה דוברת במודל BlueTTS v3. קטע שחסר בה מושמע מהקול שב-fallback
+  { id: 'yaelnew', name: 'יעל – גרסה חדשה (ניסיון)', short: 'יעל החדשה', g: 'f', ready: true, root: 'voice/v5/', fallback: 'yael', trial: true },
   { id: 'daniel', name: 'דניאל', g: 'm', ready: false },
   { id: 'ori', name: 'אורי', g: 'm', ready: false },
 ];
 export const REC_ROOT = 'voice/v4/';
 export const recVoice = () => { const v = REC_VOICES.find(x => x.id === state.settings.ttsRecVoice && x.ready); return (v || REC_VOICES.find(x => x.ready)).id; };
-export const recBase = () => REC_ROOT + recVoice() + '/';
+const voiceOf = id => REC_VOICES.find(x => x.id === id);
+export const voiceBase = id => (voiceOf(id)?.root || REC_ROOT) + id + '/';
+export const recBase = () => voiceBase(recVoice());
+// הקול שאפשר לעבור אליו בלחיצה כדי להשוות (גרסת הניסיון והקול שממנו היא נגזרת), או null
+export function otherVoice() {
+  const t = REC_VOICES.find(x => x.trial && x.ready), now = recVoice();
+  return !t ? null : now === t.id ? voiceOf(t.fallback) : now === t.fallback ? t : null;
+}
+// recSet: מפתח קטע → נתיב ההקלטה המלא (קול הניסיון עשוי להצביע על הקלטה של ה-fallback)
 let recSet = null, recLoading = null, recFor = '';
 const canOpus = () => { try { return typeof Audio !== 'undefined' && !!new Audio().canPlayType('audio/ogg; codecs=opus'); } catch { return false; } };
 export const recSupported = () => canOpus();
@@ -101,13 +111,17 @@ export function loadRec() {
   if (recFor !== recVoice()) { recSet = null; recLoading = null; recFor = recVoice(); }
   if (recSet) return Promise.resolve(recSet);
   if (recLoading) return recLoading;
-  const base = recBase();
-  recLoading = fetch(base + 'index.json').then(r => { if (!r.ok) throw new Error('index ' + r.status); return r.json(); })
-    // רשומה: "hash" או "hash-R" (R = גרסת הקלטה מחדש, כדי שקטע מתוקן יקבל שם קובץ חדש ולא ייתקע במטמון)
-    .then(a => { if (!Array.isArray(a)) throw new Error('index'); recSet = new Map(a.filter(x => typeof x === 'string' && /^[a-z0-9]{1,12}(-\d{1,3})?$/.test(x)).map(x => [x.split('-')[0], x])); return recSet; })
-    .catch(() => { recFailAt = Date.now(); return null; })
-    .finally(() => { recLoading = null; });
-  return recLoading;
+  const id = recVoice(), back = voiceOf(id)?.fallback;
+  // רשומה: "hash" או "hash-R" (R = גרסת הקלטה מחדש, כדי שקטע מתוקן יקבל שם קובץ חדש ולא ייתקע במטמון)
+  const index = v => fetch(voiceBase(v) + 'index.json').then(r => { if (!r.ok) throw new Error('index ' + r.status); return r.json(); })
+    .then(a => { if (!Array.isArray(a)) throw new Error('index'); return a.filter(x => typeof x === 'string' && /^[a-z0-9]{1,12}(-\d{1,3})?$/.test(x)).map(x => [x.split('-')[0], voiceBase(v) + x + '.opus']); });
+  // הקול הוחלף בזמן הטעינה: התוצאה הישנה נזרקת
+  const p = Promise.all([back ? index(back).catch(() => []) : [], index(id)])
+    .then(([a, b]) => { if (recFor !== id) return null; recSet = new Map([...a, ...b]); return recSet; })
+    .catch(() => { if (recFor === id) recFailAt = Date.now(); return null; })
+    .finally(() => { if (recLoading === p) recLoading = null; });
+  recLoading = p;
+  return p;
 }
 const recRetryOk = () => Date.now() - recFailAt > 30000;
 if (typeof addEventListener === 'function') addEventListener('online', () => { recFailAt = 0; });
@@ -116,7 +130,7 @@ export const recCount = () => recSet ? recSet.size : 0;
 export function playVoiceSample(id, n = 1) {
   stop(); if (!audioEl) audioEl = new Audio();
   const a = audioEl, o = ttsOpts();
-  a.onended = a.onerror = null; a.src = REC_ROOT + id + '/sample-' + n + '.opus'; a.playbackRate = o.rate; a.volume = o.volume;
+  a.onended = a.onerror = null; a.src = voiceBase(id) + 'sample-' + n + '.opus'; a.playbackRate = o.rate; a.volume = o.volume;
   a.play()?.catch?.(() => {});
 }
 // הקלטות לקטע (רשימת מפתחות), או null אם חסרה הקלטה כלשהי
@@ -138,7 +152,7 @@ function playClips(keys, o, g, ok, fail) {
     if (j >= keys.length) return ok();
     a.onended = () => { j++; one(); };
     a.onerror = f;
-    a.src = recBase() + keys[j] + '.opus';
+    a.src = keys[j];
     a.playbackRate = o.rate; a.defaultPlaybackRate = o.rate; try { a.preservesPitch = true; } catch {}
     a.volume = o.volume;
     const p = a.play(); if (p && p.catch) p.catch(e => { if (e?.name !== 'AbortError') f(); });
