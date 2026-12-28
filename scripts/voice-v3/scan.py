@@ -2,9 +2,9 @@
 import json,sys,os,time,re,difflib,numpy as np
 from faster_whisper import WhisperModel
 from lib import dec
-v=sys.argv[1];D={'v3':'/home/claude/app/voice/v5/yaelnew/','v25':'/home/claude/app/voice/v4/yael/'}[v]
+v=sys.argv[1];D={'v3b':'/home/claude/app/voice/v5/yaelnew/','v3':'/home/claude/app/voice/v5/yaelnew/','v25':'/home/claude/app/voice/v4/yael/'}[v]
 rec=json.load(open('/home/claude/app/scripts/voice-v3/recorded.json'))
-F={x.split('-')[0]:x for x in (json.load(open('all5.json')) if v=='v3' else json.load(open(D+'index.json')))}
+F={x.split('-')[0]:x for x in (json.load(open('all5.json')) if v[:2]=='v3' else json.load(open(D+'index.json')))}
 f=f'scan_{v}.json';out=json.load(open(f)) if os.path.exists(f) else {}
 Q={x['id'] for x in []}
 qs={y.split('-')[0] for x in json.load(open('qs.json')) for y in x['files']}
