@@ -84,8 +84,8 @@ const emit = on => listeners.forEach(fn => { try { fn(on); } catch {} });
 // קולות מוקלטים (BlueTTS, רישיון MIT). ready: כל הקטעים הוקלטו; אחרת יש רק שתי דוגמאות (sample-1/2) והקול "בקרוב"
 export const REC_VOICES = [
   { id: 'yael', name: 'יעל', g: 'f', ready: true },
-  // אותה דוברת במודל BlueTTS v3. קטע שחסר בה מושמע מהקול שב-fallback
-  { id: 'yaelnew', name: 'יעל – גרסה חדשה (ניסיון)', short: 'יעל החדשה', g: 'f', ready: true, root: 'voice/v5/', fallback: 'yael', trial: true },
+  // אותה דוברת במודל BlueTTS v3. sample0: היסט בשמות קובצי הדוגמה, כדי שדוגמה מתוקנת לא תיתקע במטמון. קטע שחסר בה מושמע מהקול שב-fallback
+  { id: 'yaelnew', name: 'יעל – גרסה חדשה (ניסיון)', short: 'יעל החדשה', g: 'f', ready: true, root: 'voice/v5/', fallback: 'yael', trial: true, tempo: 1 / 0.95, sample0: 2 },
   { id: 'daniel', name: 'דניאל', g: 'm', ready: false },
   { id: 'ori', name: 'אורי', g: 'm', ready: false },
 ];
@@ -99,6 +99,8 @@ export function otherVoice() {
   const t = REC_VOICES.find(x => x.trial && x.ready), now = recVoice();
   return !t ? null : now === t.id ? voiceOf(t.fallback) : now === t.fallback ? t : null;
 }
+// v3 מדבר לאט יותר: במהירות ברירת המחדל (0.95) הוא מתנגן בדיוק ×1, כך שהדפדפן לא מותח את השמע
+const recRate = (id, r) => clamp(Math.round(r * (voiceOf(id)?.tempo || 1) * 1000) / 1000, 0.5, 2, 1);
 // recSet: מפתח קטע → נתיב ההקלטה המלא (קול הניסיון עשוי להצביע על הקלטה של ה-fallback)
 let recSet = null, recLoading = null, recFor = '';
 const canOpus = () => { try { return typeof Audio !== 'undefined' && !!new Audio().canPlayType('audio/ogg; codecs=opus'); } catch { return false; } };
@@ -130,7 +132,7 @@ export const recCount = () => recSet ? recSet.size : 0;
 export function playVoiceSample(id, n = 1) {
   stop(); if (!audioEl) audioEl = new Audio();
   const a = audioEl, o = ttsOpts();
-  a.onended = a.onerror = null; a.src = voiceBase(id) + 'sample-' + n + '.opus'; a.playbackRate = o.rate; a.volume = o.volume;
+  a.onended = a.onerror = null; a.src = voiceBase(id) + 'sample-' + (n + (voiceOf(id)?.sample0 || 0)) + '.opus'; a.playbackRate = recRate(id, o.rate); a.volume = o.volume;
   a.play()?.catch?.(() => {});
 }
 // הקלטות לקטע (רשימת מפתחות), או null אם חסרה הקלטה כלשהי
@@ -153,7 +155,9 @@ function playClips(keys, o, g, ok, fail) {
     a.onended = () => { j++; one(); };
     a.onerror = f;
     a.src = keys[j];
-    a.playbackRate = o.rate; a.defaultPlaybackRate = o.rate; try { a.preservesPitch = true; } catch {}
+    // קטע של ה-fallback (2.5) מתנגן במהירות הרגילה שלו
+    const r = keys[j].startsWith(recBase()) ? recRate(recVoice(), o.rate) : o.rate;
+    a.playbackRate = r; a.defaultPlaybackRate = r; try { a.preservesPitch = true; } catch {}
     a.volume = o.volume;
     const p = a.play(); if (p && p.catch) p.catch(e => { if (e?.name !== 'AbortError') f(); });
   };
