@@ -10,7 +10,7 @@ I=json.load(open('ipa4fix.json'));e=Eng('m3/onnx','m3/voices/noa.json');n=0
 TX=json.load(open('texts.json'))['main']
 for i,(t,x) in enumerate(I.items()):
     h=H[t]
-    if i%OF!=W or t not in TX or not x:continue
+    if i%OF!=W or not x:continue
     if (h in D and (D[h][1]==x or count(x))) or (h in OLD and (OLD[h][1]==x or count(x))):continue
     if time.time()-T0>LIM:break
     letters=any(a.strip('.,') in LET for a in t.split());sp=1.0
