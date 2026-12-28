@@ -688,9 +688,6 @@ h1, h2, h3, .plate b, .rowi .t b { text-wrap: balance; }
 .rdt { width: 30px; height: 44px; display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--mute); cursor: pointer; flex: none; }
 .rdt .ic { width: 17px; height: 17px; }
 .rdt:hover, .rdt[aria-expanded="true"] { color: var(--blue); }
-.rdv { min-height: 44px; display: inline-flex; align-items: center; gap: 5px; padding: 0 10px; margin-inline-start: 2px; border: 0; border-radius: 99px; background: var(--blue-soft); color: var(--blue); font: 700 .8rem var(--body); white-space: nowrap; cursor: pointer; flex: none; }
-.rdv .ic { width: 14px; height: 14px; }
-.q .meta .rdc:has(.rdv) { margin: 4px 0; }
 /* כפתור עם טקסט: "הקרא את ההסבר", "הקראת השלב" */
 .rdc.txt { float: none; display: flex; margin: 0 0 10px; }
 .rdc.txt .rdb { width: auto; display: inline-flex; gap: 8px; padding: 0 16px 0 14px; border-radius: 99px; background: var(--blue-soft); color: var(--blue); font: 700 .95rem var(--body); }

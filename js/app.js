@@ -268,7 +268,7 @@ function support(arg) {
 }
 // חלון התשלום: ביט / פייבוקס (מעתיק את המספר ופותח את האפליקציה באנדרואיד), העברה בנקאית עם "העתק" לכל פרט, "שילמתי" → תודה
 const PAY_APPS = { bit: 'com.bnhp.payments.paymentsapp', pbx: 'com.payboxapp' };
-const BUILD = 51; // לעדכן יחד עם V ב-sw.js – מוצג ב'על האפליקציה' כדי לדעת איזו גרסה רצה
+const BUILD = 52; // לעדכן יחד עם V ב-sw.js – מוצג ב'על האפליקציה' כדי לדעת איזו גרסה רצה
 // אישור העתקה: מילוי ירוק שמתפשט מנקודת הנגיעה, טבעת שנסגרת ו-✓ שנכתב בקו, ותווית קצרה
 function copiedFx(b, e, label) {
   const r = b.getBoundingClientRect(), x = e.clientX ? e.clientX - r.left : r.width / 2, y = e.clientY ? e.clientY - r.top : r.height / 2;
@@ -1143,7 +1143,7 @@ function ask(el, q, { mode, onDone, onFinish, isTransfer, preset, pos, track, wr
   window.scrollTo(0, 0); // כל שאלה חדשה מתחילה מלמעלה (אחרת השאלה נשארת מתחת לכותרת)
   el.innerHTML = `<article class="q" data-read-scope>
     ${isTransfer ? `<div class="tag">${ic('refresh-cw')} בדיקת העברה: אותו כלל, שאלה אחרת</div>` : ''}
-    <div class="meta"><span>${topicSg(q.t)} ${TOPICS[q.t].title}</span><span class="num ${exam ? 'vh' : ''}">שאלה ${q.n} במאגר</span>${!audio ? sayBtn('הקראת השאלה והתשובות', { target: '.qt, .ans', bcls: 'ttsb', swap: true }) : ''}${exam ? '' : reportLink(q)}</div>
+    <div class="meta"><span>${topicSg(q.t)} ${TOPICS[q.t].title}</span><span class="num ${exam ? 'vh' : ''}">שאלה ${q.n} במאגר</span>${!audio ? sayBtn('הקראת השאלה והתשובות', { target: '.qt, .ans', bcls: 'ttsb' }) : ''}${exam ? '' : reportLink(q)}</div>
     <h2 class="qt" id="qt-${q.id}">${annotate(esc(q.q))}</h2>
     ${q.img ? `<img class="qimg" src="${q.img}" alt="תמונה לשאלה ${q.n}" loading="eager" decoding="async">${imgRoleHTML(q, notes)}` : ''}
     ${write ? `<div class="think write"><p>${ic('pencil-line')}<span><b>כתוב את התשובה במילים שלך.</b> משפט קצר מספיק. חשוב לדייק בפרטים שמכריעים: מספרים, ו"מותר" מול "אסור".</span></p>
@@ -2464,7 +2464,7 @@ function settings(arg) {
       <p class="hint">עקרונות-העל מבוססים על "חוברת חינוך תעבורתי" של משרד התחבורה והרלב"ד. עובדות רגולטוריות נבדקו מול gov.il ב-26.11.2026. ההסברים, האבחונים וההמחשות הם של האפליקציה, אינם רשמיים ואינם תחליף לתקנות התעבורה. במקרה של סתירה, המאגר הרשמי קובע.</p>
       <p class="hint">גופנים: Secular One ו-Assistant (SIL OFL). אייקונים: Lucide (ISC).</p>
       <p class="hint">גרסה <bdi>${BUILD}</bdi></p>
-      <p class="hint">הקול הטבעי נוצר במחשב (קול סינתטי) בעזרת <a href="https://github.com/maxmelichov/BlueTTS" target="_blank" rel="noopener noreferrer" dir="ltr">BlueTTS</a> של מקס מליחוב (רישיון MIT). בגרסה החדשה (BlueTTS v3) מפענח השמע מבוסס על Supertonic 3 של Supertone Inc., ברישיון <a href="https://huggingface.co/notmax123/BlueV3-onnx/blob/main/LICENSE.OpenRAIL-M" target="_blank" rel="noopener noreferrer" dir="ltr">OpenRAIL-M</a>. קולות הדוברים מבוססים על מאגר ההקלטות LibriTTS-R (Koizumi ואחרים, 2023), ברישיון <a href="https://creativecommons.org/licenses/by/4.0/deed.he" target="_blank" rel="noopener noreferrer" dir="ltr">CC BY 4.0</a>. תודה גם לצוות Phonikud – יעקב קולני, מקס מליחוב ומוריס אלפר – על הכלים להגייה עברית.</p></section>`)}`);
+      <p class="hint">הקול הטבעי נוצר במחשב (קול סינתטי) בעזרת <a href="https://github.com/maxmelichov/BlueTTS" target="_blank" rel="noopener noreferrer" dir="ltr">BlueTTS</a> של מקס מליחוב (רישיון MIT). רוב ההקלטות בגרסה 3 והשאר בגרסה 2.5. בגרסה 3 מפענח השמע מבוסס על Supertonic 3 של Supertone Inc., ברישיון <a href="https://huggingface.co/notmax123/BlueV3-onnx/blob/main/LICENSE.OpenRAIL-M" target="_blank" rel="noopener noreferrer" dir="ltr">OpenRAIL-M</a>. קולות הדוברים מבוססים על מאגר ההקלטות LibriTTS-R (Koizumi ואחרים, 2023), ברישיון <a href="https://creativecommons.org/licenses/by/4.0/deed.he" target="_blank" rel="noopener noreferrer" dir="ltr">CC BY 4.0</a>. תודה גם לצוות Phonikud – יעקב קולני, מקס מליחוב ומוריס אלפר – על הכלים להגייה עברית.</p></section>`)}`);
   // אילו קבוצות פתוחות: נשמר לאורך הביקור (המסך מצויר מחדש אחרי חלק מהפעולות)
   m.querySelectorAll('details.set-sec').forEach(d => d.addEventListener('toggle', () => { d.open ? setOpen.add(d.dataset.sec) : setOpen.delete(d.dataset.sec); }));
   const bind = (id, fn) => m.querySelector('#' + id)?.addEventListener('change', e => { fn(e.target.checked); save(); });

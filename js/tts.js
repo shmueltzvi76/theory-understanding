@@ -83,25 +83,22 @@ const emit = on => listeners.forEach(fn => { try { fn(on); } catch {} });
 // גרסת התוכן בנתיב: הקלטה חדשה = תיקייה חדשה (v2…), כך שמטמון ישן לא נשאר לנצח
 // קולות מוקלטים (BlueTTS, רישיון MIT). ready: כל הקטעים הוקלטו; אחרת יש רק שתי דוגמאות (sample-1/2) והקול "בקרוב"
 export const REC_VOICES = [
-  { id: 'yael', name: 'יעל', g: 'f', ready: true },
-  // אותה דוברת במודל BlueTTS v3. sample0: היסט בשמות קובצי הדוגמה, כדי שדוגמה מתוקנת לא תיתקע במטמון. קטע שחסר בה מושמע מהקול שב-fallback
-  { id: 'yaelnew', name: 'יעל – גרסה חדשה (ניסיון)', short: 'יעל החדשה', g: 'f', ready: true, root: 'voice/v5/', fallback: 'yael', trial: true, tempo: 1 / 0.95, sample0: 2 },
+  // קול אחד משתי הגרסאות של אותה דוברת: ברירת המחדל לכל קטע היא BlueTTS v3 (dir). קטע שלא מופיע ברשימה שלו מתנגן מגרסה 2.5 (back),
+  // כי שם ההקלטה טובה יותר. tempo: v3 מדבר לאט יותר, ובמהירות ברירת המחדל (0.95) הוא מתנגן בדיוק ×1, בלי שהדפדפן ימתח את השמע.
+  // sample0: היסט בשמות קובצי הדוגמה, כדי שדוגמה מתוקנת לא תיתקע במטמון
+  { id: 'yael', name: 'יעל', g: 'f', ready: true, dir: 'voice/v5/yaelnew/', back: 'voice/v4/yael/', tempo: 1 / 0.95, sample0: 2 },
   { id: 'daniel', name: 'דניאל', g: 'm', ready: false },
   { id: 'ori', name: 'אורי', g: 'm', ready: false },
 ];
 export const REC_ROOT = 'voice/v4/';
 export const recVoice = () => { const v = REC_VOICES.find(x => x.id === state.settings.ttsRecVoice && x.ready); return (v || REC_VOICES.find(x => x.ready)).id; };
 const voiceOf = id => REC_VOICES.find(x => x.id === id);
-export const voiceBase = id => (voiceOf(id)?.root || REC_ROOT) + id + '/';
+export const voiceBase = id => voiceOf(id)?.dir || REC_ROOT + id + '/';
 export const recBase = () => voiceBase(recVoice());
-// הקול שאפשר לעבור אליו בלחיצה כדי להשוות (גרסת הניסיון והקול שממנו היא נגזרת), או null
-export function otherVoice() {
-  const t = REC_VOICES.find(x => x.trial && x.ready), now = recVoice();
-  return !t ? null : now === t.id ? voiceOf(t.fallback) : now === t.fallback ? t : null;
-}
-// v3 מדבר לאט יותר: במהירות ברירת המחדל (0.95) הוא מתנגן בדיוק ×1, כך שהדפדפן לא מותח את השמע
+// כל התיקיות של קול (הראשית והמשלימה)
+export const voiceDirs = id => [voiceBase(id), voiceOf(id)?.back].filter(Boolean);
 const recRate = (id, r) => clamp(Math.round(r * (voiceOf(id)?.tempo || 1) * 1000) / 1000, 0.5, 2, 1);
-// recSet: מפתח קטע → נתיב ההקלטה המלא (קול הניסיון עשוי להצביע על הקלטה של ה-fallback)
+// recSet: מפתח קטע → נתיב ההקלטה המלא (מהתיקייה הראשית של הקול או מהמשלימה)
 let recSet = null, recLoading = null, recFor = '';
 const canOpus = () => { try { return typeof Audio !== 'undefined' && !!new Audio().canPlayType('audio/ogg; codecs=opus'); } catch { return false; } };
 export const recSupported = () => canOpus();
@@ -113,12 +110,12 @@ export function loadRec() {
   if (recFor !== recVoice()) { recSet = null; recLoading = null; recFor = recVoice(); }
   if (recSet) return Promise.resolve(recSet);
   if (recLoading) return recLoading;
-  const id = recVoice(), back = voiceOf(id)?.fallback;
+  const id = recVoice(), back = voiceOf(id)?.back;
   // רשומה: "hash" או "hash-R" (R = גרסת הקלטה מחדש, כדי שקטע מתוקן יקבל שם קובץ חדש ולא ייתקע במטמון)
-  const index = v => fetch(voiceBase(v) + 'index.json').then(r => { if (!r.ok) throw new Error('index ' + r.status); return r.json(); })
-    .then(a => { if (!Array.isArray(a)) throw new Error('index'); return a.filter(x => typeof x === 'string' && /^[a-z0-9]{1,12}(-\d{1,3})?$/.test(x)).map(x => [x.split('-')[0], voiceBase(v) + x + '.opus']); });
+  const index = dir => fetch(dir + 'index.json').then(r => { if (!r.ok) throw new Error('index ' + r.status); return r.json(); })
+    .then(a => { if (!Array.isArray(a)) throw new Error('index'); return a.filter(x => typeof x === 'string' && /^[a-z0-9]{1,12}(-\d{1,3})?$/.test(x)).map(x => [x.split('-')[0], dir + x + '.opus']); });
   // הקול הוחלף בזמן הטעינה: התוצאה הישנה נזרקת
-  const p = Promise.all([back ? index(back).catch(() => []) : [], index(id)])
+  const p = Promise.all([back ? index(back) : [], index(voiceBase(id))])
     .then(([a, b]) => { if (recFor !== id) return null; recSet = new Map([...a, ...b]); return recSet; })
     .catch(() => { if (recFor === id) recFailAt = Date.now(); return null; })
     .finally(() => { if (recLoading === p) recLoading = null; });
@@ -155,7 +152,7 @@ function playClips(keys, o, g, ok, fail) {
     a.onended = () => { j++; one(); };
     a.onerror = f;
     a.src = keys[j];
-    // קטע של ה-fallback (2.5) מתנגן במהירות הרגילה שלו
+    // קטע מהתיקייה המשלימה (2.5) מתנגן במהירות הרגילה שלו
     const r = keys[j].startsWith(recBase()) ? recRate(recVoice(), o.rate) : o.rate;
     a.playbackRate = r; a.defaultPlaybackRate = r; try { a.preservesPitch = true; } catch {}
     a.volume = o.volume;
@@ -167,7 +164,7 @@ function playClips(keys, o, g, ok, fail) {
 // קטעים מוכנים להקראה, אחד אחרי השני (לא תור אחד ארוך): עוקף את הקטיעה של כרום אחרי ~15 שניות,
 // ומאפשר לדעת איזה קטע מוקרא כרגע (להדגשה). onchunk(i) לפני כל קטע; onend בסוף הרגיל בלבד.
 export function speakChunks(chunks, { onend, onchunk, voice, rate, pitch, volume, forceRec } = {}) {
-  const useRec = (forceRec ? canOpus() : recOn()) && !voice;
+  let useRec = (forceRec ? canOpus() : recOn()) && !voice;
   if (!synth && !useRec) return false;
   const g = ++gen;
   synth?.cancel(); stopAudio();
@@ -175,7 +172,7 @@ export function speakChunks(chunks, { onend, onchunk, voice, rate, pitch, volume
   chunks = (chunks || []).filter(c => typeof c === 'string' && c.trim());
   active = true; emit(true);
   const o = ttsOpts();
-  let i = 0, retried = -1, dog = null, asked = false;
+  let i = 0, retried = -1, dog = null, asked = false, planned = false, reload = -1;
   const done = () => { clearTimeout(dog); if (g !== gen) return; active = false; emit(false); onend?.(); };
   const next = () => {
     clearTimeout(dog);
@@ -185,12 +182,14 @@ export function speakChunks(chunks, { onend, onchunk, voice, rate, pitch, volume
     if (useRec) {
       // הרשימה עוד לא נטענה: טוענים פעם אחת וממשיכים (בלי רשת – ממשיכים מיד בקול המכשיר)
       if ((!recSet || recFor !== recVoice()) && !asked && (recLoading || recRetryOk())) { asked = true; loadRec().then(() => { if (g === gen && i === at) next(); }); return; }
+      // קול אחד לכל הקראה: אם חלק מהמשפטים לא הוקלטו (למשל בהסבר), הכול מוקרא בקול המכשיר ולא לסירוגין
+      if (!planned) { planned = true; if (synth && !chunks.every(clipsFor)) { useRec = false; return next(); } }
       const ks = clipsFor(txt);
       if (ks) {
         onchunk?.(at);
         const adv = () => { if (g !== gen || i !== at) return; i++; next(); };
-        // הקלטה שלא נטענה: אותו קטע בקול המכשיר (אם יש), אחרת ממשיכים
-        playClips(ks, { rate: rate ?? o.rate, volume: volume ?? o.volume }, g, adv, () => { if (g !== gen || i !== at) return; stopAudio(); if (synth) speakSynth(txt, at); else adv(); });
+        // הקלטה שלא נטענה: ניסיון שני, ואם גם הוא נכשל – מכאן ועד הסוף בקול המכשיר (בלי לחזור ולהתחלף)
+        playClips(ks, { rate: rate ?? o.rate, volume: volume ?? o.volume }, g, adv, () => { if (g !== gen || i !== at) return; stopAudio(); if (reload !== at) { reload = at; return next(); } if (synth) { useRec = false; speakSynth(txt, at); } else adv(); });
         return;
       }
     }
