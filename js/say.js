@@ -265,16 +265,16 @@ function settingsHTML() {
   const st = state.settings, o = ttsOpts(), vs = hebrewVoices(), now = currentVoice(), sel = st.ttsVoice || '';
   const missing = sel && !vs.some(v => v.name === sel);
   const off = isOffline();
-  if (recOn()) return `<div class="rds-now">${ic('volume-2')}<span><b>מקריא עכשיו: קול טבעי</b><small>שאלות ותשובות מהמאגר. שאר הטקסטים: ${now ? escA(prettyName(now.name)) : 'קול ברירת המחדל של המכשיר'}</small></span></div>` + body();
+  if (recOn()) return `<div class="rds-now">${ic('volume-2')}<span><b>מקריא עכשיו: קול טבעי</b><small>שאלות, תשובות וההסבר אחרי כל תשובה. שאר הטקסטים: ${now ? escA(prettyName(now.name)) : 'קול ברירת המחדל של המכשיר'}</small></span></div>` + body();
   return `<div class="rds-now">${ic('volume-2')}<span>${now ? `<b>מקריא עכשיו: ${escA(prettyName(now.name))}</b><small>${voiceTag(now)}${off ? ' · אין רשת כרגע' : ''}</small>` : `<b>אין קול עברי זמין${off && vs.length ? ' בלי רשת' : ''}</b><small>${vs.length ? 'הקולות העבריים במכשיר דורשים רשת. ההקראה תחזור כשתתחבר.' : 'ההקראה תשתמש בקול ברירת המחדל של המכשיר.'}</small>`}</span></div>` + body();
   function body() { return `    ${recSupported() ? `<h3 class="rds-h">מקור הקול</h3>
     <div class="rd-voices" role="radiogroup" aria-label="מקור הקול">
-      ${REC_VOICES.map(v => { const on = recOn() && recVoice() === v.id; return `<div class="rd-v${v.ready ? '' : ' soon'}"><label><input type="radio" name="rdsrc" value="rec:${v.id}" ${on ? 'checked' : ''}${v.ready ? '' : ' disabled'}><span><b>${v.name}${v.id === REC_VOICES[0].id ? ' (מומלץ)' : ''}</b><small>${v.ready ? `קול ${v.g === 'f' ? 'נשי' : 'גברי'} טבעי. כל השאלות והתשובות הוקלטו מראש, עם ניקוד והגייה נכונה של מספרים, יחידות וראשי תיבות.` : `קול ${v.g === 'f' ? 'נשי' : 'גברי'} טבעי · בקרוב. אפשר לשמוע דוגמה.`}</small></span></label>
+      ${REC_VOICES.map(v => { const on = recOn() && recVoice() === v.id; return `<div class="rd-v${v.ready ? '' : ' soon'}"><label><input type="radio" name="rdsrc" value="rec:${v.id}" ${on ? 'checked' : ''}${v.ready ? '' : ' disabled'}><span><b>${v.name}${v.id === REC_VOICES[0].id ? ' (מומלץ)' : ''}</b><small>${v.ready ? `קול ${v.g === 'f' ? 'נשי' : 'גברי'} טבעי. כל השאלות, התשובות וההסברים שאחרי תשובה הוקלטו מראש, עם ניקוד והגייה נכונה של מספרים, יחידות וראשי תיבות.` : `קול ${v.g === 'f' ? 'נשי' : 'גברי'} טבעי · בקרוב. אפשר לשמוע דוגמה.`}</small></span></label>
         <span class="rd-smp"><button class="rdprev" type="button" data-smp="${v.id}:1" aria-label="דוגמה 1 של הקול ${v.name}">${ic('play')}<small>1</small></button><button class="rdprev" type="button" data-smp="${v.id}:2" aria-label="דוגמה 2 של הקול ${v.name}">${ic('play')}<small>2</small></button></span></div>`; }).join('')}
-      <p class="hint">הסברים וטקסטים אחרים מוקראים בקול המכשיר. גובה הקול לא משפיע על הקולות המוקלטים.</p>
+      <p class="hint">טקסטים אחרים באפליקציה, כמו מדריכים ומילון, מוקראים בקול המכשיר. גובה הקול לא משפיע על הקולות המוקלטים.</p>
       <div class="rd-v"><label><input type="radio" name="rdsrc" value="device" ${recOn() ? '' : 'checked'}><span><b>קול המכשיר</b><small>הקול שמותקן בטלפון או בדפדפן. האיכות תלויה במכשיר.</small></span></label></div>
     </div>
-    <div class="row"><button class="btn sm ghost" type="button" id="rds-dl"${voiceBusy ? ' disabled' : ''}>${ic('download')} שמירת הקול לשימוש בלי קליטה (כ-100 מגה)</button></div><p class="hint" id="rds-dlp" role="status"></p>` : ''}
+    <div class="row"><button class="btn sm ghost" type="button" id="rds-dl"${voiceBusy ? ' disabled' : ''}>${ic('download')} שמירת הקול לשימוש בלי קליטה (כ-250 מגה)</button></div><p class="hint" id="rds-dlp" role="status"></p>` : ''}
     <h3 class="rds-h">${recSupported() ? 'קול המכשיר' : 'סוג הקול'}</h3>
     ${vs.length ? `<div class="rd-voices" role="radiogroup" aria-label="סוג הקול">
       <div class="rd-v"><label><input type="radio" name="rdv" value="" ${sel ? '' : 'checked'}><span><b>אוטומטי</b><small>הקול הטוב ביותר שזמין כרגע. בלי רשת – עובר לבד לקול מקומי.</small></span></label><button class="rdprev" type="button" data-prev="" aria-label="השמעת דוגמה: אוטומטי">${ic('play')}</button></div>

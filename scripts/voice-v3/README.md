@@ -8,3 +8,4 @@
 - scan.py, judge.py: תמלול כל הקטעים וסינון הבדלי כתיב. merge.py: קול אחד, קטע שאינו ב-voice/v5/yaelnew/index.json מושמע מ-voice/v4/yael (הרשימה והסיבה ב-picked-2.5.json).
 - fixmahvan.py: תיקון ההגייה של מחוון, מטפה ומברז.
 - orpause.py, oorun.py: עצירה נשמעת לפני ואחרי המילה "או".
+- הסברים: collect.py (אוסף מהאפליקציה כל משפט שמוקרא אחרי תשובה) → hash4.mjs → ipa4.py → fix4.py (תיקוני הגייה) → rec4.py → apply4.py → merge.py. asrdir.py: בדיקה בזיהוי דיבור.
