@@ -7,3 +7,4 @@
 - recorded.json: לכל קטע [טקסט, IPA, מהירות, ניסיון]. ה-seed הוא crc32("<he>" + IPA + "</he>") + ניסיון * 7919.
 - scan.py, judge.py: תמלול כל הקטעים וסינון הבדלי כתיב. merge.py: קול אחד, קטע שאינו ב-voice/v5/yaelnew/index.json מושמע מ-voice/v4/yael (הרשימה והסיבה ב-picked-2.5.json).
 - fixmahvan.py: תיקון ההגייה של מחוון, מטפה ומברז.
+- orpause.py, oorun.py: עצירה נשמעת לפני ואחרי המילה "או".
