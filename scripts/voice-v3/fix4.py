@@ -23,6 +23,17 @@ F('לרכוש','liʁkˈoʃ','laʁeχˈuʃ','leʁeχˈuʃ');F('הספק','hespˈe
 
 for l in """שלך ʃelχˈa ʃelˈaχ|הרכב haʁˈeχev heʁˈekev|עם ʔˈim ʔˈam|מספר mispˈaʁ misapˈeʁ|קדימה kdimˈa kdˈima|עד ʔˈad ʔˈed|רישיון ʁiʃajˈon ʁiʃjˈon|מעבר maʔavˈaʁ meʔevˈaʁ meʔavˈeʁ|מי mˈi mˈej|שמאלה smˈola smˈela|מסמן mesamˈen mesmˈan|פרטי pʁatˈi piʁtˈej|מימין mijamˈin mijmˈin|מנועי menoʔˈi manoʔˈi|המספר hamispˈaʁ hamispˈeʁ|סמל sˈemel samˈal sˈamel|מדי midˈaj midˈej|זהירות zehiʁˈut zehiʁˈot|פועל poʔˈel pˈoʔel|שמן ʃˈemen ʃamˈen ʃˈamen|שלט ʃˈelet ʃelˈet|הבלם habˈelem habalˈam|מהר mahˈeʁ mehˈeʁ|מכל mikˈol miχˈol|מרכב meʁkˈav meʁχˈev meʁχˈav|החלקה haχlakˈa haχelakˈa haχalakˈa|מרווח miʁvˈaχ meʁuvˈaχ|פרט pʁˈat pʁˈet pˈeʁet|אמצעי ʔemtsaʔˈi ʔemtsaʔˈij|המרבית hameʁabˈit hamaʁbˈit|שדה sdˈe sadˈe|קצין katsˈin ktsˈin|מתקן mitkˈan metakˈen|מסכנת mesakˈenet misakanˈat|מנתיב minatˈiv minetˈiv|הסדר hasˈedeʁ hasdˈeʁ|המשך hemʃˈeχ hamʃˈeχ hamˈeʃeχ|עזר ʔˈezeʁ ʔazˈaʁ|מתאר metaʔˈeʁ mitaʔˈeʁ|חסר χasˈeʁ χasˈaʁ|החלק haχˈelek haχalˈak|מונע monˈea munˈa|הרכבים haʁeχavˈim heʁχevˈim|אל ʔˈel ʔˈal|יציבות jatsivˈut jetsivˈut jetsivˈot|ומעלה vamˈaʔla vemˈaʔla vemaʔalˈe|החלפת haχlafˈat heχlˈaft|הוריה hoʁˈeha hoʁjˈa hoʁejˈaha|נכה naχˈe naχˈa|מורה moʁˈe moʁˈa|הגה hˈeɡe heɡˈe|מכסה meχasˈe miχsˈa|מתירה matiʁˈa metiʁˈa|הכוונה hakavanˈa hakvanˈa haχvanˈa|תקינות tkinˈut tkinˈot|צדי tsidˈej tsadˈi|מסיע masˈia mesˈia|שמסיע ʃemasˈia ʃemesˈia|תקנה takanˈa tiknˈe|מפנים mafnˈim mefanˈim mafanˈim mipnˈim|חציית χatsijˈat χatsajˈat|ומהירות umehiʁˈut vemehiʁˈot vemehiʁˈut|משלבים meʃalvˈim miʃlavˈim|מוכרים mukaʁˈim moχʁˈim|המלווה hamelavˈe hamelvˈe hameluvˈe|פטורים ptuʁˈim ptoʁˈim|עבור ʔavˈuʁ ʔavˈoʁ|סביב savˈiv svˈiv|נכונות neχonˈot neχonˈut|מצמצם metsamtsˈem mitsamtsˈam|מספקת mesapˈeket maspˈeket mespˈeket|מחלף meχlˈaf maχlˈaf|מונעים monʔˈim monaʔˈim|מולך mulχˈa mulˈeχ|מגבלת miɡbalˈat miɡbˈalet miɡbalˈet miɡbelˈat|חגורת χaɡoʁˈat χaɡuʁˈat|ובלימה uvlimˈa veblimˈa ublimˈa vevlimˈa|השול haʃˈul haʃˈol|המסוכן hamesukˈan hamsukˈan|שבוע ʃavˈua ʃvˈua|מרבי meʁabˈi meʁˈabi|מחווני maχvanˈej meχvanˈej|המקומות hamekomˈot hamkomˈot|המאט hameʔˈet hamˈat hameʔˈat hamaʔˈat|קורה koʁˈe koʁˈa|סרני saʁnˈej sʁnˈi|מבשר mevasˈeʁ mibasˈaʁ|חקלאי χaklaʔˈi χaklˈa|חזרה χazaʁˈa χazʁˈa|המונה hamonˈe hamonˈa|שפונה ʃeponˈe ʃepunˈe|שמונע ʃemonˈea ʃemunˈa|שלב ʃalˈav ʃlˈav|משלב meʃalˈev miʃalˈav|מחכה meχakˈe meχakˈa|ובמהירות uvimehiʁˈut vevimehiʁˈut|ובזמן uvizmˈan vevizmˈan vebizmˈan|התקנה hatkanˈa hatakanˈa|הקשר hakˈeʃeʁ hakʃˈeʁ|שמאלי smalˈi smolˈi|סלול salˈul slˈul|סיבובי sivuvˈej sivuvˈi|מאטה meʔitˈa meʔetˈa meʔatˈa|זמזם zamzˈam zamzˈem|ותמרור vetamʁˈuʁ vetimʁˈuʁ|ומסכן umesakˈen vemesakˈen vemisakˈen vemiskˈen|התקן hetkˈen hatˈeken hatkˈen|הפסקה hafsakˈa hapiskˈa hapskˈa|העמדה haʔamadˈa haʔemdˈa|ניקיון nikajˈon nikjˈon|נועל noʔˈel noʔˈal|מפרקי mifʁakˈi mipʁkˈi mifʁkˈi|מפנה mafnˈe mefanˈe mefanˈa|מסיח masˈiaχ mesˈiaχ|ממילא mimˈela mimelˈa|טובין tuvˈin tovˈin|הפנים hapanˈim hapnˈim|הסמכה hasmaχˈa hasmχˈa|הסבר hesbˈeʁ hasbˈeʁ|האחראי haʔaχʁˈaj haʔaχʁˈa haʔaχʁaʔˈi|תקרה tikʁˈa tikʁˈe|תדירות tadiʁˈut tediʁˈut|שמורה ʃmuʁˈa ʃemoʁˈe|שולי ʃulˈej ʃulˈi|רצון ʁatsˈon ʁetsˈon|צופר tsofˈaʁ tsˈofaʁ|פנה pnˈe panˈe|מקשה makʃˈe makʃˈa|מקנה maknˈe maknˈa|מפרק mifʁˈak mefaʁˈek|מטעה matʔˈe matʔˈa|מגבה meɡabˈe meɡbˈe|חצים χitsˈim χetsˈim χatsˈim|ומכוון umeχuvˈan vemeχuvˈan|ולרכב velaʁˈeχev veleʁˈeχev|ולחצות velaχatsˈot velaχtsˈot|ובדיקה uvdikˈa vebdikˈa vevdikˈa|המכלית hameχalˈit hamaχalˈit hamiχalˈit|די dˈaj dˈej|שקודם ʃekˈodem ʃekodˈem|שאחראי ʃeʔaχʁˈaj ʃeʔaχʁˈa|ריבועים ʁibuʔˈim ʁibujˈim|קמץ kˈamets kamˈets|מרכזי meʁkazˈi meʁkazˈej|מקדם mekadˈem mikˈedem|מעובה meʔubˈe meʔubˈa|מסוף masˈof misˈof|מניחים maniχˈim meniχˈim|מנהיגה minehiɡˈa manhiɡˈa|ממקום mimakˈom mimkˈom|מהמגבה mehamaɡbˈa mehamaɡvˈa mehamaɡvˈe|ונהגים venehaɡˈim venahaɡˈim|ומנוחה umenuχˈa vemenuχˈa|ובמרווח uvemiʁvˈaχ ubemiʁvˈaχ|ובלמים uvlamˈim veblamˈim|ובדרך uvadˈeʁeχ vebedˈeʁeχ|הספר hasˈefeʁ hasfˈaʁ|הסנקציה hasˈanktsja hasˈanktsija|הנכה hanaχˈe haneχˈe|המתנע hamatnˈea hamitnˈea hametanˈea hamatanˈea|המתאר hamitʔˈaʁ hametaʔˈeʁ|המטרים hamˈetʁim hamˈatʁim|הגרור haɡʁˈuʁ haɡeʁˈuʁ|האצות heʔatsˈot haʔatsˈot""".split('|'):
     z=l.split(' ');F(z[0],z[1],*z[2:])
+
+for l in """מברז mavʁˈez mibˈeʁez|ולמאט ulameʔˈet velemaʔˈet|שמאטה ʃemeʔitˈa ʃemeʔatˈa|מכלית meχalˈit maχalˈit|בולטות boltˈot boltˈut|ורטוב veʁatˈuv veʁatˈov|נענתה neʔentˈa naʔantˈa|המרביות hameʁabijˈot hameʁavijˈot|ממכלי mimeχalˈej mimiχalˈej|מסעה masʔˈa masaʔˈa|עקוב ʔakˈov ʔakˈuv""".split('|'):
+    z=l.split(' ');F(z[0],z[1],*z[2:])
+F('המדחס','hamadχˈas','hamadχˈes');F('מדחס','midχˈas','madχˈes','midχˈes')
+SYM={'v':'vˈi','m':'ˈem','g':'dʒˈi','h':'ˈejtʃ','r':'ˈaʁ','d':'dˈi','t':'tˈi','μ':'mjˈu','tanθ':'tˈanɡens tˈeta','retarder':'ʁitˈaʁdeʁ','fade':'fˈejd','gridlock':'ɡʁˈidlok','AdBlue':'ʔˈad blˈu','Get':'ɡˈet','Out':'ʔˈaut','And':'ʔˈend','Look':'lˈuk','off-tracking':'ʔˈof tʁˈekinɡ','Anti-lock':'ʔˈanti lˈok','Braking':'bʁˈejkinɡ','System':'sˈistem'}
+def math(t):
+    t=t.replace('12א1','12, אָלֶף, 1');t=re.sub(r'(\d)xx',lambda m:f'סדרת {m[1]}00',t);t=re.sub(r'(\d)V\b',r'\1 וולט',t);t=re.sub(r'(\d)g\b',r'\1 g',t);t=t.replace('חציmv²','חצי m v²').replace('חציg','חצי g')
+    t=t.replace('תלויה ב- v²','תלויה בריבוע המהירות').replace('כש, אַר','כאשר אַר').replace(' ו, אֶל',', וכן אֶל').replace('טִיי /2h','t חלקי 2 h').replace('v²/אַר','v² חלקי אַר')
+    t=re.sub(r'v² ?/, ?',"v² חלקי ",t);t=re.sub(r'v² ?/ ?',"v² חלקי ",t).replace('²',' בריבוע').replace('√',' שורש ').replace('−',' פחות ').replace('×',' כפול ').replace('∝',' תלוי לפי ').replace('≈',' בערך ').replace('≠',' זה לא ').replace('>',', ואז ')
+    t=re.sub(r' ?\+ ?',' ועוד ',t).replace(' = ',', ').replace('/',' ');t=re.sub(r'תשכ"א-1961','תשכא, 1961',t)
+    return re.sub(r'\s+([,.])',r'\1',re.sub(r'\s+',' ',t)).strip().rstrip(',')
 P=re.compile(r'^([^\wʔʃχʁɡˈ]*)(.*?)([,.?!;:]*)$')
 MON=['','בינואר','בפברואר','במרס','באפריל','במאי','ביוני','ביולי','באוגוסט','בספטמבר','באוקטובר','בנובמבר','בדצמבר']
 NM=dict(zip('אבגדהוזחט',['אָלֶף','בֵּית','גִּימֶל','דָּלֶת','הֵא','וָו','זַיִן','חֵית','טֵית']))
@@ -33,12 +44,16 @@ def odd(t):
     return t.replace('/',' ')
 if __name__=='__main__':
     D=json.load(open('ipa4.json'));L=None;O={};ch=0;bad=[]
+    import hy;hy.D.update(SYM)
+    scr={t for t,v in json.load(open('texts.json'))['deep'].items() if v[1]=='scr'}
     for t,(x,ws) in D.items():
+        if t in scr and re.search(r'[A-Za-zμθ=+×²≈≠∝√−>/]|\dא\d',t):
+            t0=t;x=None
         if not x:
             from ipa4 import full
             from lex import Lex
             L=L or Lex()
-            try:x,ws=full(L,odd(t))
+            try:x,ws=full(L,odd(math(t) if t in scr else t))
             except Exception as e:bad.append((t,str(e)));continue
         for w,y in ws:
             m=P.match(y);g=V.get(w,{}).get(m[2])

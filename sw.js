@@ -1,7 +1,7 @@
 // Service worker
 // מעטפת: network-first עם timeout (העדכני כשיש רשת, מהמטמון כשאין או כשהרשת תקועה).
 // תמונות ופונטים: cache-first. תזכורת לימוד יומית: periodicsync. לחיצה על התראה: פותחת את האפליקציה.
-const V = 'teoria-v56';
+const V = 'teoria-v57';
 // תמונות שהורדו לשימוש בלי רשת ופונטים: שם קבוע – לא נמחקים בכל עדכון גרסה
 const IMG = 'teoria-img';
 // הקלטות הקול הטבעי: שם קבוע, cache-first (קובץ לפי hash של הטקסט – לא משתנה)
@@ -11,7 +11,7 @@ const KEEP = [V, IMG, VOICE, 'teoria-meta'];
 const fresh = u => new Request(u, { cache: 'reload' });
 // מעטפת קריטית בלבד: ההתקנה מהירה גם בגלישה סלולרית
 const SHELL = ['index.html', 'css/app.css', 'css/illus.css', 'js/app.js', 'js/knowledge.js', 'js/store.js', 'js/sims.js', 'js/fx.js', 'js/icons.js', 'js/deep.js',
-  'js/insight.js', 'js/freetext.js', 'js/lures.js', 'js/parking.js', 'js/hazard.js', 'js/tts.js', 'js/speechtext.js', 'js/say.js', 'js/backup.js', 'js/logic.js', 'js/pretrip.js', 'js/vehicles.js', 'js/journey.js', 'js/difficulty.js', 'js/support.js', 'js/roadtest.js', 'js/tracks.js', 'js/enrich.js', 'js/grow.js', 'js/weave.js', 'js/theme.js',
+  'js/insight.js', 'js/freetext.js', 'js/lures.js', 'js/parking.js', 'js/hazard.js', 'js/tts.js', 'js/speechtext.js', 'js/say.js', 'js/voicepack.js', 'js/backup.js', 'js/logic.js', 'js/pretrip.js', 'js/vehicles.js', 'js/journey.js', 'js/difficulty.js', 'js/support.js', 'js/roadtest.js', 'js/tracks.js', 'js/enrich.js', 'js/grow.js', 'js/weave.js', 'js/theme.js',
   'data/questions.json', 'data/imgrole.json', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'fonts/secular-one-hebrew-400-normal.woff2', 'fonts/assistant-hebrew-400-normal.woff2', 'fonts/assistant-hebrew-600-normal.woff2', 'fonts/assistant-hebrew-700-normal.woff2', 'fonts/assistant-hebrew-800-normal.woff2'];
 // ההיגיון לכל השאלות: נשמר ברקע אחרי ההתקנה, כדי שיעבוד גם בלי רשת
@@ -32,19 +32,6 @@ self.addEventListener('activate', e => {
 
 // הורדת כל תמונות השאלות לשימוש בלי רשת – רק לפי בקשת המשתמש (כ-4.5MB)
 self.addEventListener('message', e => {
-  if (e.data?.type === 'cache-voice' && Array.isArray(e.data.urls)) {
-    const urls = e.data.urls.filter(u => typeof u === 'string' && /^voice\/v[45]\/[a-z]{2,12}\/(index\.json|[a-z0-9]{1,12}(-\d{1,3})?\.opus)$/.test(u)).slice(0, 60000);
-    e.waitUntil((async () => {
-      const c = await caches.open(VOICE); let done = 0, failed = 0, i = 0;
-      const post = async () => (await clients.matchAll()).forEach(w => w.postMessage({ type: 'voice-progress', done, failed, total: urls.length }));
-      // 6 הורדות במקביל. כישלון נספר בנפרד – לא מדווחים "נשמר" על מה שלא נשמר
-      const worker = async () => { while (i < urls.length) { const u = urls[i++];
-        if (!(await c.match(u))) { try { const r = await fetch(u, { cache: 'reload' }); if (r.status !== 200) throw 0; await c.put(u, r); } catch { failed++; } }
-        done++; if (done % 200 === 0 || done === urls.length) await post(); } };
-      await Promise.all(Array.from({ length: 6 }, worker));
-    })());
-    return;
-  }
   if (e.data?.type !== 'cache-images' || !Array.isArray(e.data.urls)) return;
   const urls = e.data.urls.filter(u => typeof u === 'string' && /^img\/q\/[\w-]+\.webp$/.test(u));
   e.waitUntil((async () => {
@@ -65,10 +52,11 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (/\/voice\/v[45]\//.test(u.pathname)) {
+    if (u.search === '?dl') return; // הורדה מהפאנל: הדף שומר בעצמו
     // רשימת ההקלטות: רשת קודם (עדכונים), גיבוי מכל מטמון. ההקלטות: מטמון קודם.
     // <audio> שולח Range ומקבל 206 שאי אפשר לשמור – לכן מביאים את הקובץ המלא בבקשה נפרדת ושומרים רק 200
     const key = u.origin + u.pathname;
-    if (u.pathname.endsWith('/index.json')) {
+    if (/\/(index|packs)\.json$/.test(u.pathname)) {
       e.respondWith(caches.open(VOICE).then(c => fetch(key, { cache: 'no-cache' }).then(r => { if (r.status === 200) c.put(key, r.clone()); return r; })
         .catch(() => caches.match(key).then(hit => hit || Response.error()))));
       return;

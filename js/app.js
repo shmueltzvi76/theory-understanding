@@ -94,7 +94,7 @@ function route() {
   catch (e) { console.error(e); view(`<h1>משהו השתבש במסך הזה</h1><p class="lede">הנתונים שלך שמורים. חזור למסך הבית ונסה שוב.</p><a class="btn" href="#home">${ic('house')} למסך הבית</a>`); }
   window.scrollTo(0, 0);
   // קישור לקבוצה מסוימת בהגדרות (#settings/read וכו'): גוללים אליה
-  if (name === 'settings' && arg) app.querySelector(`[data-sec="${arg === 'tts' ? 'read' : CSS.escape(arg)}"]`)?.scrollIntoView({ block: 'start' });
+  if (name === 'settings' && arg) app.querySelector(`[data-sec="${arg === 'tts' || arg === 'voice' ? 'read' : CSS.escape(arg)}"]`)?.scrollIntoView({ block: 'start' });
 }
 let lastRoute = '';
 // כתובת עמוקה לא תקינה (#station/99, #rule/zzz): הכתובת מתעדכנת למסך שמוצג בפועל
@@ -268,7 +268,7 @@ function support(arg) {
 }
 // חלון התשלום: ביט / פייבוקס (מעתיק את המספר ופותח את האפליקציה באנדרואיד), העברה בנקאית עם "העתק" לכל פרט, "שילמתי" → תודה
 const PAY_APPS = { bit: 'com.bnhp.payments.paymentsapp', pbx: 'com.payboxapp' };
-const BUILD = 56; // לעדכן יחד עם V ב-sw.js – מוצג ב'על האפליקציה' כדי לדעת איזו גרסה רצה
+const BUILD = 57; // לעדכן יחד עם V ב-sw.js – מוצג ב'על האפליקציה' כדי לדעת איזו גרסה רצה
 // אישור העתקה: מילוי ירוק שמתפשט מנקודת הנגיעה, טבעת שנסגרת ו-✓ שנכתב בקו, ותווית קצרה
 function copiedFx(b, e, label) {
   const r = b.getBoundingClientRect(), x = e.clientX ? e.clientX - r.left : r.width / 2, y = e.clientY ? e.clientY - r.top : r.height / 2;
@@ -1309,7 +1309,7 @@ function reportHref(q) {
 const withLogic = (id, ms = 1500) => logicFor(id) ? Promise.resolve() : Promise.race([Promise.resolve(prefetchLogic(id)).catch(() => {}), new Promise(r => setTimeout(r, ms))]);
 function writeVerdict(q, wr) {
   if (!wr || wr.level === 'unclear') return '';
-  const mine = `<div class="cmp-row"><small>מה שכתבת</small>${esc(wr.text)}</div>`;
+  const mine = `<div class="cmp-row" data-read-skip><small>מה שכתבת</small>${esc(wr.text)}</div>`;
   if (wr.level === 'quote') return `<section class="block">${mine}<p class="good"><b>כמעט מילה במילה כמו התשובה הרשמית.</b></p></section>`;
   if (wr.level === 'idea') return `<section class="block">${mine}<p class="good"><b>הרעיון נכון.</b> השווה לניסוח הרשמי, ובדוק שלא חסר פרט:</p><div class="cmp-row ok"><small>הניסוח הרשמי</small>${esc(q.a[q.c])}</div></section>`;
   return `<section class="block">${mine}<p><b>מה שכתבת קרוב לאפשרות הזו, והיא שגויה:</b></p><div class="cmp-row bad"><small>האפשרות הקרובה</small>${esc(q.a[wr.best])}</div><p class="hint">אם התכוונת למשהו אחר, השווה לתשובה הנכונה למטה. ההתאמה נעשית לפי מילים ומספרים, לא לפי כוונה.</p></section>`;
@@ -2125,7 +2125,7 @@ function stationSummary(n, fresh, played) {
   const endAsk = fresh && s.done && n === j.S && !nx && canAsk() && !state.plan?.sup?.e;
   if (endAsk) { supRec().e = Date.now(); save(); }
   view(`<a href="#map" class="back">${ic('chevron-right')} המסלול</a>
-    <div class="center">${sg(s.done ? 'green' : 'amber', s.done ? 'trophy' : 'clock', 'lg')}<h1>${s.done ? `תחנה ${n} הושלמה` : `תחנה ${n} עוד לא הושלמה`}</h1><p class="lede" style="margin-inline:auto">${esc(st.title)}</p>${sayBtn('הקראת הסיכום', { target: 'main .center h1, main .center .lede, main .stat3, main h2, main .rows .t, main .jr-soft' })}</div>
+    <div class="center">${sg(s.done ? 'green' : 'amber', s.done ? 'trophy' : 'clock', 'lg')}<h1>${s.done ? `תחנה ${n} הושלמה` : `תחנה ${n} עוד לא הושלמה`}</h1><p class="lede" style="margin-inline:auto">${esc(st.title)}</p>${sayBtn('הקראת הסיכום', { target: 'main .center h1, main .center .lede, main .stat3, main h2, main .rows .t b, main .jr-soft' })}</div>
     <section class="panel"><div class="stat3"><div><b>${pct(s.firstTry)}</b><small>נכון בניסיון הראשון</small></div><div><b>${Math.max(0, s.fixedMain)}</b><small>טעויות שתוקנו</small></div><div><b class="${s.wrong ? 'badt' : ''}">${s.wrong}</b><small>עוד לתקן בתחנה</small></div></div></section>
     ${good.length ? `<h2>מה אתה כבר יודע</h2><div class="rows">${good.map(r => row(r, false)).join('')}</div>` : ''}
     ${weak.length ? `<h2>מה עוד חלש</h2><p class="hint">השאלות האלה יחזרו בחזרות לפי הזמן שנקבע להן בזיכרון (בחימום של תחנה או בתרגול החופשי), לא מיד.</p><div class="rows">${weak.map(r => row(r, true)).join('')}</div>` : ''}
@@ -2397,7 +2397,7 @@ function fastOffer(res) {
 const setOpen = new Set(['learn']);
 function settings(arg) {
   // #settings/tts (מחלון ההקראה) או #settings/<קבוצה>: פותחים את הקבוצה הזו
-  const want = arg === 'tts' ? 'read' : arg;
+  const want = arg === 'tts' || arg === 'voice' ? 'read' : arg;
   if (['learn', 'display', 'read', 'sound', 'data', 'reset', 'about'].includes(want)) setOpen.add(want);
   const st = state.settings;
   const ns = notifState();
@@ -2997,7 +2997,7 @@ function pretrip() {
         ${v !== 'car' ? `<label class="tog"><span><b>לרכב יש בלמי אוויר</b><small>מוסיף את בדיקת בניית הלחץ</small></span><input type="checkbox" class="switch" id="air" ${P.air ? 'checked' : ''}></label>` : ''}</div>
     </section>
     ${secs.map((s, i) => `<section class="pt-sec ${secDone(s) ? 'done' : ''}" id="pt-${s.id}" aria-labelledby="pth-${s.id}" data-read>
-      <h2 id="pth-${s.id}"><span class="pt-n num" aria-hidden="true">${secDone(s) ? ic('check') : i + 1}</span>${esc(s.title)}<small class="mute num"><bdi>${s.items.filter(it => P.done[it.id]).length}/${s.items.length}</bdi></small>${sayBtn('הקראת הבדיקות: ' + s.title)}</h2>
+      <h2 id="pth-${s.id}"><span class="pt-n num" aria-hidden="true">${secDone(s) ? ic('check') : i + 1}</span>${esc(s.title)}<small class="mute num" data-read-skip><bdi>${s.items.filter(it => P.done[it.id]).length}/${s.items.length}</bdi></small>${sayBtn('הקראת הבדיקות: ' + s.title)}</h2>
       <div class="checks">${s.items.map(it => `<label class="chk pt"><input type="checkbox" data-id="${it.id}" ${P.done[it.id] ? 'checked' : ''}><span><b>${esc(it.t)}</b><span class="what">${esc(it.d)}</span><small class="why">${ic('lightbulb')}${esc(it.why)}</small></span></label>`).join('')}</div></section>`).join('')}
     <div class="duo"><button class="btn ghost" id="ptreset" type="button">${ic('rotate-ccw')} איפוס לבדיקה חדשה</button><a class="btn ghost" href="#journal">${ic('notebook-pen')} יומן שיעורים</a></div>
     <p class="note crit">${ic('shield-alert')}<span>הרשימה היא עזר כללי לסדר הבדיקה ולהבנתה, לא תחליף להוראות היצרן, להנחיית המורה או לבדיקה של איש מקצוע. ערכי לחץ ומפלסים – לפי הסימון ברכב ובמדריך שלו.</span></p>`);

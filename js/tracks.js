@@ -223,7 +223,7 @@ function calcHTML(key, g) {
     return `<label class="sl"><span>${X.esc(label)}: <b data-v="${k}">${d[k]}</b> ${X.esc(unit)}</span><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${d[k]}"></label>`;
   }).join('');
   const outs = `<div class="kpis en-kpis">${C.out.map(([k, l, u]) => `<div><b data-o="${k}">—</b><small>${X.esc(l)}${u ? ` (${X.esc(u)})` : ''}</small></div>`).join('')}</div>`;
-  return `<div class="en-calc" data-calc="${key}"><h3 class="h4">${ic('gauge')} ${X.esc(C.title)}</h3>${ins}${outs}${C.note ? '<p class="hint en-note" data-note></p>' : ''}</div>`;
+  return `<div class="en-calc" data-read-skip data-calc="${key}"><h3 class="h4">${ic('gauge')} ${X.esc(C.title)}</h3>${ins}${outs}${C.note ? '<p class="hint en-note" data-note></p>' : ''}</div>`;
 }
 function wireCalc(el) {
   const key = el.dataset.calc, C = CALCS[key], dec = Object.fromEntries(C.out.map(o => [o[0], o[3]]));
