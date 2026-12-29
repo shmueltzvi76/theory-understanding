@@ -163,6 +163,11 @@ function playClips(keys, o, g, ok, fail) {
 
 // קטעים מוכנים להקראה, אחד אחרי השני (לא תור אחד ארוך): עוקף את הקטיעה של כרום אחרי ~15 שניות,
 // ומאפשר לדעת איזה קטע מוקרא כרגע (להדגשה). onchunk(i) לפני כל קטע; onend בסוף הרגיל בלבד.
+// ההקלטה לא נגישה (בלי רשת, והחבילה לא מותקנת): לא מחליפים קול בשקט. מי שנרשם (say.js) שואל את הלומד,
+// ו-again() ממשיך מאותו משפט בקול המכשיר. הבחירה תקפה עד שהרשת חוזרת
+let recFail = null, deviceOk = false;
+export const onRecFail = fn => { recFail = fn; };
+if (typeof addEventListener === 'function') addEventListener('online', () => { deviceOk = false; });
 export function speakChunks(chunks, { onend, onchunk, voice, rate, pitch, volume, forceRec } = {}) {
   let useRec = (forceRec ? canOpus() : recOn()) && !voice;
   if (!synth && !useRec) return false;
@@ -173,6 +178,12 @@ export function speakChunks(chunks, { onend, onchunk, voice, rate, pitch, volume
   active = true; emit(true);
   const o = ttsOpts();
   let i = 0, retried = -1, dog = null, asked = false, planned = false, reload = -1;
+  const blocked = () => {
+    if (deviceOk || !recFail) return false;
+    const rest = i; stop();
+    recFail(synth ? () => { deviceOk = true; return speakChunks(chunks.slice(rest), { onend, onchunk: k => onchunk?.(k + rest), rate, pitch, volume }); } : null);
+    return true;
+  };
   const done = () => { clearTimeout(dog); if (g !== gen) return; active = false; emit(false); onend?.(); };
   const next = () => {
     clearTimeout(dog);
@@ -180,16 +191,16 @@ export function speakChunks(chunks, { onend, onchunk, voice, rate, pitch, volume
     if (i >= chunks.length) return done();
     const txt = chunks[i], at = i;
     if (useRec) {
-      // הרשימה עוד לא נטענה: טוענים פעם אחת וממשיכים (בלי רשת – ממשיכים מיד בקול המכשיר)
+      // הרשימה עוד לא נטענה: טוענים פעם אחת וממשיכים (בלי רשת – שואלים, ראה blocked)
       if ((!recSet || recFor !== recVoice()) && !asked && (recLoading || recRetryOk())) { asked = true; loadRec().then(() => { if (g === gen && i === at) next(); }); return; }
       // קול אחד לכל הקראה: אם חלק מהמשפטים לא הוקלטו (למשל בהסבר), הכול מוקרא בקול המכשיר ולא לסירוגין
-      if (!planned) { planned = true; if (synth && !chunks.every(clipsFor)) { useRec = false; return next(); } }
+      if (!planned) { planned = true; if (!recSet && blocked()) return; if (synth && !chunks.every(clipsFor)) { useRec = false; return next(); } }
       const ks = clipsFor(txt);
       if (ks) {
         onchunk?.(at);
         const adv = () => { if (g !== gen || i !== at) return; i++; next(); };
-        // הקלטה שלא נטענה: ניסיון שני, ואם גם הוא נכשל – מכאן ועד הסוף בקול המכשיר (בלי לחזור ולהתחלף)
-        playClips(ks, { rate: rate ?? o.rate, volume: volume ?? o.volume }, g, adv, () => { if (g !== gen || i !== at) return; stopAudio(); if (reload !== at) { reload = at; return next(); } if (synth) { useRec = false; speakSynth(txt, at); } else adv(); });
+        // הקלטה שלא נטענה: ניסיון שני, ואם גם הוא נכשל – שואלים, ומי שבחר בקול המכשיר שומע אותו עד הסוף
+        playClips(ks, { rate: rate ?? o.rate, volume: volume ?? o.volume }, g, adv, () => { if (g !== gen || i !== at) return; stopAudio(); if (reload !== at) { reload = at; return next(); } if (blocked()) return; if (synth) { useRec = false; speakSynth(txt, at); } else adv(); });
         return;
       }
     }

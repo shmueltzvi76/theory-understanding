@@ -11,6 +11,7 @@ import { MANEUVERS, maneuversFor, renderManeuver } from './parking.js';
 import { SCENARIOS, runScenario } from './hazard.js';
 import { ttsSupported, hasHebrewVoice, speak, stop as stopSpeech, ttsOpts, recOn } from './tts.js';
 import { sayBtn, tuneBtn, autoSay, mountTtsSettings, speakRecSample } from './say.js';
+import { initVoicePacks, mountPackRow } from './voicepack.js';
 import { MENU, BIT_PHONE, BANK, APP_NAME, bitText, bankText, copy } from './support.js';
 import { exportBackup, readBackup } from './backup.js';
 import { roadtestFor } from './roadtest.js';
@@ -268,7 +269,7 @@ function support(arg) {
 }
 // חלון התשלום: ביט / פייבוקס (מעתיק את המספר ופותח את האפליקציה באנדרואיד), העברה בנקאית עם "העתק" לכל פרט, "שילמתי" → תודה
 const PAY_APPS = { bit: 'com.bnhp.payments.paymentsapp', pbx: 'com.payboxapp' };
-const BUILD = 57; // לעדכן יחד עם V ב-sw.js – מוצג ב'על האפליקציה' כדי לדעת איזו גרסה רצה
+const BUILD = 58; // לעדכן יחד עם V ב-sw.js – מוצג ב'על האפליקציה' כדי לדעת איזו גרסה רצה
 // אישור העתקה: מילוי ירוק שמתפשט מנקודת הנגיעה, טבעת שנסגרת ו-✓ שנכתב בקו, ותווית קצרה
 function copiedFx(b, e, label) {
   const r = b.getBoundingClientRect(), x = e.clientX ? e.clientX - r.left : r.width / 2, y = e.clientY ? e.clientY - r.top : r.height / 2;
@@ -501,9 +502,11 @@ function home() {
   const m = view(`<header class="hi">${themeBtn()}<h1>${hi}${name ? `, ${esc(name)}` : ''}</h1><p class="sub"><a class="lic-pill" href="#onboarding" aria-label="רישיון ${esc(L.name)} – להחלפת רישיון">${ic(GROUP_IC[L.group])} רישיון ${esc(L.name)}</a></p></header>
     ${homeCard(o)}
     ${draft ? resumeRow(draft) : xDraft ? expiredRow(xDraft) : examStepRow(o)}
+    <div id="vph"></div>
     ${homeProgress()}
     ${(o.ss.some(x => x.s.done) || (state.ui.opens || 0) >= 3) ? installSlot('home') : ''}`, true, false);
   m.querySelector('#resume')?.addEventListener('click', () => resumeExam(draft));
+  mountPackRow(m.querySelector('#vph'));
   syncExamMeta();
   if (afterExamDue()) setTimeout(() => location.hash.startsWith('#home') || !location.hash ? afterExamAsk() : 0, 900);
 }
@@ -3419,6 +3422,7 @@ function termPopover(btn) {
     toast('יש גרסה חדשה. היא תיטען כשתסיים.', 'info');
     const t = setInterval(() => { if (!navGuard && !document.querySelector('.sbar')) { clearInterval(t); doIt(); } }, 3000);
   }, { once: true });
+  initVoicePacks(BUILD);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(() => { if (notifState() === 'granted') registerPeriodic(); }).catch(() => {});
   navigator.storage?.persist?.().catch(() => {});
 })();

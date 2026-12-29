@@ -1,11 +1,20 @@
 // Service worker
 // מעטפת: network-first עם timeout (העדכני כשיש רשת, מהמטמון כשאין או כשהרשת תקועה).
 // תמונות ופונטים: cache-first. תזכורת לימוד יומית: periodicsync. לחיצה על התראה: פותחת את האפליקציה.
-const V = 'teoria-v57';
+const V = 'teoria-v58';
 // תמונות שהורדו לשימוש בלי רשת ופונטים: שם קבוע – לא נמחקים בכל עדכון גרסה
 const IMG = 'teoria-img';
 // הקלטות הקול הטבעי: שם קבוע, cache-first (קובץ לפי hash של הטקסט – לא משתנה)
 const VOICE = 'teoria-voice-v4'; // voice/v4/<קול>/ – מטמון של גרסה קודמת נמחק ב-activate
+// חבילות קול שהלומד הוריד (js/voicepack.js): מטמון לכל הורדה. מגישים ממנו רק אחרי שנכתבה בו רשומת "מוכן",
+// כלומר כשכל הקטעים ירדו. הורדה חלקית לא פעילה
+const PACK = 'teoria-voice-dl-', packReady = new Set();
+async function fromPack(key) {
+  for (const n of (await caches.keys()).filter(k => k.startsWith(PACK))) {
+    if (!packReady.has(n)) { if (!await caches.match(new URL('voice/__ready', self.registration.scope).href, { cacheName: n })) continue; packReady.add(n); }
+    const hit = await caches.match(key, { cacheName: n }); if (hit) return hit;
+  }
+}
 const KEEP = [V, IMG, VOICE, 'teoria-meta'];
 // עוקף את מטמון ה-HTTP של הדפדפן (data עם max-age): גרסה חדשה לא תשמור questions.json ישן
 const fresh = u => new Request(u, { cache: 'reload' });
@@ -26,7 +35,7 @@ self.addEventListener('activate', e => {
   // מעבר חד-פעמי: תמונות מהמטמון הישן לפי גרסה (teoria-vNN-img) עוברות ל-IMG לפני המחיקה
   const migrate = async ks => { const old = ks.filter(k => /^teoria-v\d+-img$/.test(k)); if (!old.length) return; const dst = await caches.open(IMG);
     for (const k of old) { const src = await caches.open(k); for (const req of await src.keys()) if (!(await dst.match(req))) { const r = await src.match(req); if (r) await dst.put(req, r); } } };
-  e.waitUntil(caches.keys().then(async ks => { await migrate(ks).catch(() => {}); return Promise.all(ks.filter(k => !KEEP.includes(k)).map(k => caches.delete(k))); }).then(() => self.clients.claim())
+  e.waitUntil(caches.keys().then(async ks => { await migrate(ks).catch(() => {}); return Promise.all(ks.filter(k => !KEEP.includes(k) && !k.startsWith(PACK)).map(k => caches.delete(k))); }).then(() => self.clients.claim())
     .then(() => caches.open(V)).then(async c => { for (const f of LOGIC) if (!(await c.match(f))) await c.add(fresh(f)).catch(() => {}); }));
 });
 
@@ -62,7 +71,7 @@ self.addEventListener('fetch', e => {
       return;
     }
     if (u.pathname.endsWith('.opus')) {
-      e.respondWith(caches.match(key).then(hit => hit || caches.open(VOICE).then(c => fetch(key).then(r => { if (r.status === 200) c.put(key, r.clone()).catch(() => {}); return r; }))));
+      e.respondWith(caches.match(key, { cacheName: VOICE }).then(hit => hit || fromPack(key)).then(hit => hit || caches.open(VOICE).then(c => fetch(key).then(r => { if (r.status === 200) c.put(key, r.clone()).catch(() => {}); return r; }))));
       return;
     }
   }
