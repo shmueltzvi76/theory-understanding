@@ -17,7 +17,7 @@ async def main():
         await g.evaluate("location.hash='#glossary'");await g.wait_for_timeout(9000);print('after leaving, saved',await N())
         await g.evaluate("location.hash='#settings/voice'");await g.wait_for_selector('.vp-row');await g.wait_for_timeout(500);print('back:',await T());await g.screenshot(path='vp3.png')
         # stop + resume
-        await g.select_option('#vp-lic','B');await g.click('[data-vp=go]');await g.wait_for_timeout(1500);await g.click('[data-vp=stop]');await g.wait_for_timeout(1200);n=await N();print('stopped:',n,await T());await g.screenshot(path='vp4.png')
+        await g.select_option('#vp-lic','B');await g.click('[data-t=law]');await g.click('[data-l="1"]');await g.click('[data-vp=go]');await g.wait_for_timeout(1500);await g.click('[data-vp=stop]');await g.wait_for_timeout(1200);n=await N();print('stopped:',n,await T());await g.screenshot(path='vp4.png')
         # offline: a downloaded A3 question plays from the recording; then trim
         await g.evaluate("()=>{window.__a=[];const s=Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype,'src');Object.defineProperty(HTMLMediaElement.prototype,'src',{...s,set(v){__a.push('REC '+v);s.set.call(this,v)}});const k=speechSynthesis.speak.bind(speechSynthesis);speechSynthesis.speak=u=>{__a.push('DEV '+u.text);k(u)}}")
         await c.set_offline(True)
